@@ -262,7 +262,7 @@ const server = http.createServer(async (req, res) => {
           score: +(alpha * nv[i] + (1 - alpha) * nk[i]).toFixed(4),
           sv: +vs[i].toFixed(4), sk: +ks[i].toFixed(4),
           chars, tokens: estTokens(shown.context, P.lang),
-          snippet: shown.context.slice(0, 120),
+          snippet: shown.context.slice(0, 400),
           via: shown.via,
           source: c.source || shown.title,
         };

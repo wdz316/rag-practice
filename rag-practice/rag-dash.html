@@ -56,6 +56,14 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+// 原文片段收拾成好读的几行：表格=表头+首行数据，正文=前两行；避免换行塌成一行“管道墙”
+const excerpt = (snip) => {
+  const lines = String(snip).split('\n').map((l) => l.trim()).filter(Boolean);
+  const tbl = lines.find((l) => (l.match(/\|/g) || []).length >= 2);
+  if (tbl) { const i = lines.indexOf(tbl); return [tbl, lines[i + 1]].filter(Boolean); }
+  return lines.slice(0, 2);
+};
 const TIPS = {
   pool: '库：切好的池子。切分是建库时定的，运行时改不了，只能切换已切好的库。好比菜只能从备好的菜里选，不能进厨房重切。trial=中文百科256块，moutai=茅台年报2012块，tatqa=英文财报1634块。自建池从下面“本地导入”来。',
   import: '本地导入：点“选择文件”选本机文件夹，页面读出txt/md内容上传，系统按500字切块、算向量，建成一个自建池。限制50个文件、合计5MB。PDF要先转成文本再导。',
@@ -172,14 +180,17 @@ $('run').onclick = async () => {
   // 最终回答区：有时间错位先报时间错位；有依据给引用+出处，无依据给标准拒答（模板抽取，非大模型生成）
   const t0 = res.top[0];
   if (res.timeWarn) {
-    $('answer').innerHTML = `【最终回答】<b>无法回答</b>：${res.timeWarn}`;
+    $('answer').innerHTML = `【最终回答】<b>无法回答</b>：${esc(res.timeWarn)}`;
   } else if (raw >= 0.55) {
-    $('answer').innerHTML = `【最终回答】（参考回答，照原文抽取，非大模型生成）<br>“${t0.snippet}…”<br>出处：${t0.source || t0.title}｜Top${res.topK}共${res.totalTokens}token`;
+    const lines = excerpt(t0.snippet).map(esc).join('<br>');
+    $('answer').innerHTML = `【最终回答】（照原文抽取，非大模型生成）`
+      + `<div style="white-space:pre-wrap;background:#f7f7f7;border-left:3px solid #888;padding:6px 10px;margin:6px 0">${lines}…</div>`
+      + `出处：${esc(t0.source || t0.title)}｜Top${res.topK} 共${res.totalTokens} token`;
   } else {
     $('answer').innerHTML = `【最终回答】<b>知识库无匹配依据，不予回答</b>（Top1绝对分${raw}，低于0.55置信线）。建议：换问法 / 切换库 / 转人工。`;
   }
   document.querySelector('#res tbody').innerHTML = res.top.map((h, i) =>
-    `<tr><td>Top${i + 1}</td><td>《${h.title}》${h.via ? '（由子块 ' + h.via.split('#')[1] + ' 命中返父）' : ''}</td><td>${h.score}</td><td>${h.sv}</td><td>${h.sk}</td><td>${h.chars}字/${h.tokens}</td><td>${h.snippet}…</td></tr>`).join('');
+    `<tr><td>Top${i + 1}</td><td>《${esc(h.title)}》${h.via ? '（由子块 ' + esc(h.via.split('#')[1]) + ' 命中返父）' : ''}</td><td>${h.score}</td><td>${h.sv}</td><td>${h.sk}</td><td>${h.chars}字/${h.tokens}</td><td>${esc(String(h.snippet).replace(/\s+/g, ' ').slice(0, 100))}…</td></tr>`).join('');
   loadHist();
 };
 
