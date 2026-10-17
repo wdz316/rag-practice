@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS news_items (
   added_by_name TEXT NOT NULL,
   planned_date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending',
+  flagged INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   done_at TEXT,
@@ -106,8 +107,17 @@ function openPool(poolId) {
   const db = new Database(path.join(dir, 'news.db'));
   db.pragma('journal_mode = WAL');
   db.exec(SCHEMA);
+  migrate(db);
   openDbs.set(poolId, db);
   return db;
+}
+
+/** 兼容旧数据库：补齐后加的列 */
+function migrate(db) {
+  const cols = db.prepare('PRAGMA table_info(news_items)').all().map((c) => c.name);
+  if (!cols.includes('flagged')) {
+    db.exec('ALTER TABLE news_items ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0');
+  }
 }
 
 function hashPassword(pw) {
@@ -207,6 +217,7 @@ function itemRowToJson(row) {
     added_by_name: row.added_by_name,
     planned_date: row.planned_date,
     status: row.status,
+    flagged: !!row.flagged,
     created_at: row.created_at,
     updated_at: row.updated_at,
     done_at: row.done_at,

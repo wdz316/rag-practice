@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const WebSocket = require('ws');
+const dedup = require('../src/dedup');
 
 const PORT = 3999;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -62,6 +63,11 @@ async function main() {
 
   try {
     await waitFor(async () => (await fetch(BASE + '/')).ok, 10000, '服务启动');
+
+    console.log('\n[0] 去重/标题 单元检查');
+    check(dedup.normalizeUrl('https://news.example.com/a?utm_source=x&fbclid=y') === 'https://news.example.com/a', 'normalizeUrl 去跟踪参数');
+    check(dedup.isJunkTitle('MSN', 'https://www.msn.com/x') === true, 'isJunkTitle 识别站点名 MSN 为无效标题');
+    check(dedup.titleFromUrl('https://a.com/world/us-election-results-2026') === 'us election results 2026', 'titleFromUrl 英文 slug 提取');
 
     console.log('\n[1] 登录与鉴权');
     const alice = await req('/api/pool/demo/login', { method: 'POST', body: { username: 'alice', password: '123456' } });
@@ -123,6 +129,18 @@ async function main() {
     const doneDup = (b2.data.duplicates || []).find((d) => d.status === 'done');
     check(!!doneDup, '已播出的重复项仍被返回并标记状态为 done');
 
+    console.log('\n[4b] 标题：URL slug 兜底 + 手动修改');
+    const msnUrl = 'https://www.msn.com/zh-hk/news/other/%E7%BE%8E%E7%83%8F%E9%97%9C%E4%BF%82%E7%B7%8A%E5%BC%B5-%E6%BE%A4%E5%80%AB%E6%96%AF%E5%9F%BA%E7%A8%B1%E9%9B%99%E6%96%B9%E8%AB%87%E5%88%A4%E4%BB%A3%E8%A1%A8%E5%8F%AF%E8%83%BD%E6%9C%83%E9%9D%A2/ar-AA2enPox?ocid=msedgntp';
+    const slugItem = await req('/api/pool/demo/items', { method: 'POST', token: carol.data.token, body: { url: msnUrl } });
+    check(slugItem.status === 201, 'MSN 链接添加成功');
+    check(!!slugItem.data.item.title && slugItem.data.item.title.indexOf('澤倫斯基') !== -1,
+      '标题从 URL slug 兜底提取 (' + slugItem.data.item.title + ')');
+
+    const edited = await req('/api/pool/demo/items/' + slugItem.data.item.id, {
+      method: 'PATCH', token: carol.data.token, body: { title: '我手动改的标题' }
+    });
+    check(edited.status === 200 && edited.data.item.title === '我手动改的标题', 'PATCH 手动修改标题生效');
+
     console.log('\n[5] 成员模式');
     const badUnlock = await req('/api/pool/demo/unlock', { method: 'POST', token: bob.data.token, body: { password: 'nope' } });
     check(badUnlock.status === 401, '错误管理密码被拒绝 (401)');
@@ -175,6 +193,27 @@ async function main() {
     await req('/api/pool/demo/items', { method: 'POST', token: alice.data.token, body: { title: '实时广播测试条目 XYZ' } });
     const evt = await addedWaiter;
     check(evt && evt.item && evt.item.title === '实时广播测试条目 XYZ', '他人添加时实时收到 item_added');
+
+    console.log('\n[7] 重点关注标记 + 全池提醒');
+    const ws2 = new WebSocket(`ws://127.0.0.1:${PORT}/ws/pool/demo?token=${bob.data.token}`);
+    const got = { updated: null, notice: null };
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('WS2 连接超时')), 5000);
+      ws2.on('open', () => { clearTimeout(t); resolve(); });
+      ws2.on('error', reject);
+      ws2.on('message', (buf) => {
+        let m; try { m = JSON.parse(buf.toString()); } catch { return; }
+        if (m.type === 'item_updated' && m.item && m.item.flagged) got.updated = m.item;
+        if (m.type === 'notice') got.notice = m.text;
+      });
+    });
+    const fitem = await req('/api/pool/demo/items', { method: 'POST', token: alice.data.token, body: { title: '重点关注测试条目' } });
+    await sleep(200);
+    await req('/api/pool/demo/items/' + fitem.data.item.id, { method: 'PATCH', token: alice.data.token, body: { flagged: true } });
+    await sleep(400);
+    check(got.updated && got.updated.flagged === true, 'flagged 标记广播 item_updated');
+    check(!!got.notice, '提交后广播 notice 全池提醒 (' + got.notice + ')');
+    ws2.close();
 
     ws.close();
   } finally {

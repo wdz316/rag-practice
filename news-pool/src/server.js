@@ -200,12 +200,19 @@ async function handleApi(req, res, pathname) {
         return respond(res, 400, { error: '请提供链接或标题' });
       }
 
-      // 自动抓取标题（测试可通过 NEWS_POOL_DISABLE_FETCH=1 关闭外网访问）
-      if (!title && url && process.env.NEWS_POOL_DISABLE_FETCH !== '1') {
-        const fetched = await dedup.fetchTitle(url);
-        if (fetched) title = fetched;
+      // 标题：抓取网页标题；抓到的是站点名/抓不到时，用 URL 路径 slug 兜底（测试可关闭外网）
+      if (!title && url) {
+        let t = null;
+        if (process.env.NEWS_POOL_DISABLE_FETCH !== '1') {
+          t = await dedup.fetchTitle(url);
+        }
+        if (!t || dedup.isJunkTitle(t, url)) {
+          const fromSlug = dedup.titleFromUrl(url);
+          if (fromSlug) t = fromSlug;
+        }
+        if (t) title = t;
       }
-      if (!title && url) title = url; // 兜底，避免空标题
+      if (!title && url) title = url; // 最终兜底
 
       const urlNorm = url ? dedup.normalizeUrl(url) : null;
       const titleNorm = dedup.normalizeTitle(title);
@@ -266,6 +273,7 @@ async function handleApi(req, res, pathname) {
           fields.done_by_name = null;
         }
       }
+      if ('flagged' in body) fields.flagged = body.flagged ? 1 : 0;
       if (Object.keys(fields).length === 0) return respond(res, 400, { error: '没有可更新的字段' });
       fields.updated_at = dbm.nowIso();
 
@@ -274,6 +282,12 @@ async function handleApi(req, res, pathname) {
 
       const updated = dbm.itemRowToJson(dbm.getItem(db, id));
       broadcast(poolId, { type: 'item_updated', item: updated });
+      if (fields.flagged === 1) {
+        broadcast(poolId, {
+          type: 'notice',
+          text: '🔔 「' + ctx.user.display_name + '」把一条新闻标为重点关注：' + (updated.title || '')
+        });
+      }
       return respond(res, 200, { item: updated });
     }
   }

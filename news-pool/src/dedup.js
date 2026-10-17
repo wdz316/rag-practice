@@ -1,12 +1,14 @@
 'use strict';
 
 // 去重核心：URL 规范化 + 标题规范化 + 标题相似度(Jaccard)
+// 标题提取：og:title / twitter:title / JSON-LD headline / <title>，并做站点名清洗；
+//           抓不到或抓到的是站点名时，用 URL 路径 slug 兜底。
 // 契约见 CONTRACT v1。
 
 const TRACKING_PARAMS = new Set([
   'fbclid', 'gclid', 'dclid', 'msclkid', 'yclid', 'igshid',
   'ref', 'ref_src', 'spm', 'scm', 'mc_cid', 'mc_eid', '_ga',
-  'wt_mc', 'share_token', 'from', 'share_source'
+  'wt_mc', 'share_token', 'from', 'share_source', 'ocid', 'cvid', 'ei', 'pc'
 ]);
 
 const SIMILAR_THRESHOLD = 0.6;
@@ -20,7 +22,6 @@ function normalizeUrl(input) {
   let s = input.trim();
   if (!s) return null;
   if (!/^https?:\/\//i.test(s)) {
-    // 容忍用户只粘贴域名
     if (/^[a-z0-9.-]+\.[a-z]{2,}(?:[/?#]|$)/i.test(s)) s = 'https://' + s;
     else return null;
   }
@@ -81,12 +82,7 @@ function jaccard(a, b) {
 
 const REASON_RANK = { url: 3, title: 2, similar: 1 };
 
-/**
- * 在池内查找重复项。
- * @param {import('better-sqlite3').Database} db 池数据库
- * @param {{urlNorm:string|null, titleNorm:string, title:string, excludeId?:string}} opts
- * @returns {Array<{id,title,added_by_name,status,reason,score}>}
- */
+/** 在池内查找重复项。 */
 function findDuplicates(db, opts) {
   const urlNorm = opts.urlNorm || null;
   const titleNorm = opts.titleNorm || '';
@@ -131,8 +127,10 @@ function findDuplicates(db, opts) {
   return matches;
 }
 
+// ---------------- 标题提取 ----------------
+
 function decodeHtmlEntities(s) {
-  return s
+  return String(s)
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -140,12 +138,90 @@ function decodeHtmlEntities(s) {
     .replace(/&#39;/g, "'")
     .replace(/&apos;/g, "'")
     .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
+    .replace(/&#(\d+);/g, (_, d) => {
+      try { return String.fromCodePoint(Number(d)); } catch { return ''; }
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => {
+      try { return String.fromCodePoint(parseInt(h, 16)); } catch { return ''; }
+    });
 }
 
-/** 抓取网页标题(og:title 优先，其次 <title>)，失败返回 null，绝不抛错 */
-async function fetchTitle(url, timeoutMs = 5000, maxBytes = 512 * 1024) {
+/** 取 <meta property/name="key" content="...">，不依赖属性顺序 */
+function metaContent(html, key) {
+  const re = new RegExp('<meta[^>]*?(?:property|name)\\s*=\\s*["\']' + key + '["\'][^>]*>', 'i');
+  const m = html.match(re);
+  if (!m) return null;
+  const c = m[0].match(/content\s*=\s*["']([^"']*)["']/i);
+  return c ? decodeHtmlEntities(c[1].replace(/\s+/g, ' ').trim()) : null;
+}
+
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+function brandOf(host) {
+  return String(host || '').split('.')[0].toLowerCase();
+}
+
+/** 清洗标题：去空白/实体，并去掉尾部「 - 站点名」 */
+function cleanTitle(raw, opts = {}) {
+  let t = decodeHtmlEntities(String(raw || '').replace(/\s+/g, ' ').trim());
+  if (!t) return '';
+  const siteName = (opts.siteName || '').toLowerCase();
+  const brand = brandOf(opts.host || '');
+  const seps = [' - ', ' | ', ' – ', ' — ', ' _ ', ' » ', ' · ', ' :: '];
+  for (const sep of seps) {
+    const idx = t.lastIndexOf(sep);
+    if (idx <= 0) continue;
+    const tail = t.slice(idx + sep.length).trim().toLowerCase();
+    const isBrand = (brand && (tail === brand || tail === brand + '.com')) ||
+      (siteName && tail === siteName);
+    if (isBrand) t = t.slice(0, idx).trim();
+    break;
+  }
+  return t;
+}
+
+/** 判断抓到的标题是否为无效/站点名 */
+function isJunkTitle(title, url) {
+  const t = String(title || '').trim();
+  if (t.length < 4) return true;
+  const host = hostOf(url);
+  const brand = brandOf(host);
+  const tl = t.toLowerCase();
+  if (brand && (tl === brand || tl === brand + '.com' || tl === host || tl === 'www.' + host)) return true;
+  return false;
+}
+
+/** 单个路径段 -> 标题（无法判断时返回 null） */
+function slugToTitle(seg) {
+  let s = String(seg || '');
+  try { s = decodeURIComponent(s); } catch { /* 保留原样 */ }
+  s = s.replace(/\.(html?|php|aspx?|jsp|htm)$/i, '');
+  let spaced = s.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!spaced) return null;
+  if (spaced.length > 300) spaced = spaced.slice(0, 300);
+  const hasCJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(spaced);
+  if (hasCJK) return spaced.length >= 4 ? spaced : null;
+  const words = spaced.split(' ').filter(Boolean);
+  if (words.length >= 3) return spaced; // 英文 slug 至少 3 个词
+  return null;
+}
+
+/** 从 URL 路径兜底提取标题（从后往前找第一个有意义的路径段） */
+function titleFromUrl(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const segs = u.pathname.split('/').filter(Boolean);
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = slugToTitle(segs[i]);
+    if (s) return s;
+  }
+  return null;
+}
+
+/** 抓取网页标题；失败返回 null，绝不抛错 */
+async function fetchTitle(url, timeoutMs = 6000, maxBytes = 1024 * 1024) {
   if (!url || !/^https?:\/\//i.test(url)) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -153,7 +229,11 @@ async function fetchTitle(url, timeoutMs = 5000, maxBytes = 512 * 1024) {
     const res = await fetch(url, {
       redirect: 'follow',
       signal: controller.signal,
-      headers: { 'user-agent': 'Mozilla/5.0 (compatible; NewsPoolBot/0.1)' }
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8'
+      }
     });
     if (!res.ok) return null;
 
@@ -171,16 +251,21 @@ async function fetchTitle(url, timeoutMs = 5000, maxBytes = 512 * 1024) {
           try { await reader.cancel(); } catch { /* ignore */ }
           break;
         }
+        if (html.indexOf('</head>') !== -1) break;
       }
     } else {
       html = (await res.text()).slice(0, maxBytes);
     }
 
-    const og = html.match(/<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']*)["']/i)
-      || html.match(/<meta[^>]+content=["']([^"']*)["'][^>]*property=["']og:title["']/i);
+    const host = hostOf(url);
+    const ogTitle = metaContent(html, 'og:title');
+    const twTitle = metaContent(html, 'twitter:title');
+    const ldMatch = html.match(/"headline"\s*:\s*"((?:[^"\\]|\\.)*)"/i);
     const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const raw = (og && og[1]) || (titleTag && titleTag[1]) || '';
-    const cleaned = decodeHtmlEntities(raw.replace(/\s+/g, ' ').trim());
+    const siteName = metaContent(html, 'og:site_name') || metaContent(html, 'application-name');
+
+    const raw = ogTitle || twTitle || (ldMatch && ldMatch[1]) || (titleTag && titleTag[1]) || '';
+    const cleaned = cleanTitle(raw, { siteName, host });
     return cleaned ? cleaned.slice(0, 300) : null;
   } catch {
     return null;
@@ -191,11 +276,7 @@ async function fetchTitle(url, timeoutMs = 5000, maxBytes = 512 * 1024) {
 
 /** 从 URL 推断来源站名 */
 function deriveSource(url) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return null;
-  }
+  return hostOf(url) || null;
 }
 
 module.exports = {
@@ -204,6 +285,12 @@ module.exports = {
   tokenizeTitle,
   jaccard,
   findDuplicates,
+  decodeHtmlEntities,
+  metaContent,
+  cleanTitle,
+  isJunkTitle,
+  slugToTitle,
+  titleFromUrl,
   fetchTitle,
   deriveSource,
   SIMILAR_THRESHOLD

@@ -145,7 +145,7 @@ function handleWs(msg) {
       render();
       if (msg.duplicates && msg.duplicates.length && msg.item.added_by !== (state.user && state.user.id)) {
         const mine = msg.duplicates.some((d) => d.added_by_name === (state.user && state.user.display_name));
-        if (mine) showDup(msg.duplicates, '⚠️ 别人加了和你重复的新闻');
+        if (mine) showDup(msg.duplicates, '⚠️ 别人加了和你重复的新闻', msg.item.id);
         else toast('「' + msg.item.added_by_name + '」添加了与池中重复的新闻');
       }
       break;
@@ -166,6 +166,9 @@ function handleWs(msg) {
     case 'presence':
       state.online = msg.online || [];
       renderOnline();
+      break;
+    case 'notice':
+      toast(msg.text || '');
       break;
     default:
       break;
@@ -210,7 +213,7 @@ async function addItem() {
     $('add-url').value = '';
     $('add-title').value = '';
     if (data.duplicates && data.duplicates.length) {
-      showDup(data.duplicates, '⚠️ 你添加的新闻与池中已有重复');
+      showDup(data.duplicates, '⚠️ 你添加的新闻与池中已有重复', data.item.id);
     } else {
       toast('✅ 已加入新闻池');
     }
@@ -224,6 +227,21 @@ async function setStatus(item, status) {
     const data = await api('/items/' + item.id, 'PATCH', { status });
     upsert(data.item);
     render();
+  } catch (e) {
+    toast('❌ ' + e.message);
+  }
+}
+
+async function editTitle(item) {
+  const t = window.prompt('修改标题：', item.title || '');
+  if (t === null) return;
+  const v = t.trim();
+  if (!v) { toast('标题不能为空'); return; }
+  try {
+    const data = await api('/items/' + item.id, 'PATCH', { title: v });
+    upsert(data.item);
+    render();
+    toast('✅ 标题已更新');
   } catch (e) {
     toast('❌ ' + e.message);
   }
@@ -327,6 +345,12 @@ function renderItem(it) {
 
   const meta = document.createElement('div');
   meta.className = 'item-meta';
+  if (it.flagged) {
+    const f = document.createElement('span');
+    f.className = 'chip flag';
+    f.textContent = '🔥 重点关注';
+    meta.appendChild(f);
+  }
   if (it.source) {
     const s = document.createElement('span');
     s.className = 'chip';
@@ -358,6 +382,7 @@ function renderItem(it) {
 
   const actions = document.createElement('div');
   actions.className = 'item-actions';
+  actions.appendChild(actionBtn('改标题', 'edit', () => editTitle(it)));
   if (it.status !== 'done') actions.appendChild(actionBtn('标记已播', 'done', () => setStatus(it, 'done')));
   if (it.status !== 'skipped') actions.appendChild(actionBtn('略过', 'skip', () => setStatus(it, 'skipped')));
   if (it.status !== 'pending') actions.appendChild(actionBtn('恢复待播', 'pend', () => setStatus(it, 'pending')));
@@ -373,7 +398,23 @@ function renderOnline() {
 
 // ---------------- 重复警告 ----------------
 
-function showDup(duplicates, heading) {
+let dupItemId = null;
+
+async function submitDup() {
+  $('dup-modal').classList.add('hidden');
+  if (!dupItemId) return;
+  try {
+    const data = await api('/items/' + dupItemId, 'PATCH', { flagged: true });
+    upsert(data.item);
+    render();
+    toast('✅ 已标为重点关注，其他成员会收到提醒');
+  } catch (e) {
+    toast('❌ ' + e.message);
+  }
+}
+
+function showDup(duplicates, heading, itemId) {
+  dupItemId = itemId || null;
   $('dup-heading').textContent = heading || '⚠️ 发现疑似重复';
   const ul = $('dup-list');
   ul.innerHTML = '';
@@ -577,7 +618,8 @@ function init() {
   $('add-url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
   $('add-title').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
 
-  $('dup-close').addEventListener('click', () => $('dup-modal').classList.add('hidden'));
+  $('dup-ignore').addEventListener('click', () => $('dup-modal').classList.add('hidden'));
+  $('dup-submit').addEventListener('click', submitDup);
   $('btn-members').addEventListener('click', openMembers);
   $('members-close').addEventListener('click', () => $('members-modal').classList.add('hidden'));
   $('btn-unlock').addEventListener('click', unlock);
