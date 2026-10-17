@@ -230,6 +230,7 @@ function handleWs(msg) {
       renderOnline();
       break;
     case 'pool_changed':
+      if (msg.brand) setBrand(msg.brand);
       if (msg.pool) setPoolName(msg.pool.name);
       break;
     case 'presence':
@@ -697,6 +698,8 @@ async function unlock() {
 function renderMembers() {
   const input = $('pool-name-input');
   if (input) input.value = state.poolName || '';
+  const brandInput = $('brand-input');
+  if (brandInput) brandInput.value = state.brand || '';
 
   const ul = $('member-list');
   ul.innerHTML = '';
@@ -752,15 +755,18 @@ async function renameMember(m) {
   }
 }
 
-// 修改池名称（左上角显示）
-async function savePoolName() {
+// 修改界面名称（大标题 + 副标题）
+async function savePoolMeta() {
   $('member-error').textContent = '';
+  const brand = $('brand-input').value.trim();
   const name = $('pool-name-input').value.trim();
-  if (!name) { $('member-error').textContent = '池名称不能为空'; return; }
+  if (!brand) { $('member-error').textContent = '大标题不能为空'; return; }
+  if (!name) { $('member-error').textContent = '副标题不能为空'; return; }
   try {
-    const d = await api('/name', 'POST', { name });
-    setPoolName(d.pool.name);
-    toast('✅ 池名称已更新');
+    const d = await api('/name', 'POST', { brand, name });
+    if (d.brand) setBrand(d.brand);
+    if (d.pool) setPoolName(d.pool.name);
+    toast('✅ 名称已更新');
   } catch (e) {
     $('member-error').textContent = e.message;
   }
@@ -905,7 +911,7 @@ function init() {
   $('btn-unlock').addEventListener('click', unlock);
   $('unlock-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
   $('btn-add-member').addEventListener('click', addMember);
-  $('btn-save-poolname').addEventListener('click', savePoolName);
+  $('btn-save-poolname').addEventListener('click', savePoolMeta);
   $('btn-clear-items').addEventListener('click', clearAllItems);
 
   loadConfig();

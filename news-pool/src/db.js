@@ -193,13 +193,15 @@ function renameUser(db, id, displayName) {
   return name;
 }
 
-/** 修改池名称（写入注册表） */
-function setPoolName(poolId, name) {
+/** 修改池元信息（名称 / 品牌名），写入注册表 */
+function setPoolMeta(poolId, patch) {
   const reg = readRegistry();
   if (!reg[poolId]) return null;
-  reg[poolId].name = String(name || '').trim();
+  const entry = reg[poolId];
+  if (patch && typeof patch.name === 'string') entry.name = patch.name.trim();
+  if (patch && typeof patch.brand === 'string') entry.brand = patch.brand.trim();
   writeRegistry(reg);
-  return reg[poolId].name;
+  return { id: poolId, name: entry.name, brand: entry.brand || null };
 }
 
 // ---------- 会话 ----------
@@ -329,7 +331,7 @@ module.exports = {
   insertUser,
   deleteUser,
   renameUser,
-  setPoolName,
+  setPoolMeta,
   insertSession,
   getSession,
   setSessionUnlocked,

@@ -193,6 +193,15 @@ async function main() {
     check(cfg.status === 200 && cfg.data.pool.name === '我的新闻台', 'GET /config 反映新池名（公开，无需登录）');
     check(!!cfg.data.brand, 'GET /config 返回品牌名');
 
+    const brandOk = await req('/api/pool/demo/name', { method: 'POST', token: bob.data.token, body: { brand: '我的新闻台' } });
+    check(brandOk.status === 200 && brandOk.data.brand === '我的新闻台', '解锁后改品牌名(大标题)成功');
+
+    const cfgBrand = await req('/api/pool/demo/config');
+    check(cfgBrand.data.brand === '我的新闻台', '/config 反映新品牌名 (持久化)');
+
+    const brandNoPerm = await req('/api/pool/demo/name', { method: 'POST', token: carol.data.token, body: { brand: '偷偷改' } });
+    check(brandNoPerm.status === 403, '未解锁改品牌名被拒绝 (403)');
+
     const meAfter = await req('/api/pool/demo/me', { token: bob.data.token });
     check(meAfter.data.pool && meAfter.data.pool.name === '我的新闻台', '/me 返回池名称');
 

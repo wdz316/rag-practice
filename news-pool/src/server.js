@@ -20,6 +20,12 @@ const HOST = process.env.HOST || '0.0.0.0';
 const BRAND = (process.env.NEWS_POOL_BRAND || '共享新闻池').trim() || '共享新闻池';
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
+/** 生效的品牌名：池注册表里的优先，其次环境变量，最后默认 */
+function effectiveBrand(pool) {
+  const b = (pool && pool.brand) || '';
+  return String(b).trim() || BRAND;
+}
+
 const VALID_STATUS = ['pending', 'done', 'skipped'];
 
 const MIME = {
@@ -191,7 +197,7 @@ async function handleApi(req, res, pathname) {
 
   // ---- 公开配置（无需鉴权）：品牌名 + 池名，供登录页/顶栏展示 ----
   if (action === 'config' && method === 'GET') {
-    return respond(res, 200, { brand: BRAND, pool: { id: poolId, name: pool.name } });
+    return respond(res, 200, { brand: effectiveBrand(pool), pool: { id: poolId, name: pool.name } });
   }
 
   // ---- 以下均需鉴权 ----
@@ -206,7 +212,7 @@ async function handleApi(req, res, pathname) {
   if (action === 'me' && method === 'GET') {
     return respond(res, 200, {
       user: dbm.publicUser(ctx.user),
-      brand: BRAND,
+      brand: effectiveBrand(pool),
       pool: { id: poolId, name: pool.name }
     });
   }
@@ -221,16 +227,28 @@ async function handleApi(req, res, pathname) {
     return respond(res, 200, { ok: true });
   }
 
-  // ---- 自定义池名称（需进入成员模式）----
+  // ---- 自定义界面名称：大标题(品牌) / 副标题(池名)（需进入成员模式）----
   if (action === 'name' && method === 'POST') {
     if (ctx.session.unlocked !== 1) return respond(res, 403, { error: '请先输入管理密码进入成员模式' });
     const body = await readJson(req);
-    const name = String(body.name || '').trim().slice(0, 40);
-    if (!name) return respond(res, 400, { error: '池名称不能为空' });
-    dbm.setPoolName(poolId, name);
-    const poolMeta = { id: poolId, name };
-    broadcast(poolId, { type: 'pool_changed', pool: poolMeta });
-    return respond(res, 200, { pool: poolMeta });
+    const patch = {};
+    if ('name' in body) {
+      const n = String(body.name || '').trim().slice(0, 40);
+      if (!n) return respond(res, 400, { error: '副标题名称不能为空' });
+      patch.name = n;
+    }
+    if ('brand' in body) {
+      const b = String(body.brand || '').trim().slice(0, 40);
+      if (!b) return respond(res, 400, { error: '大标题名称不能为空' });
+      patch.brand = b;
+    }
+    if (!Object.keys(patch).length) return respond(res, 400, { error: '没有要修改的内容' });
+
+    const meta = dbm.setPoolMeta(poolId, patch);
+    const brand = effectiveBrand(meta);
+    const poolMeta = { id: poolId, name: meta.name };
+    broadcast(poolId, { type: 'pool_changed', pool: poolMeta, brand });
+    return respond(res, 200, { pool: poolMeta, brand });
   }
 
   // ---- 联网搜索（核查：把一条消息拿到其他来源找同题报道）----
@@ -558,7 +576,7 @@ function start() {
   server.listen(PORT, HOST, () => {
     console.log('');
     console.log('========================================');
-    console.log('  ' + BRAND + ' 已启动');
+    console.log('  ' + effectiveBrand(dbm.getPool('demo')) + ' 已启动');
     console.log('  打开浏览器访问:  http://localhost:' + PORT);
     console.log('----------------------------------------');
     console.log('  测试账号 (密码均为 123456):');

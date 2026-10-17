@@ -222,7 +222,7 @@ select option { background: var(--panel-solid); color: var(--text); }
   gap: 10px;
   background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.028));
   border: 1px solid var(--border);
-  border-left: 4px solid var(--amber);
+  border-left: 4px solid var(--border-strong);
   border-radius: var(--radius);
   padding: 15px 17px;
   margin-bottom: 11px;
@@ -233,6 +233,11 @@ select option { background: var(--panel-solid); color: var(--text); }
 .item.clickable:hover { background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04)); }
 .item.status-done { border-left-color: var(--green); opacity: .82; }
 .item.status-skipped { border-left-color: var(--muted-2); opacity: .58; }
+/* 悬停时整条变黄并微微发光（放在状态规则之后，确保悬停优先） */
+.item:hover {
+  border-left-color: var(--amber);
+  box-shadow: var(--shadow), -3px 0 18px -6px rgba(245,185,66,.85);
+}
 .item.status-done .item-title { text-decoration: line-through; text-decoration-color: rgba(255,255,255,.3); }
 
 .item-row { display: flex; align-items: center; gap: 16px; }
@@ -330,8 +335,9 @@ select option { background: var(--panel-solid); color: var(--text); }
 /* ---------- 成员模式 ---------- */
 .member-section { margin-bottom: 20px; }
 .field-label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; letter-spacing: .3px; }
-.inline-row { display: flex; gap: 10px; }
-.inline-row input { flex: 1; }
+.field-hint { font-size: 11.5px; color: var(--muted-2); margin: 8px 0 0; }
+.inline-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.inline-row input { flex: 1 1 140px; }
 
 .member-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
 .member-item {
