@@ -182,6 +182,26 @@ function deleteUser(db, id) {
   return info.changes > 0;
 }
 
+/** 修改成员显示名；同时同步条目上的冗余显示名，保持一致 */
+function renameUser(db, id, displayName) {
+  const name = String(displayName || '').trim();
+  if (!name) return null;
+  const info = db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(name, id);
+  if (!info.changes) return null;
+  db.prepare('UPDATE news_items SET added_by_name = ? WHERE added_by = ?').run(name, id);
+  db.prepare('UPDATE news_items SET done_by_name = ? WHERE done_by = ?').run(name, id);
+  return name;
+}
+
+/** 修改池名称（写入注册表） */
+function setPoolName(poolId, name) {
+  const reg = readRegistry();
+  if (!reg[poolId]) return null;
+  reg[poolId].name = String(name || '').trim();
+  writeRegistry(reg);
+  return reg[poolId].name;
+}
+
 // ---------- 会话 ----------
 
 function insertSession(db, userId) {
@@ -308,6 +328,8 @@ module.exports = {
   publicUser,
   insertUser,
   deleteUser,
+  renameUser,
+  setPoolName,
   insertSession,
   getSession,
   setSessionUnlocked,

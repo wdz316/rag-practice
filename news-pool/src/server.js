@@ -16,6 +16,8 @@ const social = require('./social');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3210;
 const HOST = process.env.HOST || '0.0.0.0';
+// 品牌名（可自定义：给关注的博主用时可换成自己的频道名）
+const BRAND = (process.env.NEWS_POOL_BRAND || '共享新闻池').trim() || '共享新闻池';
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 const VALID_STATUS = ['pending', 'done', 'skipped'];
@@ -187,6 +189,11 @@ async function handleApi(req, res, pathname) {
     return respond(res, 200, { token, user: dbm.publicUser(user) });
   }
 
+  // ---- 公开配置（无需鉴权）：品牌名 + 池名，供登录页/顶栏展示 ----
+  if (action === 'config' && method === 'GET') {
+    return respond(res, 200, { brand: BRAND, pool: { id: poolId, name: pool.name } });
+  }
+
   // ---- 以下均需鉴权 ----
   const ctx = auth();
   if (!ctx) return respond(res, 401, { error: '未登录或登录已失效' });
@@ -197,7 +204,11 @@ async function handleApi(req, res, pathname) {
   }
 
   if (action === 'me' && method === 'GET') {
-    return respond(res, 200, { user: dbm.publicUser(ctx.user) });
+    return respond(res, 200, {
+      user: dbm.publicUser(ctx.user),
+      brand: BRAND,
+      pool: { id: poolId, name: pool.name }
+    });
   }
 
   if (action === 'unlock' && method === 'POST') {
@@ -208,6 +219,18 @@ async function handleApi(req, res, pathname) {
     }
     dbm.setSessionUnlocked(db, ctx.token, true);
     return respond(res, 200, { ok: true });
+  }
+
+  // ---- 自定义池名称（需进入成员模式）----
+  if (action === 'name' && method === 'POST') {
+    if (ctx.session.unlocked !== 1) return respond(res, 403, { error: '请先输入管理密码进入成员模式' });
+    const body = await readJson(req);
+    const name = String(body.name || '').trim().slice(0, 40);
+    if (!name) return respond(res, 400, { error: '池名称不能为空' });
+    dbm.setPoolName(poolId, name);
+    const poolMeta = { id: poolId, name };
+    broadcast(poolId, { type: 'pool_changed', pool: poolMeta });
+    return respond(res, 200, { pool: poolMeta });
   }
 
   // ---- 联网搜索（核查：把一条消息拿到其他来源找同题报道）----
@@ -386,6 +409,21 @@ async function handleApi(req, res, pathname) {
       return respond(res, 201, { member: dbm.publicUser(created) });
     }
 
+    if (method === 'PATCH' && rest.length === 1) {
+      if (!unlocked) return respond(res, 403, { error: '请先输入管理密码进入成员模式' });
+      const id = rest[0];
+      if (!dbm.userById(db, id)) return respond(res, 404, { error: '成员不存在' });
+      const body = await readJson(req);
+      const name = String(body.display_name || '').trim().slice(0, 20);
+      if (!name) return respond(res, 400, { error: '显示名不能为空' });
+      dbm.renameUser(db, id, name);
+      const members = dbm.listUsers(db).map(dbm.publicUser);
+      broadcast(poolId, { type: 'members_changed', members });
+      // 条目上冗余的添加人/播出人名字已同步，广播最新快照让所有人刷新
+      broadcast(poolId, { type: 'snapshot', items: dbm.listItems(db) });
+      return respond(res, 200, { member: dbm.publicUser(dbm.userById(db, id)) });
+    }
+
     if (method === 'DELETE' && rest.length === 1) {
       if (!unlocked) return respond(res, 403, { error: '请先输入管理密码进入成员模式' });
       const id = rest[0];
@@ -520,7 +558,7 @@ function start() {
   server.listen(PORT, HOST, () => {
     console.log('');
     console.log('========================================');
-    console.log('  共享新闻池 已启动');
+    console.log('  ' + BRAND + ' 已启动');
     console.log('  打开浏览器访问:  http://localhost:' + PORT);
     console.log('----------------------------------------');
     console.log('  测试账号 (密码均为 123456):');

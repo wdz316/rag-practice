@@ -182,6 +182,50 @@ async function main() {
     });
     check(dupMember.status === 409, '重复账号被拒绝 (409)');
 
+    console.log('\n[5b] 自定义池名称 + 成员改名');
+    const nameNoPerm = await req('/api/pool/demo/name', { method: 'POST', token: carol.data.token, body: { name: '偷偷改池名' } });
+    check(nameNoPerm.status === 403, '未解锁改池名被拒绝 (403)');
+
+    const nameOk = await req('/api/pool/demo/name', { method: 'POST', token: bob.data.token, body: { name: '我的新闻台' } });
+    check(nameOk.status === 200 && nameOk.data.pool.name === '我的新闻台', '解锁后改池名成功');
+
+    const cfg = await req('/api/pool/demo/config');
+    check(cfg.status === 200 && cfg.data.pool.name === '我的新闻台', 'GET /config 反映新池名（公开，无需登录）');
+    check(!!cfg.data.brand, 'GET /config 返回品牌名');
+
+    const meAfter = await req('/api/pool/demo/me', { token: bob.data.token });
+    check(meAfter.data.pool && meAfter.data.pool.name === '我的新闻台', '/me 返回池名称');
+
+    const renNoPerm = await req('/api/pool/demo/members/' + carol.data.user.id, {
+      method: 'PATCH', token: carol.data.token, body: { display_name: 'X' }
+    });
+    check(renNoPerm.status === 403, '未解锁改成员名被拒绝 (403)');
+
+    const ren = await req('/api/pool/demo/members/' + carol.data.user.id, {
+      method: 'PATCH', token: bob.data.token, body: { display_name: '小李' }
+    });
+    check(ren.status === 200 && ren.data.member.display_name === '小李', '解锁后改成员显示名成功');
+
+    const renEmpty = await req('/api/pool/demo/members/' + carol.data.user.id, {
+      method: 'PATCH', token: bob.data.token, body: { display_name: '   ' }
+    });
+    check(renEmpty.status === 400, '空显示名被拒绝 (400)');
+
+    console.log('\n[5c] 删除条目：自己可删，管理员可删他人，普通成员不可删他人');
+    const mineItem = await req('/api/pool/demo/items', { method: 'POST', token: carol.data.token, body: { title: '待删除测试条条目 QQ' } });
+    const delOthers = await req('/api/pool/demo/items/' + mineItem.data.item.id, { method: 'DELETE', token: bob.data.token });
+    check(delOthers.status === 403, '普通成员删除他人条目被拒绝 (403)');
+
+    const delMine = await req('/api/pool/demo/items/' + mineItem.data.item.id, { method: 'DELETE', token: carol.data.token });
+    check(delMine.status === 200, '删除自己添加的条目成功');
+
+    const goneList = await req('/api/pool/demo/items', { token: alice.data.token });
+    check(!(goneList.data.items || []).some((x) => x.id === mineItem.data.item.id), '删除后条目不在列表中');
+
+    const adminTarget = await req('/api/pool/demo/items', { method: 'POST', token: carol.data.token, body: { title: '管理员删除测试 条目 ZZ' } });
+    const delAdmin = await req('/api/pool/demo/items/' + adminTarget.data.item.id, { method: 'DELETE', token: alice.data.token });
+    check(delAdmin.status === 200, '管理员可删除他人条目');
+
     console.log('\n[6] WebSocket 实时广播');
     const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws/pool/demo?token=${carol.data.token}`);
     const events = [];

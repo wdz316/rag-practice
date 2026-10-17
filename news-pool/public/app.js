@@ -4,10 +4,13 @@
 // 契约：CONTRACT v1
 
 const POOL = 'demo';
+const DEFAULT_BRAND = '共享新闻池';
 
 const state = {
   token: null,
   user: null,
+  brand: DEFAULT_BRAND,
+  poolName: '',
   items: [],
   members: [],
   online: [],
@@ -77,6 +80,32 @@ async function api(path, method = 'GET', body) {
   return data;
 }
 
+// ---------------- 品牌 / 池名 ----------------
+
+function setBrand(brand) {
+  state.brand = (brand || DEFAULT_BRAND);
+  const a = $('brand-name'); if (a) a.textContent = state.brand;
+  const b = $('login-brand'); if (b) b.textContent = state.brand;
+  document.title = state.brand + (state.poolName ? ' · ' + state.poolName : '');
+}
+
+function setPoolName(name) {
+  state.poolName = (name || '').trim();
+  const el = $('pool-name');
+  if (el) el.textContent = state.poolName ? '· ' + state.poolName : '';
+  document.title = state.brand + (state.poolName ? ' · ' + state.poolName : '');
+}
+
+async function loadConfig() {
+  try {
+    const d = await api('/config');
+    setBrand(d.brand);
+    if (d.pool) setPoolName(d.pool.name);
+  } catch {
+    setBrand(DEFAULT_BRAND);
+  }
+}
+
 // ---------------- 登录 / 登出 ----------------
 
 async function doLogin(username, password) {
@@ -92,6 +121,8 @@ function enterApp() {
   $('login-view').classList.add('hidden');
   $('app-view').classList.remove('hidden');
   $('me').textContent = '👤 ' + (state.user ? state.user.display_name : '');
+  setBrand(state.brand);
+  setPoolName(state.poolName);
   connectWS();
   refresh();
 }
@@ -197,6 +228,9 @@ function handleWs(msg) {
       state.members = msg.members || [];
       if (state.unlocked) renderMembers();
       renderOnline();
+      break;
+    case 'pool_changed':
+      if (msg.pool) setPoolName(msg.pool.name);
       break;
     case 'presence':
       state.online = msg.online || [];
@@ -305,7 +339,6 @@ async function setStatus(item, status) {
     toast('❌ ' + e.message);
   }
 }
-
 async function editTitle(item) {
   const t = window.prompt('修改标题：', item.title || '');
   if (t === null) return;
@@ -316,6 +349,19 @@ async function editTitle(item) {
     upsert(data.item);
     render();
     toast('✅ 标题已更新');
+  } catch (e) {
+    toast('❌ ' + e.message);
+  }
+}
+
+// 删除条目（自己添加的；管理员可删任意）
+async function deleteItem(item) {
+  if (!confirm('确定删除这条新闻？此操作不可撤销。')) return;
+  try {
+    await api('/items/' + item.id, 'DELETE');
+    state.items = state.items.filter((x) => x.id !== item.id);
+    render();
+    toast('🗑 已删除');
   } catch (e) {
     toast('❌ ' + e.message);
   }
@@ -464,6 +510,9 @@ function renderItem(it) {
   if (it.status !== 'done') actions.appendChild(actionBtn('标记已播', 'done', () => setStatus(it, 'done')));
   if (it.status !== 'skipped') actions.appendChild(actionBtn('略过', 'skip', () => setStatus(it, 'skipped')));
   if (it.status !== 'pending') actions.appendChild(actionBtn('恢复待播', 'pend', () => setStatus(it, 'pending')));
+  const mine = it.added_by === (state.user && state.user.id);
+  const isAdmin = !!(state.user && state.user.role === 'admin');
+  if (mine || isAdmin) actions.appendChild(actionBtn('🗑 删除', 'danger', () => deleteItem(it)));
   row.appendChild(actions);
   el.appendChild(row);
 
@@ -646,13 +695,16 @@ async function unlock() {
 }
 
 function renderMembers() {
+  const input = $('pool-name-input');
+  if (input) input.value = state.poolName || '';
+
   const ul = $('member-list');
   ul.innerHTML = '';
   for (const m of state.members) {
     const li = document.createElement('li');
     li.className = 'member-item';
     const info = document.createElement('div');
-    info.innerHTML = '';
+    info.className = 'member-info';
     const name = document.createElement('span');
     name.className = 'member-name';
     name.textContent = m.display_name;
@@ -663,15 +715,54 @@ function renderMembers() {
     info.appendChild(meta);
     li.appendChild(info);
 
+    const tools = document.createElement('div');
+    tools.className = 'member-tools';
+    tools.appendChild(actionBtn('改名', 'edit', () => renameMember(m)));
     if (m.id !== (state.user && state.user.id)) {
-      li.appendChild(actionBtn('删除', 'danger', () => removeMember(m.id)));
+      tools.appendChild(actionBtn('删除', 'danger', () => removeMember(m.id)));
     } else {
       const self = document.createElement('span');
       self.className = 'member-self';
       self.textContent = '（我）';
-      li.appendChild(self);
+      tools.appendChild(self);
     }
+    li.appendChild(tools);
     ul.appendChild(li);
+  }
+}
+
+// 修改成员显示名（含自己）
+async function renameMember(m) {
+  $('member-error').textContent = '';
+  const name = window.prompt('修改「' + m.display_name + '」的显示名：', m.display_name);
+  if (name === null) return;
+  const v = name.trim();
+  if (!v) { $('member-error').textContent = '显示名不能为空'; return; }
+  try {
+    await api('/members/' + m.id, 'PATCH', { display_name: v });
+    if (m.id === (state.user && state.user.id)) {
+      state.user.display_name = v;
+      $('me').textContent = '👤 ' + v;
+    }
+    await refresh();
+    renderMembers();
+    toast('✅ 已改名');
+  } catch (e) {
+    $('member-error').textContent = e.message;
+  }
+}
+
+// 修改池名称（左上角显示）
+async function savePoolName() {
+  $('member-error').textContent = '';
+  const name = $('pool-name-input').value.trim();
+  if (!name) { $('member-error').textContent = '池名称不能为空'; return; }
+  try {
+    const d = await api('/name', 'POST', { name });
+    setPoolName(d.pool.name);
+    toast('✅ 池名称已更新');
+  } catch (e) {
+    $('member-error').textContent = e.message;
   }
 }
 
@@ -814,7 +905,10 @@ function init() {
   $('btn-unlock').addEventListener('click', unlock);
   $('unlock-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
   $('btn-add-member').addEventListener('click', addMember);
+  $('btn-save-poolname').addEventListener('click', savePoolName);
   $('btn-clear-items').addEventListener('click', clearAllItems);
+
+  loadConfig();
 
   // 恢复会话
   const token = localStorage.getItem('np_token');
@@ -822,7 +916,7 @@ function init() {
     state.token = token;
     try { state.user = JSON.parse(localStorage.getItem('np_user') || 'null'); } catch { state.user = null; }
     api('/me')
-      .then((d) => { state.user = d.user; enterApp(); })
+      .then((d) => { state.user = d.user; if (d.brand) setBrand(d.brand); if (d.pool) setPoolName(d.pool.name); enterApp(); })
       .catch(() => doLogout());
   }
 }

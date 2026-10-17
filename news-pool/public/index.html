@@ -11,7 +11,7 @@
 <!-- 登录 -->
 <div id="login-view" class="view">
   <div class="login-card">
-    <h1>共享新闻池</h1>
+    <h1 id="login-brand">共享新闻池</h1>
     <p class="sub">多人协作 · 避免撞新闻</p>
     <form id="login-form">
       <label>账号
@@ -30,7 +30,7 @@
 <!-- 主界面 -->
 <div id="app-view" class="view hidden">
   <header class="topbar">
-    <div class="brand">共享新闻池 <span class="pool-name">默认池</span></div>
+    <div class="brand"><span id="brand-name" class="brand-name">共享新闻池</span> <span id="pool-name" class="pool-name"></span></div>
     <div class="topbar-right">
       <span id="conn" class="conn" title="连接状态"><i></i><span id="conn-text">连接中</span></span>
       <span id="online" class="online"></span>
@@ -80,18 +80,33 @@
     </div>
 
     <div id="members-box" class="hidden">
-      <ul id="member-list" class="member-list"></ul>
-      <div class="member-add">
-        <input id="m-user" placeholder="账号">
-        <input id="m-name" placeholder="显示名">
-        <input id="m-pw" type="password" placeholder="密码">
-        <select id="m-role">
-          <option value="member">普通成员</option>
-          <option value="admin">管理员</option>
-        </select>
-        <button id="btn-add-member" class="primary">添加成员</button>
+      <div class="member-section">
+        <label class="field-label">本池名称（左上角显示）</label>
+        <div class="inline-row">
+          <input id="pool-name-input" placeholder="给这个池起个名字">
+          <button id="btn-save-poolname" class="primary">保存</button>
+        </div>
       </div>
-      <div id="member-error" class="error"></div>
+
+      <div class="member-section">
+        <label class="field-label">成员（可改显示名 / 删除）</label>
+        <ul id="member-list" class="member-list"></ul>
+      </div>
+
+      <div class="member-section">
+        <label class="field-label">添加成员</label>
+        <div class="member-add">
+          <input id="m-user" placeholder="账号">
+          <input id="m-name" placeholder="显示名">
+          <input id="m-pw" type="password" placeholder="密码">
+          <select id="m-role">
+            <option value="member">普通成员</option>
+            <option value="admin">管理员</option>
+          </select>
+          <button id="btn-add-member" class="primary">添加成员</button>
+        </div>
+        <div id="member-error" class="error"></div>
+      </div>
 
       <div class="danger-zone">
         <div class="danger-title">测试工具</div>
