@@ -21,6 +21,9 @@ const SEARCH_STUB = JSON.stringify([
   { title: '其他来源报道 B', url: 'https://news-b.example/story', source: 'news-b.example', snippet: '摘要 B' }
 ]);
 
+// 社交展开桩：X 链接取回正文（测试不联网）
+const SOCIAL_STUB = JSON.stringify({ text: 'X 推文正文测试内容', author: '某博主' });
+
 let failures = 0;
 let checks = 0;
 
@@ -62,7 +65,8 @@ async function main() {
       PORT: String(PORT),
       NEWS_POOL_DATA_DIR: DATA_DIR,
       NEWS_POOL_DISABLE_FETCH: '1',
-      NEWS_POOL_SEARCH_STUB: SEARCH_STUB
+      NEWS_POOL_SEARCH_STUB: SEARCH_STUB,
+      NEWS_POOL_SOCIAL_STUB: SOCIAL_STUB
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -264,6 +268,25 @@ async function main() {
     const vr2 = await req('/api/pool/demo/items/' + urlItem.data.item.id + '/verify', { method: 'POST', token: alice.data.token });
     check(vr2.status === 400, '纯链接条目核查返回 400（无可核查文本）');
     ws3.close();
+
+    console.log('\n[9b] X/Twitter 链接：自动取回推文正文作为标题');
+    const xAdd = await req('/api/pool/demo/items', {
+      method: 'POST', token: alice.data.token,
+      body: { url: 'https://x.com/someone/status/1234567890' }
+    });
+    check(xAdd.status === 201, 'X 链接添加成功');
+    check(xAdd.data.item.title === 'X 推文正文测试内容', 'X 链接标题取自推文正文 (' + xAdd.data.item.title + ')');
+
+    // 模拟旧数据：标题仍是 URL，点核查时应自动重取正文
+    const legacy = await req('/api/pool/demo/items', {
+      method: 'POST', token: alice.data.token,
+      body: { title: 'https://x.com/someone/status/999', url: 'https://x.com/someone/status/999' }
+    });
+    check(legacy.data.item.title === 'https://x.com/someone/status/999', '旧数据：标题为纯链接');
+    const legacyVerify = await req('/api/pool/demo/items/' + legacy.data.item.id + '/verify', { method: 'POST', token: alice.data.token });
+    check(legacyVerify.status === 200 && legacyVerify.data.retitled === true, '核查时自动重取正文(retitled)');
+    check(legacyVerify.data.item.title === 'X 推文正文测试内容', '旧数据标题被自动修复为推文正文');
+    check(legacyVerify.data.item.verify.results.length === 2, '用推文正文做关键字核查成功');
 
     console.log('\n[10] 清空本池记录（需成员模式）');
     const clearNoPerm = await req('/api/pool/demo/items', { method: 'DELETE', token: carol.data.token });

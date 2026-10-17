@@ -20,6 +20,7 @@ const state = {
 const $ = (id) => document.getElementById(id);
 const STATUS_LABEL = { pending: '待播', done: '已播', skipped: '略过' };
 const verifying = new Set(); // 正在核查的条目 id（用于按钮/面板的加载态）
+const expandedVerify = new Set(); // 已展开核查明细的条目 id（默认收起）
 
 // ---------------- 小工具 ----------------
 
@@ -105,6 +106,8 @@ function doLogout() {
   state.items = [];
   state.members = [];
   state.unlocked = false;
+  verifying.clear();
+  expandedVerify.clear();
   localStorage.removeItem('np_token');
   localStorage.removeItem('np_user');
   if (state.ws) { try { state.ws.close(); } catch { /* ignore */ } state.ws = null; }
@@ -262,7 +265,7 @@ function shouldAutoVerify(it) {
 }
 
 // 核查：联网搜索其他来源的同题报道，帮助判断真伪
-async function verifyItem(it) {
+async function verifyItem(it, expand) {
   const q = (it.title || '').trim();
   if (!q || isUrlText(q)) {
     toast('这条没有可核查的文字内容，先点「改标题」写上消息内容，再核查');
@@ -273,7 +276,9 @@ async function verifyItem(it) {
   try {
     const data = await api('/items/' + it.id + '/verify', 'POST');
     upsert(data.item);
+    if (expand) expandedVerify.add(it.id);
     render();
+    if (data.retitled) toast('已自动取回正文并更新标题');
     const n = data.item.verify && data.item.verify.results ? data.item.verify.results.length : 0;
     toast(n ? ('🔍 找到 ' + n + ' 条其他来源') : '🔍 未找到其他来源');
   } catch (e) {
@@ -448,7 +453,7 @@ function renderItem(it) {
   const actions = document.createElement('div');
   actions.className = 'item-actions';
   actions.appendChild(actionBtn('改标题', 'edit', () => editTitle(it)));
-  actions.appendChild(actionBtn(verifying.has(it.id) ? '核查中…' : '🔍 核查', 'verify', () => verifyItem(it)));
+  actions.appendChild(actionBtn(verifying.has(it.id) ? '核查中…' : '🔍 核查', 'verify', () => verifyItem(it, true)));
   if (it.status !== 'done') actions.appendChild(actionBtn('标记已播', 'done', () => setStatus(it, 'done')));
   if (it.status !== 'skipped') actions.appendChild(actionBtn('略过', 'skip', () => setStatus(it, 'skipped')));
   if (it.status !== 'pending') actions.appendChild(actionBtn('恢复待播', 'pend', () => setStatus(it, 'pending')));
@@ -472,35 +477,47 @@ function renderVerify(it) {
 
   const v = it.verify || {};
   const results = v.results || [];
+  const open = expandedVerify.has(it.id);
 
-  const head = document.createElement('div');
+  const summary = results.length
+    ? '其他来源 ' + results.length + ' 条' + (v.engine ? ' · ' + v.engine : '')
+    : '未找到其他来源' + (v.error ? '（' + v.error + '）' : '');
+
+  const head = document.createElement('button');
+  head.type = 'button';
   head.className = 'verify-head';
-  head.textContent = results.length
-    ? '🔍 其他来源 ' + results.length + ' 条' + (v.engine ? ' · ' + v.engine : '')
-    : '🔍 未找到其他来源' + (v.error ? '（' + v.error + '）' : '');
+  head.textContent = (open ? '▾ ' : '▸ ') + '🔍 ' + summary;
+  head.title = open ? '点击收起明细' : '点击展开明细';
+  head.addEventListener('click', () => {
+    if (open) expandedVerify.delete(it.id);
+    else expandedVerify.add(it.id);
+    render();
+  });
   panel.appendChild(head);
 
-  for (const r of results) {
-    const a = document.createElement('a');
-    a.className = 'verify-row';
-    a.href = r.url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
+  if (open) {
+    for (const r of results) {
+      const a = document.createElement('a');
+      a.className = 'verify-row';
+      a.href = r.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
 
-    const t = document.createElement('div');
-    t.className = 'verify-title';
-    t.textContent = r.title || r.url;
-    a.appendChild(t);
+      const t = document.createElement('div');
+      t.className = 'verify-title';
+      t.textContent = r.title || r.url;
+      a.appendChild(t);
 
-    const s = document.createElement('div');
-    s.className = 'verify-src';
-    s.textContent = (r.source ? r.source + ' · ' : '') + (r.snippet || '');
-    a.appendChild(s);
+      const s = document.createElement('div');
+      s.className = 'verify-src';
+      s.textContent = (r.source ? r.source + ' · ' : '') + (r.snippet || '');
+      a.appendChild(s);
 
-    panel.appendChild(a);
+      panel.appendChild(a);
+    }
+    panel.appendChild(actionBtn('↻ 重新核查', 'verify', () => verifyItem(it, true)));
   }
 
-  panel.appendChild(actionBtn('↻ 重新核查', 'verify', () => verifyItem(it)));
   return panel;
 }
 

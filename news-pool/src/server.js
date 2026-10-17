@@ -12,6 +12,7 @@ const { WebSocketServer } = require('ws');
 const dbm = require('./db');
 const dedup = require('./dedup');
 const search = require('./search');
+const social = require('./social');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3210;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -71,6 +72,27 @@ function bearerToken(req) {
   const h = req.headers['authorization'] || '';
   const m = /^Bearer\s+(.+)$/i.exec(h);
   return m ? m[1].trim() : null;
+}
+
+/**
+ * 从链接推导标题：社交链接（X 等）取正文 → 否则抓网页标题 → 最后用 URL slug 兜底。
+ * 返回 null 表示取不到有意义的内容。
+ */
+async function deriveTitle(url) {
+  if (!url) return null;
+  let t = null;
+  if (social.isSocial(url)) {
+    const un = await social.unfurl(url);
+    if (un && un.text) t = social.cleanText(un.text);
+  }
+  if (!t && process.env.NEWS_POOL_DISABLE_FETCH !== '1') {
+    t = await dedup.fetchTitle(url);
+  }
+  if (!t || dedup.isJunkTitle(t, url)) {
+    const fromSlug = dedup.titleFromUrl(url);
+    if (fromSlug) t = fromSlug;
+  }
+  return t || null;
 }
 
 // ---------------- WebSocket 广播中心 ----------------
@@ -212,16 +234,9 @@ async function handleApi(req, res, pathname) {
         return respond(res, 400, { error: '请提供链接或标题' });
       }
 
-      // 标题：抓取网页标题；抓到的是站点名/抓不到时，用 URL 路径 slug 兜底（测试可关闭外网）
+      // 标题：社交链接（X 等）取正文；否则抓网页标题；都不行就用 URL 路径 slug 兜底
       if (!title && url) {
-        let t = null;
-        if (process.env.NEWS_POOL_DISABLE_FETCH !== '1') {
-          t = await dedup.fetchTitle(url);
-        }
-        if (!t || dedup.isJunkTitle(t, url)) {
-          const fromSlug = dedup.titleFromUrl(url);
-          if (fromSlug) t = fromSlug;
-        }
+        const t = await deriveTitle(url);
         if (t) title = t;
       }
       if (!title && url) title = url; // 最终兜底
@@ -251,18 +266,34 @@ async function handleApi(req, res, pathname) {
     // 核查：联网搜索其他来源的同题报道，结果保存到条目并广播（全员可见）
     if (method === 'POST' && rest.length === 2 && rest[1] === 'verify') {
       const id = rest[0];
-      const row = dbm.getItem(db, id);
+      let row = dbm.getItem(db, id);
       if (!row) return respond(res, 404, { error: '条目不存在' });
-      const q = String(row.title || '').trim();
-      if (!q || /^https?:\/\//i.test(q)) {
-        return respond(res, 400, { error: '这条没有可核查的标题文本，请先用「改标题」写上消息内容' });
+
+      // 标题若仍是链接（例如 X 链接，正文没抓到），先尝试重新取回正文再核查
+      let title = String(row.title || '').trim();
+      let retitled = false;
+      if (row.url && (!title || /^https?:\/\//i.test(title))) {
+        const t = await deriveTitle(row.url);
+        if (t) {
+          db.prepare('UPDATE news_items SET title = ?, title_norm = ?, updated_at = ? WHERE id = ?')
+            .run(t, dedup.normalizeTitle(t), dbm.nowIso(), id);
+          row = dbm.getItem(db, id);
+          title = t;
+          retitled = true;
+        }
       }
-      const r = await search.webSearch(q.slice(0, 200));
+
+      const q = search.cleanQuery(title);
+      if (!q) {
+        return respond(res, 400, { error: '这条没有可核查的文字内容，请先用「改标题」写上消息内容' });
+      }
+
+      const r = await search.webSearch(q);
       const verify = { at: dbm.nowIso(), query: r.query, engine: r.engine, results: r.results, error: r.error || null };
       dbm.setItemVerify(db, id, verify);
       const updated = dbm.itemRowToJson(dbm.getItem(db, id));
       broadcast(poolId, { type: 'item_updated', item: updated });
-      return respond(res, 200, { item: updated });
+      return respond(res, 200, { item: updated, retitled });
     }
 
     // 清空本池全部条目（测试/重置用，需先进入成员模式）

@@ -34,8 +34,8 @@ npm start
 
 - 登录 / 独立账号
 - 添加：粘贴链接回车 / 全页拖拽（链接或文字）/ 页面空白处 `Ctrl+V`
-- 标题自动提取：og:title / twitter:title / JSON-LD / `<title>`；抓到的是站点名或抓不到时，用 URL 路径 slug 兜底；可手动「改标题」
-- 🔍 **交叉核查真伪**：有文字内容时自动/手动联网搜索**其他来源**的同题报道（DuckDuckGo → Bing 兜底），结果保存到条目并广播给全员
+- 标题自动提取：**社交链接（X/Twitter）自动取回推文正文**（fxtwitter → oEmbed）；普通网页取 og:title / twitter:title / JSON-LD / `<title>`；取不到用 URL 路径 slug 兜底；可手动「改标题」
+- 🔍 **交叉核查真伪**：有文字内容时自动/手动联网搜索**其他来源**的同题报道（DuckDuckGo 主 → Bing 兜底），结果保存到条目并广播给全员；明细可**展开/收起**；对旧条目点「核查」会自动补抓正文
 - 实时同步（WebSocket）+ 在线人数
 - 去重：URL 规范化精确匹配 + 标题精确 + 标题相似度（Jaccard ≥ 0.6）
 - 重复弹窗：**忽略** / **提交**（提交＝把这条标为 🔥 重点关注，并向全池广播提醒）
@@ -53,6 +53,7 @@ news-pool/
     db.js       池注册表 + 每池 SQLite + 用户/会话/条目
     dedup.js    URL/标题规范化、相似度、标题抓取
     search.js   联网搜索（核查其他来源）：DuckDuckGo Lite → Bing
+    social.js   社交链接展开：X/Twitter 取回推文正文（fxtwitter → oEmbed）
   public/       前端（无构建：index.html / app.js / style.css）
   data/         运行时生成：pools.json（池注册表）+ pools/<id>/news.db
 ```

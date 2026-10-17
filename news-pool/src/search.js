@@ -107,6 +107,15 @@ async function searchBing(query) {
   return html ? parseBing(html) : null;
 }
 
+/** 把一段文字整理成搜索关键字：去链接、压空白、限长 */
+function cleanQuery(text) {
+  return String(text || '')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 150);
+}
+
 /**
  * 联网搜索同题报道。
  * @returns {Promise<{engine:string|null, query:string, results:Array, error:string|null}>}
@@ -137,4 +146,4 @@ async function webSearch(query) {
   return { engine: null, query: q, results: [], error: '未找到其他来源或搜索引擎暂不可用' };
 }
 
-module.exports = { webSearch, parseDdgLite, parseBing, realDdgUrl, hostOf };
+module.exports = { webSearch, cleanQuery, parseDdgLite, parseBing, realDdgUrl, hostOf };
