@@ -106,14 +106,14 @@ input, select {
   font-family: inherit;
   font-size: 13.5px;
   color: var(--text);
-  background: var(--panel-2);
-  border: 1px solid var(--line);
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, .18);
   border-radius: var(--radius-sm);
   padding: 11px 13px;
   outline: none;
   transition: border-color .16s, background .16s, box-shadow .16s;
 }
-input:focus, select:focus { border-color: #000; box-shadow: var(--ring); background: rgba(255,255,255,.18); }
+input:focus, select:focus { border-color: #000; box-shadow: var(--ring); background: #fff; }
 input::placeholder { color: var(--muted-2); }
 select { cursor: pointer; }
 select option { background: var(--paper); color: var(--text); }
@@ -199,18 +199,19 @@ select option { background: var(--paper); color: var(--text); }
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: transparent;
+  background: #fff;
   border: 1px solid var(--line);
   border-left: 2px solid var(--line-strong);
   border-radius: var(--radius);
   padding: 16px 18px;
   margin-bottom: 10px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .05);
   transition: background .16s, border-color .16s, box-shadow .18s;
 }
 .item.clickable { cursor: pointer; }
-.item.status-done { border-left-color: var(--sage); opacity: .66; }
-.item.status-skipped { border-left-color: var(--muted-2); opacity: .5; }
-.item:hover { background: var(--panel); }
+.item.status-done { border-left-color: var(--sage); opacity: .72; }
+.item.status-skipped { border-left-color: var(--muted-2); opacity: .55; }
+.item:hover { background: #fffdf6; }
 /* 悬停整条变黄（放在状态规则之后，确保悬停优先） */
 .item:hover {
   border-left-color: var(--amber-bright);
@@ -316,7 +317,7 @@ select option { background: var(--paper); color: var(--text); }
 .member-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .member-item {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  background: rgba(255,255,255,.45); border: 1px solid var(--line);
+  background: #fff; border: 1px solid var(--line);
   border-radius: var(--radius-sm); padding: 10px 14px;
 }
 .member-info { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; min-width: 0; }
