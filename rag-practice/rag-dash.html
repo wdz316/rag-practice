@@ -33,10 +33,16 @@
 
 <h2>② 检索检测（应用后查询）</h2>
 <div class="panel">
+  <p><label>一键预设：</label>
+    <button class="preset" data-p="rec">推荐起步</button>
+    <button class="preset" data-p="precise">高精度（怕漏）</button>
+    <button class="preset" data-p="cheap">省钱（少token）</button>
+    <span class="qp" data-k="preset">?</span><br><span id="presetHint" style="font-size:13px;color:#666">推荐起步：alpha=0.5、TopK=5、句级抽取（答案精简）。改完点“运行检索”。</span></p>
   <p><label>问题：</label><input type="text" id="q" value="" placeholder="先输入问题"> <span class="qp" data-k="q">?</span></p>
   <p><label>TopK：</label><button class="step" id="topKm">−</button><input type="range" id="topK" min="1" max="10" value="5"><button class="step" id="topKp">+</button> <b id="topKv">5</b> <span class="qp" data-k="topK">?</span></p>
-  <p><label>alpha：</label><button class="step" id="alphaM">−</button><input type="range" id="alpha" min="0" max="1" step="0.1" value="0.7"><button class="step" id="alphaP">+</button> <b id="alphaV">0.7</b> <span class="qp" data-k="alpha">?</span></p>
+  <p><label>alpha：</label><button class="step" id="alphaM">−</button><input type="range" id="alpha" min="0" max="1" step="0.1" value="0.5"><button class="step" id="alphaP">+</button> <b id="alphaV">0.5</b> <span class="qp" data-k="alpha">?</span></p>
   <p><label>距离算法：</label><select id="metric"><option value="cosine">余弦</option><option value="euclid">欧氏</option></select> <span class="qp" data-k="metric">?</span></p>
+  <p><label>答案模式：</label><select id="mode"><option value="chunk">整块照抄（怕漏用这个）</option><option value="line">行级抽取</option><option value="sentence" selected>句级抽取（最精简）</option></select> <span class="qp" data-k="mode">?</span></p>
   <p><button id="run">运行检索（自动记入对比表）</button> <span id="log"></span></p>
   <div id="sum" style="font-size:13px;color:#666"></div>
   <div id="warn" style="font-size:14px;color:red;font-weight:bold"></div>
@@ -65,6 +71,8 @@ const TIPS = {
   topK: 'TopK=返回前K个最相关的块，好比给模型看K页纸。K小易漏，K大又贵又吵，常用5（实测1→5从61%涨到78%，5→10只到81%）。−/+每次调1格。',
   alpha: 'alpha=向量与关键词的权重。1=只用向量，好比只认意思不认字；0=只用关键词，好比只认字不认意思；0.7=两者混合。−/+每次调0.1。',
   metric: '距离算法=算两段话有多像的尺子。余弦看方向，欧氏看距离；向量归一化后排出来一样，就像直尺和卷尺量同一张桌子，读数相同。',
+  mode: '答案模式=最终回答怎么给你。整块照抄：把命中的那一整块原文贴出来，信息全但长（实测答对率最高，均443字，怕漏选它）；行级抽取：只挑最像答案的一行（均52字）；句级抽取：只挑最像答案的一句（均38字，最精简）。取舍：整块更全、句级更干净，实测“又对又短”的比例句级最高。',
+  preset: '一键预设=把几个旋钮一次调到位，省得一个个试。推荐起步：alpha0.5+TopK5+句级；高精度(怕漏)：alpha0.3+TopK8+整块；省钱(少token)：TopK3+句级。设完要重新点“运行检索”才生效。',
 };
 const tip = $('tip');
 document.querySelectorAll('.qp').forEach((el) => {
@@ -86,6 +94,21 @@ $('alphaM').onclick = () => step('alpha', 'alphaV', -0.1, 0, 1);
 $('alphaP').onclick = () => step('alpha', 'alphaV', 0.1, 0, 1);
 $('topK').oninput = (e) => $('topKv').textContent = e.target.value;
 $('alpha').oninput = (e) => $('alphaV').textContent = e.target.value;
+// 一键预设：把 topK/alpha/answer模式 一次调到位
+const PRESETS = {
+  rec: { topK: 5, alpha: 0.5, mode: 'sentence', hint: '推荐起步：alpha=0.5（关键词多给点更稳）、TopK=5、句级抽取（答案精简）' },
+  precise: { topK: 8, alpha: 0.3, mode: 'chunk', hint: '高精度（怕漏）：alpha=0.3（更靠关键词）、TopK=8、整块照抄（宁可长别漏）' },
+  cheap: { topK: 3, alpha: 0.5, mode: 'sentence', hint: '省钱（少token）：TopK=3、句级抽取（喂给模型的字数最少）' },
+};
+document.querySelectorAll('.preset').forEach((b) => {
+  b.onclick = () => {
+    const p = PRESETS[b.dataset.p];
+    $('topK').value = p.topK; $('topKv').textContent = p.topK;
+    $('alpha').value = p.alpha; $('alphaV').textContent = p.alpha;
+    $('mode').value = p.mode;
+    $('presetHint').textContent = p.hint + '。改完点“运行检索”。';
+  };
+});
 let chart2 = null, chart3 = null, POOLS = [], applied = null;
 
 const curMethod = () => { const r = document.querySelector('input[name=method]:checked'); return r ? r.value : null; };
@@ -158,7 +181,7 @@ $('run').onclick = async () => {
   if (!applied) { $('log').textContent = '请先到①区点“应用切分”'; return; }
   if (!$('q').value.trim()) { $('log').textContent = '请先输入问题'; return; }
   $('log').textContent = '检索中…';
-  const body = { query: $('q').value, topK: +$('topK').value, alpha: +$('alpha').value, metric: $('metric').value, pool: applied.pool };
+  const body = { query: $('q').value, topK: +$('topK').value, alpha: +$('alpha').value, metric: $('metric').value, pool: applied.pool, mode: $('mode').value };
   if (applied.method && applied.method !== '-') body.method = applied.method;
   const r = await fetch('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const res = await r.json();
@@ -182,11 +205,12 @@ $('run').onclick = async () => {
   if (res.timeWarn) {
     $('answer').innerHTML = `【最终回答】<b>无法回答</b>：${esc(res.timeWarn)}`;
   } else if (bestSv >= 0.55) {
-    // 最终回答=照原文抽取的“整段”，不截断、不加省略号（后端从命中块里挑非碎屑块）
+    // 最终回答=照原文抽取（整块/行级/句级），不截断、不加省略号（后端从命中块里挑非碎屑段）
     const a = res.answer || { text: t0.snippet, source: t0.source || t0.title };
-    $('answer').innerHTML = `【最终回答】（照原文抽取，非大模型生成，整段不截断）`
+    const modeLabel = { chunk: '整块照抄', line: '行级抽取', sentence: '句级抽取' }[res.mode] || res.mode;
+    $('answer').innerHTML = `【最终回答】（${modeLabel}，照原文抽取，非大模型生成，不截断）`
       + `<div style="white-space:pre-wrap;background:#f7f7f7;border-left:3px solid #888;padding:6px 10px;margin:6px 0">${esc(a.text)}</div>`
-      + `出处：${esc(a.source)}${a.rank > 1 ? `（取自Top${a.rank}，前${a.rank - 1}名是页脚/碎屑已跳过）` : ''}｜Top${res.topK} 共${res.totalTokens} token`;
+      + `出处：${esc(a.source)}（取自Top${a.rank}）｜Top${res.topK} 共${res.totalTokens} token｜答案${String(a.text).length}字`;
   } else {
     $('answer').innerHTML = `【最终回答】<b>知识库无匹配依据，不予回答</b>（top-${res.topK} 最高绝对分${bestSv}，低于0.55置信线）。建议：换问法 / 切换库 / 转人工。`;
   }

@@ -161,6 +161,25 @@ function estTokens(text, lang) {
   return Math.round(text.replace(/\s+/g, '').length * 0.9);
 }
 
+// 答案抽取：把命中块切成"行"或"句"，挑最像答案的那一条。
+// chunk=整块照抄（现状）；line=行级；sentence=句级。行/句比整块精简，避免"答非所问还很长"。
+function splitSegments(text, mode) {
+  const raw = String(text == null ? '' : text);
+  if (mode === 'line') return raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  if (mode === 'sentence') return raw.split(/(?<=[。；！？!?;])|\n+/).map((s) => s.trim()).filter(Boolean);
+  return [raw];
+}
+// 段打分 = 覆盖了问题多少"分量"(0..1) + 含数字微加分，极短段(标题)打折。
+// 用覆盖率而非绝对命中：避免"合并利润表"这种光靠两三个双字词就压过真答案的短标题。
+function segScore(seg, qTerms, denom, idf, lang) {
+  const st = termsOf(seg, lang);
+  let hit = 0;
+  for (const t of qTerms) if (st.has(t)) hit += idf.get(t) || 0;
+  const cov = denom > 0 ? hit / denom : 0;
+  const digit = /\d/.test(seg) ? 0.25 : 0;
+  return (cov + digit) * (seg.length >= 8 ? 1 : 0.4);
+}
+
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const HIST = path.join(ROOT, 'experiments.jsonl');
 const server = http.createServer(async (req, res) => {
@@ -237,7 +256,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/search') {
       let body = '';
       for await (const ch of req) body += ch;
-      const { query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para' } = JSON.parse(body || '{}');
+      const { query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line' } = JSON.parse(body || '{}');
       if (!query.trim()) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: '请先输入问题' }));
@@ -290,18 +309,38 @@ const server = http.createServer(async (req, res) => {
           timeWarn = `问题问的是${m[0]}年，但本库只覆盖${P.years.join('、')}年数据（如2024年报无2025全年数）。以下结果仅供参考，不要当${m[0]}年答案。`;
         }
       }
-      // 最终回答：从命中块里挑一个“能当答案”的块（够长、非页脚/编号碎屑），整段照抄，不截断
-      const junk = (t) => {
+      // 最终回答：chunk=整块照抄；line/sentence=在命中块里挑最像答案的一行/一句（抽取式，非大模型生成）
+      const junkChunk = (t) => { // 块级碎屑：太短的块 + 页脚"1 / 143" + 纯编号行
         const s = String(t).trim();
         return s.length < 40 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
       };
-      const cand = top.find((h) => !junk(h.full)) || top[0];
-      const answer = { title: cand.title, source: cand.source, text: cand.full, via: cand.via, rank: top.indexOf(cand) + 1 };
+      const junkSeg = (t) => { // 段级碎屑：只滤页脚/纯编号，不按长度（一行数字可能就是答案）
+        const s = String(t).trim();
+        return s.length < 4 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
+      };
+      const answerMode = ['chunk', 'line', 'sentence'].includes(mode) ? mode : 'line';
+      let answer;
+      if (answerMode === 'chunk') {
+        const cand = top.find((h) => !junkChunk(h.full)) || top[0];
+        answer = { title: cand.title, source: cand.source, text: cand.full, via: cand.via, rank: top.indexOf(cand) + 1, mode: 'chunk' };
+      } else {
+        // 段级抽取：扫 top-K 每块的行/句，挑打分最高的一条；块排名越靠后越打折
+        let best = null;
+        top.forEach((h, i) => {
+          for (const seg of splitSegments(h.full, answerMode)) {
+            if (junkSeg(seg)) continue;
+            const sc = segScore(seg, qTerms, denom, idf, P.lang) / (1 + 0.15 * i);
+            if (!best || sc > best.sc) best = { sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1 };
+          }
+        });
+        if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1 }; }
+        answer = { title: best.title, source: best.source, text: best.text, via: best.via, rank: best.rank, mode: answerMode };
+      }
       // top1sv记原始向量分：混合分是归一化逼出来的，第一名恒为1.0，无信息量
       const rec = { time: new Date().toISOString(), pool, method: POOLS[pool].methods ? method : '-', q: query.slice(0, 30), topK: k, alpha, metric, top1: top[0].title.slice(0, 20), top1s: top[0].score, top1sv: top[0].sv, ms, tokens: totalTokens };
       fs.appendFileSync(HIST, JSON.stringify(rec) + '\n'); // 每次查询自动落表
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer }));
+      res.end(JSON.stringify({ query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode }));
       return;
     }
     if (url.pathname === '/api/runs' && req.method === 'GET') {
