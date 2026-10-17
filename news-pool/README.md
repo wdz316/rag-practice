@@ -33,14 +33,15 @@ npm start
 ## 功能
 
 - 登录 / 独立账号
-- 链接粘贴 + 全页拖拽添加
+- 添加：粘贴链接回车 / 全页拖拽（链接或文字）/ 页面空白处 `Ctrl+V`
 - 标题自动提取：og:title / twitter:title / JSON-LD / `<title>`；抓到的是站点名或抓不到时，用 URL 路径 slug 兜底；可手动「改标题」
+- 🔍 **交叉核查真伪**：有文字内容时自动/手动联网搜索**其他来源**的同题报道（DuckDuckGo → Bing 兜底），结果保存到条目并广播给全员
 - 实时同步（WebSocket）+ 在线人数
 - 去重：URL 规范化精确匹配 + 标题精确 + 标题相似度（Jaccard ≥ 0.6）
 - 重复弹窗：**忽略** / **提交**（提交＝把这条标为 🔥 重点关注，并向全池广播提醒）
 - 按日期分组、组内按添加人排序
 - 状态：待播 / 已播 / 略过
-- 成员模式（管理密码解锁后增删成员）
+- 成员模式（管理密码解锁后增删成员）；含**清空本池记录**（测试用）
 - 每池独立 SQLite 数据库（`data/pools/<池ID>/news.db`）
 
 ## 目录结构
@@ -51,6 +52,7 @@ news-pool/
     server.js   HTTP 服务 + REST + WebSocket 广播
     db.js       池注册表 + 每池 SQLite + 用户/会话/条目
     dedup.js    URL/标题规范化、相似度、标题抓取
+    search.js   联网搜索（核查其他来源）：DuckDuckGo Lite → Bing
   public/       前端（无构建：index.html / app.js / style.css）
   data/         运行时生成：pools.json（池注册表）+ pools/<id>/news.db
 ```
@@ -59,11 +61,13 @@ news-pool/
 
 - 端口：环境变量 `PORT`（默认 3210）
 - 监听地址：环境变量 `HOST`（默认 0.0.0.0）
+- 核查搜索超时：环境变量 `NEWS_POOL_SEARCH_TIMEOUT`（毫秒，默认 8000）
 
 ## 尚未实现（后续阶段）
 
 - 云端部署（HTTPS / 域名）
 - 多池创建与邀请码
+- 权威核查 API 接入（目前用公开搜索引擎抓取，可能被限流）
 - 审计日志、软删除
 - 桌面通知
 

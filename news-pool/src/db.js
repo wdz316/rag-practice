@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS news_items (
   planned_date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending',
   flagged INTEGER NOT NULL DEFAULT 0,
+  verify_json TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   done_at TEXT,
@@ -117,6 +118,9 @@ function migrate(db) {
   const cols = db.prepare('PRAGMA table_info(news_items)').all().map((c) => c.name);
   if (!cols.includes('flagged')) {
     db.exec('ALTER TABLE news_items ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!cols.includes('verify_json')) {
+    db.exec('ALTER TABLE news_items ADD COLUMN verify_json TEXT');
   }
 }
 
@@ -205,6 +209,11 @@ function deleteSession(db, token) {
 
 // ---------- 新闻条目 ----------
 
+function parseVerify(json) {
+  if (!json) return null;
+  try { return JSON.parse(json); } catch { return null; }
+}
+
 function itemRowToJson(row) {
   if (!row) return null;
   return {
@@ -218,6 +227,7 @@ function itemRowToJson(row) {
     planned_date: row.planned_date,
     status: row.status,
     flagged: !!row.flagged,
+    verify: parseVerify(row.verify_json),
     created_at: row.created_at,
     updated_at: row.updated_at,
     done_at: row.done_at,
@@ -236,6 +246,20 @@ function listItems(db) {
 
 function getItem(db, id) {
   return db.prepare('SELECT * FROM news_items WHERE id = ?').get(id);
+}
+
+/** 清空本池全部条目（测试/重置用），返回删除条数 */
+function clearItems(db) {
+  return db.prepare('DELETE FROM news_items').run().changes;
+}
+
+/** 保存某条目的核查结果（JSON 字符串） */
+function setItemVerify(db, id, verify) {
+  db.prepare('UPDATE news_items SET verify_json = ?, updated_at = ? WHERE id = ?').run(
+    JSON.stringify(verify),
+    nowIso(),
+    id
+  );
 }
 
 function insertItem(db, data) {
@@ -290,6 +314,8 @@ module.exports = {
   deleteSession,
   listItems,
   getItem,
+  clearItems,
+  setItemVerify,
   insertItem,
   itemRowToJson,
   newId,

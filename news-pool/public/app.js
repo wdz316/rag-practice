@@ -19,6 +19,33 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 const STATUS_LABEL = { pending: '待播', done: '已播', skipped: '略过' };
+const verifying = new Set(); // 正在核查的条目 id（用于按钮/面板的加载态）
+
+// ---------------- 小工具 ----------------
+
+function isUrlText(s) {
+  const t = String(s || '').trim();
+  if (!t) return false;
+  if (/^https?:\/\//i.test(t)) return true;
+  if (/^www\./i.test(t)) return true;
+  return /^[a-z0-9.-]+\.[a-z]{2,}(?:[/?#]|$)/i.test(t);
+}
+
+function firstLine(t) {
+  return String(t || '')
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter((s) => s && !s.startsWith('#'))[0] || '';
+}
+
+function unescapeAttr(s) {
+  return String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
+
+function urlFromHtml(html) {
+  const m = /href\s*=\s*["']([^"']+)["']/i.exec(String(html || ''));
+  return m ? unescapeAttr(m[1]) : '';
+}
 
 // ---------------- HTTP ----------------
 
@@ -158,6 +185,11 @@ function handleWs(msg) {
       state.items = state.items.filter((x) => x.id !== msg.id);
       render();
       break;
+    case 'items_cleared':
+      state.items = [];
+      render();
+      toast('🗑 池已被清空');
+      break;
     case 'members_changed':
       state.members = msg.members || [];
       if (state.unlocked) renderMembers();
@@ -217,8 +249,38 @@ async function addItem() {
     } else {
       toast('✅ 已加入新闻池');
     }
+    // 有文字内容时，自动核查其他来源
+    if (shouldAutoVerify(data.item)) verifyItem(data.item);
   } catch (e) {
     toast('❌ ' + e.message);
+  }
+}
+
+function shouldAutoVerify(it) {
+  const t = ((it && it.title) || '').trim();
+  return t.length >= 6 && !isUrlText(t);
+}
+
+// 核查：联网搜索其他来源的同题报道，帮助判断真伪
+async function verifyItem(it) {
+  const q = (it.title || '').trim();
+  if (!q || isUrlText(q)) {
+    toast('这条没有可核查的文字内容，先点「改标题」写上消息内容，再核查');
+    return;
+  }
+  verifying.add(it.id);
+  render();
+  try {
+    const data = await api('/items/' + it.id + '/verify', 'POST');
+    upsert(data.item);
+    render();
+    const n = data.item.verify && data.item.verify.results ? data.item.verify.results.length : 0;
+    toast(n ? ('🔍 找到 ' + n + ' 条其他来源') : '🔍 未找到其他来源');
+  } catch (e) {
+    toast('❌ 核查失败：' + e.message);
+  } finally {
+    verifying.delete(it.id);
+    render();
   }
 }
 
@@ -373,22 +435,73 @@ function renderItem(it) {
     meta.appendChild(d);
   }
   main.appendChild(meta);
-  el.appendChild(main);
+
+  const row = document.createElement('div');
+  row.className = 'item-row';
+  row.appendChild(main);
 
   const badge = document.createElement('div');
   badge.className = 'item-badge';
   badge.textContent = statusLabel(it.status);
-  el.appendChild(badge);
+  row.appendChild(badge);
 
   const actions = document.createElement('div');
   actions.className = 'item-actions';
   actions.appendChild(actionBtn('改标题', 'edit', () => editTitle(it)));
+  actions.appendChild(actionBtn(verifying.has(it.id) ? '核查中…' : '🔍 核查', 'verify', () => verifyItem(it)));
   if (it.status !== 'done') actions.appendChild(actionBtn('标记已播', 'done', () => setStatus(it, 'done')));
   if (it.status !== 'skipped') actions.appendChild(actionBtn('略过', 'skip', () => setStatus(it, 'skipped')));
   if (it.status !== 'pending') actions.appendChild(actionBtn('恢复待播', 'pend', () => setStatus(it, 'pending')));
-  el.appendChild(actions);
+  row.appendChild(actions);
+  el.appendChild(row);
+
+  if (it.verify || verifying.has(it.id)) el.appendChild(renderVerify(it));
 
   return el;
+}
+
+function renderVerify(it) {
+  const panel = document.createElement('div');
+  panel.className = 'verify-panel';
+
+  if (verifying.has(it.id)) {
+    panel.classList.add('loading');
+    panel.textContent = '🔍 正在搜索其他来源…';
+    return panel;
+  }
+
+  const v = it.verify || {};
+  const results = v.results || [];
+
+  const head = document.createElement('div');
+  head.className = 'verify-head';
+  head.textContent = results.length
+    ? '🔍 其他来源 ' + results.length + ' 条' + (v.engine ? ' · ' + v.engine : '')
+    : '🔍 未找到其他来源' + (v.error ? '（' + v.error + '）' : '');
+  panel.appendChild(head);
+
+  for (const r of results) {
+    const a = document.createElement('a');
+    a.className = 'verify-row';
+    a.href = r.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+
+    const t = document.createElement('div');
+    t.className = 'verify-title';
+    t.textContent = r.title || r.url;
+    a.appendChild(t);
+
+    const s = document.createElement('div');
+    s.className = 'verify-src';
+    s.textContent = (r.source ? r.source + ' · ' : '') + (r.snippet || '');
+    a.appendChild(s);
+
+    panel.appendChild(a);
+  }
+
+  panel.appendChild(actionBtn('↻ 重新核查', 'verify', () => verifyItem(it)));
+  return panel;
 }
 
 function renderOnline() {
@@ -563,10 +676,43 @@ async function removeMember(id) {
   }
 }
 
+async function clearAllItems() {
+  if (!confirm('确定清空本池的所有新闻记录？此操作不可撤销。')) return;
+  try {
+    await api('/items', 'DELETE');
+    state.items = [];
+    render();
+    toast('🗑 已清空本池记录');
+  } catch (e) {
+    toast('❌ ' + e.message);
+  }
+}
+
 // ---------------- 拖拽 ----------------
 
 let dragDepth = 0;
 function showDrag(on) { $('drag-overlay').classList.toggle('hidden', !on); }
+
+// 把一段文本放进合适的输入框（URL→链接框；其余→标题/内容框）
+function fillAddFields(text) {
+  const t = String(text || '').trim();
+  if (isUrlText(t)) {
+    $('add-url').value = t;
+    $('add-title').value = '';
+    $('add-url').focus();
+  } else {
+    $('add-title').value = t;
+    $('add-url').value = '';
+    $('add-title').focus();
+  }
+}
+
+function submitDroppedText(text) {
+  const t = String(text || '').trim();
+  if (!t) return;
+  fillAddFields(t);
+  addItem();
+}
 
 function setupDragDrop() {
   window.addEventListener('dragenter', (e) => {
@@ -588,12 +734,24 @@ function setupDragDrop() {
     if (!state.user) return;
     const dt = e.dataTransfer;
     if (!dt) return;
-    let text = dt.getData('text/uri-list') || dt.getData('text/plain') || '';
-    text = (text || '').split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'))[0] || '';
-    if (text) {
-      $('add-url').value = text;
-      addItem();
-    }
+    // 兼容多种拖拽来源：浏览器链接 / 社交 App（多为 html 或 moz-url）/ 纯文本
+    let text = firstLine(dt.getData('text/uri-list'));
+    if (!text) text = firstLine(dt.getData('text/plain'));
+    if (!text) text = urlFromHtml(dt.getData('text/html'));
+    if (!text) text = firstLine(dt.getData('text/x-moz-url'));
+    if (text) submitDroppedText(text);
+  });
+
+  // 页面空白处 Ctrl+V 粘贴（输入框内正常粘贴，不拦截）
+  document.addEventListener('paste', (e) => {
+    if (!state.user) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    const line = firstLine((e.clipboardData && e.clipboardData.getData('text/plain')) || '');
+    if (!line) return;
+    e.preventDefault();
+    fillAddFields(line);
+    toast('已粘贴，按回车加入（或点「加入池」）');
   });
 }
 
@@ -625,6 +783,7 @@ function init() {
   $('btn-unlock').addEventListener('click', unlock);
   $('unlock-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
   $('btn-add-member').addEventListener('click', addMember);
+  $('btn-clear-items').addEventListener('click', clearAllItems);
 
   // 恢复会话
   const token = localStorage.getItem('np_token');

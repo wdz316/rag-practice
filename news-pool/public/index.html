@@ -41,11 +41,13 @@
   </header>
 
   <section class="toolbar">
-    <input id="add-url" class="grow" placeholder="粘贴新闻链接后按回车，或直接把链接 / 文字拖到页面任意位置…">
-    <input id="add-title" class="title-input" placeholder="标题（可选，留空自动抓取）">
+    <input id="add-url" class="grow" placeholder="粘贴新闻链接后按回车；也可把链接/文字拖到页面任意位置，或在页面空白处 Ctrl+V 粘贴">
+    <input id="add-title" class="grow" placeholder="标题/消息内容（可选，留空自动抓取；社交媒体建议手动填内容）">
     <input id="add-date" type="date" title="计划播出日期">
     <button id="btn-add" class="primary">加入池</button>
   </section>
+
+  <p class="toolbar-hint">从社交媒体收到消息？把链接或文字丢进来 → 系统自动搜索其他来源帮你核对真伪。</p>
 
   <main id="list" class="list"></main>
 </div>
@@ -90,6 +92,12 @@
         <button id="btn-add-member" class="primary">添加成员</button>
       </div>
       <div id="member-error" class="error"></div>
+
+      <div class="danger-zone">
+        <div class="danger-title">测试工具</div>
+        <p class="danger-desc">清空本池的全部新闻记录（不可撤销，用于测试阶段重置）。</p>
+        <button id="btn-clear-items" class="danger-btn">🗑 清空本池所有记录</button>
+      </div>
     </div>
 
     <div class="modal-actions">

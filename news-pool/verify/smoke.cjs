@@ -15,6 +15,12 @@ const PORT = 3999;
 const BASE = `http://127.0.0.1:${PORT}`;
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'newspool-test-'));
 
+// 搜索桩：让核查功能在测试中不依赖外网
+const SEARCH_STUB = JSON.stringify([
+  { title: '其他来源报道 A', url: 'https://news-a.example/story', source: 'news-a.example', snippet: '摘要 A' },
+  { title: '其他来源报道 B', url: 'https://news-b.example/story', source: 'news-b.example', snippet: '摘要 B' }
+]);
+
 let failures = 0;
 let checks = 0;
 
@@ -55,7 +61,8 @@ async function main() {
       ...process.env,
       PORT: String(PORT),
       NEWS_POOL_DATA_DIR: DATA_DIR,
-      NEWS_POOL_DISABLE_FETCH: '1'
+      NEWS_POOL_DISABLE_FETCH: '1',
+      NEWS_POOL_SEARCH_STUB: SEARCH_STUB
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -214,6 +221,59 @@ async function main() {
     check(got.updated && got.updated.flagged === true, 'flagged 标记广播 item_updated');
     check(!!got.notice, '提交后广播 notice 全池提醒 (' + got.notice + ')');
     ws2.close();
+
+    console.log('\n[8] 联网核查：搜索接口');
+    const s1 = await req('/api/pool/demo/search?q=' + encodeURIComponent('测试查询'), { token: alice.data.token });
+    check(s1.status === 200, 'GET /search 返回 200');
+    check(s1.data.engine === 'stub', '使用注入的搜索桩 (stub)');
+    check(Array.isArray(s1.data.results) && s1.data.results.length === 2, '返回 2 条结果');
+
+    const noQ = await req('/api/pool/demo/search', { token: alice.data.token });
+    check(noQ.status === 400, '缺少 q 参数返回 400');
+
+    const noAuthSearch = await req('/api/pool/demo/search?q=x');
+    check(noAuthSearch.status === 401, '未登录搜索被拒绝 (401)');
+
+    console.log('\n[9] 条目核查：结果持久化 + 广播');
+    const vItem = await req('/api/pool/demo/items', { method: 'POST', token: alice.data.token, body: { title: '需要核查的消息内容 ABCDEF' } });
+    check(vItem.status === 201, '创建待核查条目');
+
+    const ws3 = new WebSocket(`ws://127.0.0.1:${PORT}/ws/pool/demo?token=${carol.data.token}`);
+    let verifyEvt = null;
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('WS3 连接超时')), 5000);
+      ws3.on('open', () => { clearTimeout(t); resolve(); });
+      ws3.on('error', reject);
+      ws3.on('message', (buf) => {
+        let m; try { m = JSON.parse(buf.toString()); } catch { return; }
+        if (m.type === 'item_updated' && m.item && m.item.id === vItem.data.item.id && m.item.verify) verifyEvt = m.item;
+      });
+    });
+
+    const vr = await req('/api/pool/demo/items/' + vItem.data.item.id + '/verify', { method: 'POST', token: alice.data.token });
+    check(vr.status === 200, 'POST /items/:id/verify 返回 200');
+    check(!!(vr.data.item.verify && vr.data.item.verify.results.length === 2), '核查结果保存到条目 (2 条)');
+
+    const relist = await req('/api/pool/demo/items', { token: alice.data.token });
+    const persisted = (relist.data.items || []).find((x) => x.id === vItem.data.item.id);
+    check(!!(persisted && persisted.verify && persisted.verify.results.length === 2), '核查结果持久化（重新拉取仍在）');
+    await sleep(400);
+    check(!!verifyEvt, '核查完成广播 item_updated（含 verify）');
+
+    const urlItem = await req('/api/pool/demo/items', { method: 'POST', token: alice.data.token, body: { url: 'https://example.com/only-url' } });
+    const vr2 = await req('/api/pool/demo/items/' + urlItem.data.item.id + '/verify', { method: 'POST', token: alice.data.token });
+    check(vr2.status === 400, '纯链接条目核查返回 400（无可核查文本）');
+    ws3.close();
+
+    console.log('\n[10] 清空本池记录（需成员模式）');
+    const clearNoPerm = await req('/api/pool/demo/items', { method: 'DELETE', token: carol.data.token });
+    check(clearNoPerm.status === 403, '未解锁清空被拒绝 (403)');
+
+    const cleared = await req('/api/pool/demo/items', { method: 'DELETE', token: bob.data.token });
+    check(cleared.status === 200 && cleared.data.cleared >= 1, '解锁后清空成功 (cleared=' + (cleared.data && cleared.data.cleared) + ')');
+
+    const afterClear = await req('/api/pool/demo/items', { token: alice.data.token });
+    check((afterClear.data.items || []).length === 0, '清空后条目为 0');
 
     ws.close();
   } finally {

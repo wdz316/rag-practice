@@ -11,6 +11,7 @@ const { WebSocketServer } = require('ws');
 
 const dbm = require('./db');
 const dedup = require('./dedup');
+const search = require('./search');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3210;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -140,6 +141,9 @@ async function handleApi(req, res, pathname) {
   const action = segs[3] || '';
   const rest = segs.slice(4);
   const method = req.method.toUpperCase();
+  const qs = (() => {
+    try { return new URL(req.url, 'http://localhost').searchParams; } catch { return new URLSearchParams(); }
+  })();
 
   function auth() {
     const token = bearerToken(req);
@@ -182,6 +186,14 @@ async function handleApi(req, res, pathname) {
     }
     dbm.setSessionUnlocked(db, ctx.token, true);
     return respond(res, 200, { ok: true });
+  }
+
+  // ---- 联网搜索（核查：把一条消息拿到其他来源找同题报道）----
+  if (action === 'search' && method === 'GET') {
+    const q = (qs.get('q') || '').trim();
+    if (!q) return respond(res, 400, { error: '缺少查询词 q' });
+    const r = await search.webSearch(q.slice(0, 200));
+    return respond(res, 200, r);
   }
 
   // ---- 新闻条目 ----
@@ -234,6 +246,31 @@ async function handleApi(req, res, pathname) {
       const item = dbm.itemRowToJson(row);
       broadcast(poolId, { type: 'item_added', item, duplicates });
       return respond(res, 201, { item, duplicates });
+    }
+
+    // 核查：联网搜索其他来源的同题报道，结果保存到条目并广播（全员可见）
+    if (method === 'POST' && rest.length === 2 && rest[1] === 'verify') {
+      const id = rest[0];
+      const row = dbm.getItem(db, id);
+      if (!row) return respond(res, 404, { error: '条目不存在' });
+      const q = String(row.title || '').trim();
+      if (!q || /^https?:\/\//i.test(q)) {
+        return respond(res, 400, { error: '这条没有可核查的标题文本，请先用「改标题」写上消息内容' });
+      }
+      const r = await search.webSearch(q.slice(0, 200));
+      const verify = { at: dbm.nowIso(), query: r.query, engine: r.engine, results: r.results, error: r.error || null };
+      dbm.setItemVerify(db, id, verify);
+      const updated = dbm.itemRowToJson(dbm.getItem(db, id));
+      broadcast(poolId, { type: 'item_updated', item: updated });
+      return respond(res, 200, { item: updated });
+    }
+
+    // 清空本池全部条目（测试/重置用，需先进入成员模式）
+    if (method === 'DELETE' && rest.length === 0) {
+      if (ctx.session.unlocked !== 1) return respond(res, 403, { error: '请先输入管理密码进入成员模式' });
+      const cleared = dbm.clearItems(db);
+      broadcast(poolId, { type: 'items_cleared' });
+      return respond(res, 200, { ok: true, cleared });
     }
 
     if ((method === 'PATCH' || method === 'DELETE') && rest.length === 1) {
