@@ -169,15 +169,28 @@ function splitSegments(text, mode) {
   if (mode === 'sentence') return raw.split(/(?<=[。；！？!?;])|\n+/).map((s) => s.trim()).filter(Boolean);
   return [raw];
 }
-// 段打分 = 覆盖了问题多少"分量"(0..1) + 含数字微加分，极短段(标题)打折。
-// 用覆盖率而非绝对命中：避免"合并利润表"这种光靠两三个双字词就压过真答案的短标题。
-function segScore(seg, qTerms, denom, idf, lang) {
+// 段打分 v2 = 覆盖率 + 「标签↔数值」配对修正：挑出问题真正问的那个指标行/句。
+// 财报表把"标签行"和"数值行"分开写，光看词覆盖会挑中带限定词的邻居行，典型四种错：
+//   ① 金额量级数字(千分位 / 两位小数 / ≥5位整数)加分 —— 这才像"数值行"
+//   ② 只剩年份的表头行("2024年末 2023年末")减分 —— 它没数值，纯表头
+//   ③ 派生/限定词(比率·占比·比例 / 扣除 / 非经常性)减分 —— 那是口径变体，不是问题要的原始数；问题本身问了就不减
+//   ④ 啰嗦长句(>40字起)轻微打折 —— 避免"答非所问还很长"
+// 极短段(标题)仍打折；仍用覆盖率而非绝对命中，避免短标题靠两三个双字词压过真答案。
+const STRONG_NUM = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d{5,}/;
+function segScore(seg, qTerms, denom, idf, lang, query = '') {
   const st = termsOf(seg, lang);
   let hit = 0;
   for (const t of qTerms) if (st.has(t)) hit += idf.get(t) || 0;
   const cov = denom > 0 ? hit / denom : 0;
-  const digit = /\d/.test(seg) ? 0.25 : 0;
-  return (cov + digit) * (seg.length >= 8 ? 1 : 0.4);
+  const strong = STRONG_NUM.test(seg); // 像财务数值（千分位/小数/长整数）
+  const noYear = seg.replace(/(19|20)\d{2}/g, '');
+  const yearOnly = !strong && /\d/.test(seg) && !/\d/.test(noYear); // 数字只剩年份 → 表头行
+  let sc = cov + (strong ? 0.35 : 0) + (yearOnly ? -0.15 : 0);
+  if (!/比率|占比|比例/.test(query) && /比率|占比|比例/.test(seg)) sc -= 0.3;
+  if (!/扣除/.test(query) && /扣除/.test(seg)) sc -= 0.3;
+  if (!/非经常性/.test(query) && /非经常性/.test(seg)) sc -= 0.2;
+  sc *= 1 / (1 + Math.max(0, seg.length - 40) / 150); // 长句轻微打折
+  return sc * (seg.length >= 8 ? 1 : 0.4);
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
@@ -248,11 +261,14 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
     answer = { title: cand.title, source: cand.source, text: cand.full, via: cand.via, rank: top.indexOf(cand) + 1, mode: 'chunk' };
   } else {
     // 段级抽取：扫 top-K 每块的行/句，挑打分最高的一条；块排名越靠后越打折
+    // RANK_PEN=块排名折扣。A/B 实测(茅台15题, recur, α0.5)：0.15→行级53%/句级60%，0(不打折)→行级47%，故保留0.15
+    // （n=15，单题差≈6.7pp，属噪声量级，不再细调以免过拟合题库）
+    const RANK_PEN = 0.15;
     let best = null;
     top.forEach((h, i) => {
       for (const seg of splitSegments(h.full, answerMode)) {
         if (junkSeg(seg)) continue;
-        const sc = segScore(seg, qTerms, denom, idf, P.lang) / (1 + 0.15 * i);
+        const sc = segScore(seg, qTerms, denom, idf, P.lang, query) / (1 + RANK_PEN * i);
         if (!best || sc > best.sc) best = { sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1 };
       }
     });
