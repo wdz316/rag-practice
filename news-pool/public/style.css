@@ -204,7 +204,7 @@ select option { background: var(--paper); color: var(--text); }
   border: 1px solid var(--line);
   border-left: 2px solid var(--line-strong);
   border-radius: var(--radius);
-  padding: 16px 18px;
+  padding: 18px 20px;
   margin-bottom: 10px;
   box-shadow: 0 1px 0 rgba(0, 0, 0, .05);
   transition: background .16s, border-color .16s, box-shadow .18s;
@@ -220,9 +220,10 @@ select option { background: var(--paper); color: var(--text); }
 }
 .item.status-done .item-title { text-decoration: line-through; text-decoration-color: rgba(0,0,0,.35); }
 
-.item-row { display: flex; align-items: center; gap: 18px; }
+.item-row { display: flex; align-items: center; gap: 14px; }
 .item-main { flex: 1; min-width: 0; }
-.item-title { font-size: 14.5px; font-weight: 600; line-height: 1.55; word-break: break-word; }
+/* 标题是主角：更大、更粗、行距更松 */
+.item-title { font-size: 16.5px; font-weight: 700; line-height: 1.5; letter-spacing: -.005em; word-break: break-word; }
 .item-meta { display: flex; align-items: center; gap: 10px; margin-top: 9px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); letter-spacing: .03em; }
 .chip { background: transparent; border: 1px solid var(--line-strong); border-radius: 20px; padding: 2px 11px; color: var(--muted); }
 .chip.flag { color: var(--rust); border-color: color-mix(in oklab, var(--rust) 60%, transparent); }
@@ -392,6 +393,30 @@ button.mini.star.on {
   border-color: color-mix(in oklab, var(--amber) 65%, transparent);
   background: color-mix(in oklab, var(--amber) 13%, transparent);
 }
+
+/* ---------- 条目「⋯」更多操作菜单 ---------- */
+.item-menu { position: relative; display: inline-flex; }
+button.mini.more { padding: 7px 13px; font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: .06em; }
+.item-menu .menu-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
+  min-width: 168px;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.item-menu .menu-item {
+  width: 100%; text-align: left;
+  padding: 9px 12px; font-size: 13px; font-weight: 600;
+  background: transparent; border: none; border-radius: 6px; color: var(--text);
+}
+.item-menu .menu-item:hover { background: var(--panel-2); }
+.item-menu .menu-item.skip { color: var(--muted-2); }
+.item-menu .menu-item.pend { color: var(--amber); }
+.item-menu .menu-item.danger { color: var(--rust); }
+.item-menu .menu-item.danger:hover { background: color-mix(in oklab, var(--rust) 14%, transparent); }
 
 /* ---------- 导出弹窗 ---------- */
 .export-text {

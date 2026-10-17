@@ -725,6 +725,68 @@ function actionBtn(label, cls, onClick) {
   return b;
 }
 
+/** 关掉所有已展开的「⋯」菜单 */
+function closeMenu() {
+  for (const p of document.querySelectorAll('.item-menu .menu-pop')) {
+    p.classList.add('hidden');
+    const b = p.parentElement && p.parentElement.querySelector('button.more');
+    if (b) b.setAttribute('aria-expanded', 'false');
+  }
+}
+
+/** 条目次要操作收进「⋯」菜单：改标题 / 核查 / 略过 / 恢复待播 / 移动 / 复制 / 删除 */
+function buildItemMenu(it) {
+  const wrap = document.createElement('div');
+  wrap.className = 'item-menu';
+
+  const btn = document.createElement('button');
+  btn.className = 'mini more';
+  btn.type = 'button';
+  btn.textContent = '⋯';
+  btn.title = '更多操作';
+  btn.setAttribute('aria-haspopup', 'true');
+  btn.setAttribute('aria-expanded', 'false');
+
+  const pop = document.createElement('div');
+  pop.className = 'menu-pop hidden';
+  pop.addEventListener('click', (e) => e.stopPropagation());
+
+  const add = (label, cls, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'menu-item' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeMenu();
+      fn();
+    });
+    pop.appendChild(b);
+  };
+
+  add('✏️ 改标题', '', () => editTitle(it));
+  add(verifying.has(it.id) ? '🔍 核查中…' : '🔍 核查真伪', '', () => verifyItem(it, true));
+  if (it.status !== 'skipped') add('略过', 'skip', () => setStatus(it, 'skipped'));
+  if (it.status !== 'pending') add('恢复待播', 'pend', () => setStatus(it, 'pending'));
+  add('移动日期', '', () => openMove({ mode: 'single', item: it }));
+  add('复制标题' + (it.url ? ' + 链接' : ''), '', () => copyItem(it));
+  if (isMine(it) || isAdmin()) add('🗑 删除', 'danger', () => deleteItem(it));
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = pop.classList.contains('hidden');
+    closeMenu();
+    if (willOpen) {
+      pop.classList.remove('hidden');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  wrap.appendChild(btn);
+  wrap.appendChild(pop);
+  return wrap;
+}
+
 function renderItem(it) {
   const el = document.createElement('div');
   el.className = 'item status-' + it.status;
@@ -779,15 +841,9 @@ function renderItem(it) {
 
   const actions = document.createElement('div');
   actions.className = 'item-actions';
-  actions.appendChild(actionBtn('改标题', 'edit', () => editTitle(it)));
-  actions.appendChild(actionBtn(verifying.has(it.id) ? '核查中…' : '🔍 核查', 'verify', () => verifyItem(it, true)));
   if (it.status !== 'done') actions.appendChild(actionBtn('标记已播', 'done', () => setStatus(it, 'done')));
-  if (it.status !== 'skipped') actions.appendChild(actionBtn('略过', 'skip', () => setStatus(it, 'skipped')));
-  if (it.status !== 'pending') actions.appendChild(actionBtn('恢复待播', 'pend', () => setStatus(it, 'pending')));
   actions.appendChild(actionBtn(it.flagged ? '★ 已标重点' : '☆ 标重点', 'star' + (it.flagged ? ' on' : ''), () => toggleFlag(it)));
-  actions.appendChild(actionBtn('移动', 'edit', () => openMove({ mode: 'single', item: it })));
-  actions.appendChild(actionBtn('复制', 'edit', () => copyItem(it)));
-  if (isMine(it) || isAdmin()) actions.appendChild(actionBtn('🗑 删除', 'danger', () => deleteItem(it)));
+  actions.appendChild(buildItemMenu(it));
   row.appendChild(actions);
   el.appendChild(row);
 
@@ -797,7 +853,7 @@ function renderItem(it) {
     el.classList.add('clickable');
     el.title = expandedVerify.has(it.id) ? '点击收起核查明细' : '点击展开核查明细';
     el.addEventListener('click', (e) => {
-      if (e.target.closest('button, a, input, select, textarea')) return;
+      if (e.target.closest('button, a, input, select, textarea, .item-menu')) return;
       toggleVerify(it);
     });
   }
@@ -1192,6 +1248,10 @@ function init() {
   for (const b of document.querySelectorAll('#filters .filter')) {
     b.addEventListener('click', () => setFilter(b.dataset.filter));
   }
+
+  // 点空白处 / Esc 关闭「⋯」菜单
+  document.addEventListener('click', closeMenu);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
   // 统计
   $('btn-stats').addEventListener('click', openStats);
