@@ -1,0 +1,15 @@
+{
+  "name": "news-pool",
+  "version": "0.1.0",
+  "private": true,
+  "description": "共享新闻池 - 多人协作的实时待播新闻池（本地 MVP）",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.10.0",
+    "ws": "^8.18.0"
+  }
+}

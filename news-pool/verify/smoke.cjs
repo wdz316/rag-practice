@@ -1,0 +1,195 @@
+'use strict';
+
+// 端到端冒烟测试：启动真实服务（独立数据目录 + 关闭外网抓取），
+// 覆盖登录 / 鉴权 / 添加 / 去重(URL+标题相似) / 状态流转 / 成员模式 / WebSocket 实时广播。
+// 运行：node verify/smoke.cjs
+
+const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const WebSocket = require('ws');
+
+const PORT = 3999;
+const BASE = `http://127.0.0.1:${PORT}`;
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'newspool-test-'));
+
+let failures = 0;
+let checks = 0;
+
+function check(cond, msg) {
+  checks++;
+  if (cond) console.log('  PASS  ' + msg);
+  else { failures++; console.log('  FAIL  ' + msg); }
+}
+
+async function req(p, { method = 'GET', token, body } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (token) headers['authorization'] = 'Bearer ' + token;
+  const res = await fetch(BASE + p, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  let data = null;
+  try { data = await res.json(); } catch { /* ignore */ }
+  return { status: res.status, data };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(fn, timeoutMs, label) {
+  const start = Date.now();
+  for (;;) {
+    try { if (await fn()) return true; } catch { /* retry */ }
+    if (Date.now() - start > timeoutMs) throw new Error('等待超时: ' + label);
+    await sleep(150);
+  }
+}
+
+async function main() {
+  const server = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'server.js')], {
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      NEWS_POOL_DATA_DIR: DATA_DIR,
+      NEWS_POOL_DISABLE_FETCH: '1'
+    },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  server.stderr.on('data', (d) => process.stderr.write('[server] ' + d));
+
+  try {
+    await waitFor(async () => (await fetch(BASE + '/')).ok, 10000, '服务启动');
+
+    console.log('\n[1] 登录与鉴权');
+    const alice = await req('/api/pool/demo/login', { method: 'POST', body: { username: 'alice', password: '123456' } });
+    check(alice.status === 200 && alice.data.token, 'alice 登录成功并返回 token');
+    check(alice.data.user && alice.data.user.display_name === '成员A', '返回用户信息正确 (成员A)');
+
+    const bad = await req('/api/pool/demo/login', { method: 'POST', body: { username: 'alice', password: 'wrong' } });
+    check(bad.status === 401, '错误密码被拒绝 (401)');
+
+    const bob = await req('/api/pool/demo/login', { method: 'POST', body: { username: 'bob', password: '123456' } });
+    const carol = await req('/api/pool/demo/login', { method: 'POST', body: { username: 'carol', password: '123456' } });
+    check(bob.status === 200 && carol.status === 200, 'bob / carol 登录成功');
+
+    const noAuth = await req('/api/pool/demo/items');
+    check(noAuth.status === 401, '未登录访问条目被拒绝 (401)');
+
+    console.log('\n[2] 添加新闻 + URL 去重');
+    const a1 = await req('/api/pool/demo/items', {
+      method: 'POST',
+      token: alice.data.token,
+      body: { url: 'https://news.example.com/story?id=42&utm_source=wechat' }
+    });
+    check(a1.status === 201 && a1.data.item, 'alice 添加新闻成功');
+    check(Array.isArray(a1.data.duplicates) && a1.data.duplicates.length === 0, '首条无重复');
+
+    const b1 = await req('/api/pool/demo/items', {
+      method: 'POST',
+      token: bob.data.token,
+      body: { url: 'https://news.example.com/story?id=42&utm_source=twitter&fbclid=abc' }
+    });
+    check(b1.status === 201, 'bob 添加(同链接,不同跟踪参数)成功');
+    check(b1.data.duplicates.length >= 1, '检测到重复');
+    check(b1.data.duplicates[0].reason === 'url', '重复原因为相同链接 (url)');
+    check(b1.data.duplicates[0].added_by_name === '成员A', '重复项指向 alice(成员A)');
+
+    console.log('\n[3] 标题相似度去重');
+    await req('/api/pool/demo/items', { method: 'POST', token: carol.data.token, body: { title: '特斯拉 上海 工厂 停产' } });
+    const t2 = await req('/api/pool/demo/items', { method: 'POST', token: bob.data.token, body: { title: '特斯拉 上海 工厂 起火' } });
+    const sim = (t2.data.duplicates || []).find((d) => d.reason === 'similar' || d.reason === 'title');
+    check(!!sim, '标题相似被识别为重复 (similar/title)');
+
+    console.log('\n[4] 状态流转 + 已播强提醒');
+    const listed = await req('/api/pool/demo/items', { token: alice.data.token });
+    check(listed.data.items.length === 4, '列表返回全部 4 条 (' + listed.data.items.length + ')');
+
+    const done = await req('/api/pool/demo/items/' + a1.data.item.id, {
+      method: 'PATCH',
+      token: alice.data.token,
+      body: { status: 'done' }
+    });
+    check(done.status === 200 && done.data.item.status === 'done', '标记为已播成功');
+    check(done.data.item.done_by_name === '成员A', '记录播出人 (成员A)');
+
+    const b2 = await req('/api/pool/demo/items', {
+      method: 'POST',
+      token: bob.data.token,
+      body: { url: 'https://news.example.com/story?id=42' }
+    });
+    const doneDup = (b2.data.duplicates || []).find((d) => d.status === 'done');
+    check(!!doneDup, '已播出的重复项仍被返回并标记状态为 done');
+
+    console.log('\n[5] 成员模式');
+    const badUnlock = await req('/api/pool/demo/unlock', { method: 'POST', token: bob.data.token, body: { password: 'nope' } });
+    check(badUnlock.status === 401, '错误管理密码被拒绝 (401)');
+
+    const noPerm = await req('/api/pool/demo/members', {
+      method: 'POST',
+      token: bob.data.token,
+      body: { username: 'dave', display_name: '成员D', password: '123456', role: 'member' }
+    });
+    check(noPerm.status === 403, '未解锁时添加成员被拒绝 (403)');
+
+    const unlock = await req('/api/pool/demo/unlock', { method: 'POST', token: bob.data.token, body: { password: 'admin888' } });
+    check(unlock.status === 200, '正确管理密码解锁成功');
+
+    const addMember = await req('/api/pool/demo/members', {
+      method: 'POST',
+      token: bob.data.token,
+      body: { username: 'dave', display_name: '成员D', password: '123456', role: 'member' }
+    });
+    check(addMember.status === 201, '解锁后添加成员成功');
+
+    const dupMember = await req('/api/pool/demo/members', {
+      method: 'POST',
+      token: bob.data.token,
+      body: { username: 'dave', display_name: '成员D', password: '123456', role: 'member' }
+    });
+    check(dupMember.status === 409, '重复账号被拒绝 (409)');
+
+    console.log('\n[6] WebSocket 实时广播');
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws/pool/demo?token=${carol.data.token}`);
+    const events = [];
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('WS 连接超时')), 5000);
+      ws.on('message', (buf) => {
+        let m; try { m = JSON.parse(buf.toString()); } catch { return; }
+        events.push(m);
+        if (m.type === 'snapshot') { clearTimeout(timer); resolve(); }
+      });
+      ws.on('error', reject);
+    });
+    check(events.some((e) => e.type === 'snapshot'), '连接后收到 snapshot');
+
+    const addedWaiter = new Promise((resolve) => {
+      const t = setTimeout(() => resolve(null), 4000);
+      ws.on('message', (buf) => {
+        let m; try { m = JSON.parse(buf.toString()); } catch { return; }
+        if (m.type === 'item_added') { clearTimeout(t); resolve(m); }
+      });
+    });
+    await req('/api/pool/demo/items', { method: 'POST', token: alice.data.token, body: { title: '实时广播测试条目 XYZ' } });
+    const evt = await addedWaiter;
+    check(evt && evt.item && evt.item.title === '实时广播测试条目 XYZ', '他人添加时实时收到 item_added');
+
+    ws.close();
+  } finally {
+    server.kill();
+    await sleep(300);
+    try { fs.rmSync(DATA_DIR, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+
+  console.log('\n========================================');
+  console.log(`  结果: ${checks - failures}/${checks} 通过`);
+  console.log('========================================');
+  process.exit(failures === 0 ? 0 : 1);
+}
+
+main().catch((e) => {
+  console.error('\n[测试异常]', e);
+  process.exit(1);
+});

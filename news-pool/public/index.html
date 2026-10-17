@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>共享新闻池</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="login-view" class="view">
+  <div class="login-card">
+    <h1>共享新闻池</h1>
+    <p class="sub">多人协作 · 避免撞新闻</p>
+    <form id="login-form">
+      <label>账号
+        <input id="login-username" autocomplete="username" required>
+      </label>
+      <label>密码
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit" class="primary">登录</button>
+      <div id="login-error" class="error"></div>
+    </form>
+    <p class="hint">测试账号：alice / bob / carol，密码 123456</p>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="app-view" class="view hidden">
+  <header class="topbar">
+    <div class="brand">共享新闻池 <span class="pool-name">默认池</span></div>
+    <div class="topbar-right">
+      <span id="conn" class="conn" title="连接状态"><i></i><span id="conn-text">连接中</span></span>
+      <span id="online" class="online"></span>
+      <span id="me" class="me"></span>
+      <button id="btn-members" class="ghost">成员模式</button>
+      <button id="btn-logout" class="ghost">退出</button>
+    </div>
+  </header>
+
+  <section class="toolbar">
+    <input id="add-url" class="grow" placeholder="粘贴新闻链接后按回车，或直接把链接 / 文字拖到页面任意位置…">
+    <input id="add-title" class="title-input" placeholder="标题（可选，留空自动抓取）">
+    <input id="add-date" type="date" title="计划播出日期">
+    <button id="btn-add" class="primary">加入池</button>
+  </section>
+
+  <main id="list" class="list"></main>
+</div>
+
+<!-- 重复警告弹窗 -->
+<div id="dup-modal" class="modal hidden">
+  <div class="modal-card dup-card">
+    <h2 id="dup-heading">⚠️ 发现疑似重复</h2>
+    <p class="dup-sub">下面这些新闻可能已经有人在播了：</p>
+    <ul id="dup-list" class="dup-list"></ul>
+    <div class="modal-actions">
+      <button id="dup-close" class="primary">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- 成员模式弹窗 -->
+<div id="members-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2>成员模式</h2>
+
+    <div id="unlock-box">
+      <p class="modal-desc">请输入管理密码进入成员模式（可增删成员）</p>
+      <input id="unlock-pw" type="password" placeholder="管理密码">
+      <div id="unlock-error" class="error"></div>
+      <div class="modal-actions">
+        <button id="btn-unlock" class="primary">进入</button>
+      </div>
+    </div>
+
+    <div id="members-box" class="hidden">
+      <ul id="member-list" class="member-list"></ul>
+      <div class="member-add">
+        <input id="m-user" placeholder="账号">
+        <input id="m-name" placeholder="显示名">
+        <input id="m-pw" type="password" placeholder="密码">
+        <select id="m-role">
+          <option value="member">普通成员</option>
+          <option value="admin">管理员</option>
+        </select>
+        <button id="btn-add-member" class="primary">添加成员</button>
+      </div>
+      <div id="member-error" class="error"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="members-close" class="ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="drag-overlay" class="drag-overlay hidden">松手即可加入新闻池</div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
