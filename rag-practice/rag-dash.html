@@ -41,7 +41,7 @@
   <div id="sum" style="font-size:13px;color:#666"></div>
   <div id="warn" style="font-size:14px;color:red;font-weight:bold"></div>
   <div id="answer" style="border:1px dashed #888;padding:8px;margin:8px 0;font-size:14px"></div>
-  <table id="res"><thead><tr><th>排名</th><th>标题</th><th>混合分</th><th>向量分</th><th>关键词分</th><th>字数/token(预估)</th><th>片段</th></tr></thead><tbody></tbody></table>
+  <table id="res"><thead><tr><th>排名</th><th>标题</th><th>混合分</th><th>向量分</th><th>关键词分(IDF)</th><th>字数/token(预估)</th><th>片段</th></tr></thead><tbody></tbody></table>
 </div>
 
 <h2>③ 历史对比表（每次查询自动落表，最新在上）</h2>
@@ -165,23 +165,30 @@ $('run').onclick = async () => {
   if (!r.ok) { $('log').textContent = res.error || '出错'; return; }
   $('log').textContent = `${res.poolName}${res.method && res.method !== '-' ? '/' + res.method : ''} ${res.poolSize}块，${res.ms}ms，Top${res.topK}共${res.totalTokens}token(预估)`;
   $('sum').textContent = `本轮合计约${res.totalTokens}token（喂给大模型就是这些，越少越省钱）。`;
-  // 置信门槛：Top1绝对向量分<0.55亮红灯（混合分是归一化逼出来的，不能信）
-  const raw = res.top[0].sv;
-  $('warn').textContent = raw < 0.55
-    ? `⚠ Top1绝对相似度仅${raw}（低于0.55置信线）：很可能题库不对——比如拿茅台题考百科库。建议切换库或换问法，不要信这份答案。`
-    : '';
-  // 最终回答区：有时间错位先报时间错位；有依据给引用+出处，无依据给标准拒答（模板抽取，非大模型生成）
+  // 置信诊断：混合分是"归一化"出来的（每轮 Top1 恒等于 1），不能当绝对分看；
+  // "向量分(sv)"才是跨轮可比的绝对相似度。关键：混合分第1名可能是被"关键词命中"顶上来的，
+  // 它自己的 sv 可能很低，但这不代表没检索到好东西——所以要看 top-K 里"最好一块"的 sv(bestSv)。
   const t0 = res.top[0];
+  const bestSv = Math.max(...res.top.map((h) => h.sv));
+  const bestRank = res.top.findIndex((h) => h.sv === bestSv) + 1;
+  if (bestSv < 0.55) {
+    $('warn').textContent = `⚠ top-${res.topK} 里最好的一块，绝对相似度也只有 ${bestSv}（低于0.55置信线）：很可能题库不对——比如拿茅台题考百科库。建议切换库或换问法，不要信这份答案。`;
+  } else if (t0.sv < 0.55) {
+    $('warn').textContent = `⚠ 题库没问题：top-${res.topK} 里第${bestRank}名的绝对相似度 ${bestSv} 已过线。但混合分第1名是靠"关键词命中"顶上来的（它自己的向量分只有 ${t0.sv}），语义上并不是最像的——排序没把最相关的块排第一，答案仅供参考。`;
+  } else {
+    $('warn').textContent = '';
+  }
+  // 最终回答区：有时间错位先报时间错位；有依据给引用+出处，无依据给标准拒答（模板抽取，非大模型生成）
   if (res.timeWarn) {
     $('answer').innerHTML = `【最终回答】<b>无法回答</b>：${esc(res.timeWarn)}`;
-  } else if (raw >= 0.55) {
+  } else if (bestSv >= 0.55) {
     // 最终回答=照原文抽取的“整段”，不截断、不加省略号（后端从命中块里挑非碎屑块）
     const a = res.answer || { text: t0.snippet, source: t0.source || t0.title };
     $('answer').innerHTML = `【最终回答】（照原文抽取，非大模型生成，整段不截断）`
       + `<div style="white-space:pre-wrap;background:#f7f7f7;border-left:3px solid #888;padding:6px 10px;margin:6px 0">${esc(a.text)}</div>`
       + `出处：${esc(a.source)}${a.rank > 1 ? `（取自Top${a.rank}，前${a.rank - 1}名是页脚/碎屑已跳过）` : ''}｜Top${res.topK} 共${res.totalTokens} token`;
   } else {
-    $('answer').innerHTML = `【最终回答】<b>知识库无匹配依据，不予回答</b>（Top1绝对分${raw}，低于0.55置信线）。建议：换问法 / 切换库 / 转人工。`;
+    $('answer').innerHTML = `【最终回答】<b>知识库无匹配依据，不予回答</b>（top-${res.topK} 最高绝对分${bestSv}，低于0.55置信线）。建议：换问法 / 切换库 / 转人工。`;
   }
   document.querySelector('#res tbody').innerHTML = res.top.map((h, i) =>
     `<tr><td>Top${i + 1}</td><td>《${esc(h.title)}》${h.via ? '（由子块 ' + esc(h.via.split('#')[1]) + ' 命中返父）' : ''}</td><td>${h.score}</td><td>${h.sv}</td><td>${h.sk}</td><td>${h.chars}字/${h.tokens}</td><td>${esc(String(h.snippet).replace(/\s+/g, ' ').slice(0, 100))}…</td></tr>`).join('');

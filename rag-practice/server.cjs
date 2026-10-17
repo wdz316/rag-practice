@@ -116,21 +116,34 @@ async function getExtractor(model) {
   return models[model];
 }
 
-// 中文按字、英文按词的字面命中分（关键词那条腿，不经过向量模型）
-function kwScoreZh(qt, context) {
-  const s = context.replace(/\s+/g, '');
+// 关键词那条腿：字面命中分。用 IDF 给稀有词提权、常见词降权（BM25 思路）。
+// 否则“贵州/茅台/公司”这种到处都是的词会淹没“净利润”这种真正区分答案的词，捞回董监高表。
+function termsOf(text, lang) {
   const set = new Set();
+  if (lang === 'en') {
+    for (const w of (text.toLowerCase().match(/[a-z0-9%$.\-]+/g) || [])) if (w.length > 1) set.add(w);
+    return set;
+  }
+  const s = text.replace(/\s+/g, '');
   for (let i = 0; i < s.length; i++) set.add(s[i]);
   for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2));
-  let hit = 0;
-  for (const t of qt) if (set.has(t)) hit += t.length > 1 ? 2 : 1;
-  return hit / Math.sqrt(context.length);
+  return set;
 }
-function kwScoreEn(qw, context) {
-  const set = new Set((context.toLowerCase().match(/[a-z0-9%$.\-]+/g) || []));
+// 池内每个词的文档频率 → IDF；懒算并缓存到池对象上（只在首次查询时算一次）
+function idfOf(P) {
+  if (P._idf) return P._idf;
+  const N = P.chunks.length, df = new Map();
+  for (const c of P.chunks) for (const t of termsOf(c.context, P.lang)) df.set(t, (df.get(t) || 0) + 1);
+  const idf = new Map();
+  for (const [t, d] of df) idf.set(t, Math.log(1 + (N - d + 0.5) / (d + 0.5)));
+  P._idf = idf;
+  return idf;
+}
+// 命中词占“问题稀有度权重”的比例 → 0..1（越接近 1，问题里真正有区分力的词越被命中）
+function kwScore(qTerms, denom, cset, idf) {
   let hit = 0;
-  for (const w of qw) if (set.has(w)) hit += w.length >= 5 ? 2 : 1;
-  return hit / Math.sqrt(context.length);
+  for (const t of qTerms) if (cset.has(t)) hit += idf.get(t);
+  return denom > 0 ? hit / denom : 0;
 }
 function cosSim(a, b) {
   let dot = 0, na = 0, nb = 0;
@@ -236,11 +249,10 @@ const server = http.createServer(async (req, res) => {
       const ex = await getExtractor(P.model);
       const qv = Array.from((await ex(query, { pooling: 'mean', normalize: true })).data);
       const simFn = metric === 'euclid' ? euclidSim : cosSim;
-      const kwFn = P.lang === 'en' ? kwScoreEn : kwScoreZh;
-      const qt = P.lang === 'en'
-        ? (query.toLowerCase().match(/[a-z0-9%$.\-]+/g) || []).filter((w) => w.length > 1)
-        : (() => { const s = query.replace(/\s+/g, ''); const set = new Set(); for (let i = 0; i < s.length; i++) set.add(s[i]); for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2)); return set; })();
-      const ks = P.chunks.map((c) => kwFn(qt, c.context));
+      const idf = idfOf(P);
+      const qTerms = [...termsOf(query, P.lang)].filter((t) => idf.has(t));
+      const denom = qTerms.reduce((a, t) => a + idf.get(t), 0);
+      const ks = P.chunks.map((c) => kwScore(qTerms, denom, termsOf(c.context, P.lang), idf));
       const vs = P.chunks.map((v, i) => simFn(qv, P.vecs[i]));
       const norm = (arr) => {
         const mn = Math.min(...arr), mx = Math.max(...arr);
