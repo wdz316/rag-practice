@@ -35,6 +35,7 @@
       <span id="conn" class="conn" title="连接状态"><i></i><span id="conn-text">连接中</span></span>
       <span id="online" class="online"></span>
       <span id="me" class="me"></span>
+      <button id="btn-stats" class="ghost">统计</button>
       <button id="btn-members" class="ghost">成员模式</button>
       <button id="btn-logout" class="ghost">退出</button>
     </div>
@@ -48,6 +49,14 @@
   </section>
 
   <p class="toolbar-hint">从社交媒体收到消息？把链接或文字丢进来 → 系统自动搜索其他来源帮你核对真伪。</p>
+
+  <nav id="filters" class="filters">
+    <button class="filter active" data-filter="all">全部 <span class="fcount"></span></button>
+    <button class="filter" data-filter="pending">待播 <span class="fcount"></span></button>
+    <button class="filter" data-filter="done">已播 <span class="fcount"></span></button>
+    <button class="filter" data-filter="flagged">★ 重点 <span class="fcount"></span></button>
+    <button class="filter" data-filter="skipped">略过 <span class="fcount"></span></button>
+  </nav>
 
   <main id="list" class="list"></main>
 </div>
@@ -119,6 +128,53 @@
 
     <div class="modal-actions">
       <button id="members-close" class="ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 移动日期弹窗（单条 / 批量共用） -->
+<div id="move-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="move-title">移动到其他日期</h2>
+    <p class="modal-desc" id="move-desc"></p>
+    <input id="move-date" type="date">
+    <div id="move-error" class="error"></div>
+    <div class="modal-actions">
+      <button id="move-cancel" class="ghost">取消</button>
+      <button id="move-confirm" class="primary">确定移动</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导出当天清单弹窗 -->
+<div id="export-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="export-title">导出当天清单</h2>
+    <p class="modal-desc">可复制到剪贴板，或下载为 .txt 文件。</p>
+    <textarea id="export-text" class="export-text" rows="14" readonly></textarea>
+    <div class="modal-actions">
+      <button id="export-close" class="ghost">关闭</button>
+      <button id="export-copy" class="ghost">复制</button>
+      <button id="export-download" class="primary">下载 .txt</button>
+    </div>
+  </div>
+</div>
+
+<!-- 播出统计弹窗 -->
+<div id="stats-modal" class="modal hidden">
+  <div class="modal-card stats-card">
+    <h2>播出统计</h2>
+    <div class="stats-nav">
+      <button id="stats-prev" class="mini edit">‹ 上月</button>
+      <span id="stats-month" class="stats-month"></span>
+      <button id="stats-next" class="mini edit">下月 ›</button>
+      <button id="stats-today" class="mini skip">回到本月</button>
+    </div>
+    <p class="field-hint">每格显示某人「准备/已播」条数：准备＝他添加的，已播＝他标记播出的。数字格式 <b>准备/已播</b>。</p>
+    <div id="stats-grid" class="stats-grid"></div>
+    <div id="stats-summary" class="stats-summary"></div>
+    <div class="modal-actions">
+      <button id="stats-close" class="ghost">关闭</button>
     </div>
   </div>
 </div>

@@ -281,6 +281,28 @@ async function main() {
     check(!!got.notice, '提交后广播 notice 全池提醒 (' + got.notice + ')');
     ws2.close();
 
+    console.log('\n[7b] 移动日期（PATCH planned_date）+ 取消重点关注');
+    const moved = await req('/api/pool/demo/items/' + fitem.data.item.id, {
+      method: 'PATCH', token: bob.data.token, body: { planned_date: '2030-01-02' }
+    });
+    check(moved.status === 200 && moved.data.item.planned_date === '2030-01-02', 'PATCH planned_date 移动成功');
+    check(moved.data.item.status === 'pending', '移动后状态仍为待播');
+    check(moved.data.item.flagged === true, '移动不影响重点关注标记');
+
+    const relistMoved = await req('/api/pool/demo/items', { token: alice.data.token });
+    const stillThere = (relistMoved.data.items || []).find((x) => x.id === fitem.data.item.id && x.planned_date === '2030-01-02');
+    check(!!stillThere, '移动后日期已持久化（重新拉取在 2030-01-02）');
+
+    const noopDate = await req('/api/pool/demo/items/' + fitem.data.item.id, {
+      method: 'PATCH', token: bob.data.token, body: { planned_date: '' }
+    });
+    check(noopDate.status === 400, '空日期不生效（400，不误改）');
+
+    const unflagged = await req('/api/pool/demo/items/' + fitem.data.item.id, {
+      method: 'PATCH', token: bob.data.token, body: { flagged: false }
+    });
+    check(unflagged.status === 200 && unflagged.data.item.flagged === false, '取消重点关注成功 (flagged=false)');
+
     console.log('\n[8] 联网核查：搜索接口');
     const s1 = await req('/api/pool/demo/search?q=' + encodeURIComponent('测试查询'), { token: alice.data.token });
     check(s1.status === 200, 'GET /search 返回 200');

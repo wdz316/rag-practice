@@ -15,6 +15,9 @@ const state = {
   members: [],
   online: [],
   unlocked: false,
+  filter: 'all',        // 顶部筛选：all / pending / done / flagged / skipped
+  statsMonth: null,     // 统计月历当前月份 'YYYY-MM'
+  moveCtx: null,        // 移动弹窗上下文 { mode:'single'|'bulk', item?, date? }
   ws: null,
   reconnectTimer: null,
   reconnectDelay: 1000
@@ -24,6 +27,36 @@ const $ = (id) => document.getElementById(id);
 const STATUS_LABEL = { pending: '待播', done: '已播', skipped: '略过' };
 const verifying = new Set(); // 正在核查的条目 id（用于按钮/面板的加载态）
 const expandedVerify = new Set(); // 已展开核查明细的条目 id（默认收起）
+
+// ---------------- 权限 / 筛选 ----------------
+
+function isAdmin() { return !!(state.user && state.user.role === 'admin'); }
+function isMine(it) { return it.added_by === (state.user && state.user.id); }
+
+function matchesFilter(it, f) {
+  if (f === 'pending') return it.status === 'pending';
+  if (f === 'done') return it.status === 'done';
+  if (f === 'skipped') return it.status === 'skipped';
+  if (f === 'flagged') return !!it.flagged;
+  return true;
+}
+
+function setFilter(f) { state.filter = f; render(); }
+
+/** 刷新顶部筛选标签的选中态与计数 */
+function updateFilterTabs() {
+  const c = { all: state.items.length, pending: 0, done: 0, skipped: 0, flagged: 0 };
+  for (const it of state.items) {
+    if (c[it.status] !== undefined) c[it.status]++;
+    if (it.flagged) c.flagged++;
+  }
+  for (const b of document.querySelectorAll('#filters .filter')) {
+    const f = b.dataset.filter;
+    b.classList.toggle('active', f === state.filter);
+    const s = b.querySelector('.fcount');
+    if (s) s.textContent = c[f] ? '(' + c[f] + ')' : '';
+  }
+}
 
 // ---------------- 小工具 ----------------
 
@@ -368,6 +401,232 @@ async function deleteItem(item) {
   }
 }
 
+// ---------------- 重点关注（★） ----------------
+
+async function toggleFlag(it) {
+  try {
+    const data = await api('/items/' + it.id, 'PATCH', { flagged: !it.flagged });
+    upsert(data.item);
+    render();
+    toast(data.item.flagged ? '★ 已标为重点关注' : '已取消重点关注');
+  } catch (e) {
+    toast('❌ ' + e.message);
+  }
+}
+
+// ---------------- 复制 ----------------
+
+async function copyText(text, okMsg) {
+  const s = String(text == null ? '' : text);
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(s);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = s;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    toast(okMsg || '已复制');
+    return true;
+  } catch {
+    toast('❌ 复制失败，请手动选中');
+    return false;
+  }
+}
+
+// 一键复制「标题」或「标题+链接」（有链接就一起复制）
+function copyItem(it) {
+  const title = it.title || '(无标题)';
+  return copyText(it.url ? title + '\n' + it.url : title, it.url ? '已复制标题和链接' : '已复制标题');
+}
+
+// ---------------- 移动到其他天 ----------------
+
+/** 某天「可被一键移动」的条目：待播中，自己加的（管理员＝全部） */
+function bulkTargets(date) {
+  return state.items.filter((x) =>
+    x.planned_date === date && x.status === 'pending' && (isMine(x) || isAdmin()));
+}
+
+function openMove(ctx) {
+  state.moveCtx = ctx;
+  $('move-error').textContent = '';
+  if (ctx.mode === 'bulk') {
+    const n = bulkTargets(ctx.date).length;
+    $('move-title').textContent = '把未播出的移动到…';
+    $('move-desc').textContent = '将移动 ' + n + ' 条（' + ctx.date + ' 的待播条目中，你添加的' + (isAdmin() ? '；管理员含全部' : '') + '）。';
+    $('move-date').value = todayStr();
+  } else {
+    const it = ctx.item;
+    $('move-title').textContent = '移动到其他日期';
+    $('move-desc').textContent = '当前：' + it.planned_date + ' ｜ ' + String(it.title || '(无标题)').slice(0, 60);
+    $('move-date').value = it.planned_date || todayStr();
+  }
+  $('move-modal').classList.remove('hidden');
+  $('move-date').focus();
+}
+
+async function confirmMove() {
+  const date = $('move-date').value;
+  if (!date) { $('move-error').textContent = '请选择日期'; return; }
+  const ctx = state.moveCtx;
+  if (!ctx) return;
+  $('move-confirm').disabled = true;
+  try {
+    if (ctx.mode === 'bulk') {
+      const targets = bulkTargets(ctx.date);
+      for (const it of targets) {
+        const d = await api('/items/' + it.id, 'PATCH', { planned_date: date });
+        upsert(d.item);
+      }
+      toast('已移动 ' + targets.length + ' 条到 ' + date);
+    } else {
+      const d = await api('/items/' + ctx.item.id, 'PATCH', { planned_date: date });
+      upsert(d.item);
+      toast('已移动到 ' + date);
+    }
+    $('move-modal').classList.add('hidden');
+    state.moveCtx = null;
+    render();
+  } catch (e) {
+    $('move-error').textContent = e.message;
+  } finally {
+    $('move-confirm').disabled = false;
+  }
+}
+
+// ---------------- 导出当天清单 ----------------
+
+function buildDayText(date) {
+  const items = state.items.filter((x) => x.planned_date === date);
+  const lines = [fmtDate(date) + '（' + date + '）共 ' + items.length + ' 条', ''];
+  const sorted = items.slice().sort((a, b) =>
+    a.added_by_name.localeCompare(b.added_by_name, 'zh') || String(a.created_at).localeCompare(String(b.created_at)));
+  const byPerson = new Map();
+  for (const it of sorted) {
+    if (!byPerson.has(it.added_by_name)) byPerson.set(it.added_by_name, []);
+    byPerson.get(it.added_by_name).push(it);
+  }
+  for (const [person, arr] of byPerson) {
+    lines.push('【' + person + '】');
+    for (const it of arr) {
+      const mark = it.status === 'done' ? '✔' : it.status === 'skipped' ? '✖' : '☐';
+      lines.push('  ' + mark + ' ' + (it.title || '(无标题)') + (it.flagged ? '  ★重点' : ''));
+      if (it.url) lines.push('     ' + it.url);
+    }
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
+function exportDay(date) {
+  $('export-title').textContent = '导出 ' + fmtDate(date) + ' 清单';
+  const ta = $('export-text');
+  ta.value = buildDayText(date);
+  ta.dataset.date = date;
+  $('export-modal').classList.remove('hidden');
+}
+
+function downloadExport() {
+  const ta = $('export-text');
+  const blob = new Blob([ta.value], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '新闻清单-' + (ta.dataset.date || todayStr()) + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------------- 播出统计（月历） ----------------
+
+function openStats() {
+  if (!state.statsMonth) state.statsMonth = todayStr().slice(0, 7);
+  $('stats-modal').classList.remove('hidden');
+  renderStats();
+}
+
+function statsShift(delta) {
+  const parts = state.statsMonth.split('-').map(Number);
+  const d = new Date(parts[0], parts[1] - 1 + delta, 1);
+  state.statsMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  renderStats();
+}
+
+const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
+
+function renderStats() {
+  const [y, m] = state.statsMonth.split('-').map(Number);
+  $('stats-month').textContent = y + ' 年 ' + m + ' 月';
+  const grid = $('stats-grid');
+  grid.innerHTML = '';
+
+  for (const w of WEEKDAYS) {
+    const h = document.createElement('div');
+    h.className = 'stats-wd';
+    h.textContent = w;
+    grid.appendChild(h);
+  }
+
+  const first = new Date(y, m - 1, 1);
+  const lead = (first.getDay() + 6) % 7; // 以周一为一周起点
+  for (let i = 0; i < lead; i++) {
+    const c = document.createElement('div');
+    c.className = 'stats-cell empty-cell';
+    grid.appendChild(c);
+  }
+
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const todayS = todayStr();
+  let totalPrep = 0;
+  let totalAired = 0;
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const ds = y + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    const cell = document.createElement('div');
+    cell.className = 'stats-cell' + (ds === todayS ? ' is-today' : '');
+
+    const num = document.createElement('div');
+    num.className = 'stats-day';
+    num.textContent = day;
+    cell.appendChild(num);
+
+    // 每人：准备＝他添加的（按添加人）；已播＝他标记播出的（按播出人）
+    const per = new Map();
+    const bump = (p, key) => {
+      if (!per.has(p)) per.set(p, { prep: 0, aired: 0 });
+      per.get(p)[key]++;
+    };
+    for (const it of state.items) {
+      if (it.planned_date !== ds) continue;
+      bump(it.added_by_name || '?', 'prep');
+    }
+    for (const it of state.items) {
+      if (it.planned_date !== ds) continue;
+      if (it.status === 'done' && it.done_by_name) bump(it.done_by_name, 'aired');
+    }
+
+    for (const [p, v] of per) {
+      const row = document.createElement('div');
+      row.className = 'stats-row';
+      row.textContent = p + ' ' + v.prep + '/' + v.aired;
+      cell.appendChild(row);
+      totalPrep += v.prep;
+      totalAired += v.aired;
+    }
+
+    grid.appendChild(cell);
+  }
+
+  $('stats-summary').textContent = '本月合计：准备 ' + totalPrep + ' 条 · 已播 ' + totalAired + ' 条';
+}
+
 // ---------------- 渲染 ----------------
 
 function fmtDate(dateStr) {
@@ -384,19 +643,22 @@ function fmtDate(dateStr) {
 function statusLabel(s) { return STATUS_LABEL[s] || s; }
 
 function render() {
+  updateFilterTabs();
   const list = $('list');
   list.innerHTML = '';
 
-  if (!state.items.length) {
+  const items = state.items.filter((it) => matchesFilter(it, state.filter));
+
+  if (!items.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.textContent = '还没有新闻，粘贴一个链接试试 👆';
+    empty.textContent = state.items.length ? '这一类暂时没有条目' : '还没有新闻，粘贴一个链接试试 👆';
     list.appendChild(empty);
     return;
   }
 
   const groups = new Map();
-  for (const it of state.items) {
+  for (const it of items) {
     if (!groups.has(it.planned_date)) groups.set(it.planned_date, []);
     groups.get(it.planned_date).push(it);
   }
@@ -416,6 +678,17 @@ function render() {
     dCount.textContent = groups.get(date).length + ' 条';
     head.appendChild(dLabel);
     head.appendChild(dCount);
+
+    // 当天操作：导出清单 / 把该天未播出的全部移动到其他天
+    const dayActions = document.createElement('div');
+    dayActions.className = 'day-actions';
+    dayActions.appendChild(actionBtn('导出当天', 'edit', () => exportDay(date)));
+    const movable = bulkTargets(date);
+    if (movable.length) {
+      dayActions.appendChild(actionBtn('未播全部移动…', 'edit', () => openMove({ mode: 'bulk', date })));
+    }
+    head.appendChild(dayActions);
+
     sec.appendChild(head);
 
     // 按添加人分组（组内再按时间）
@@ -469,7 +742,7 @@ function renderItem(it) {
   if (it.flagged) {
     const f = document.createElement('span');
     f.className = 'chip flag';
-    f.textContent = '🔥 重点关注';
+    f.textContent = '★ 重点关注';
     meta.appendChild(f);
   }
   if (it.source) {
@@ -511,9 +784,10 @@ function renderItem(it) {
   if (it.status !== 'done') actions.appendChild(actionBtn('标记已播', 'done', () => setStatus(it, 'done')));
   if (it.status !== 'skipped') actions.appendChild(actionBtn('略过', 'skip', () => setStatus(it, 'skipped')));
   if (it.status !== 'pending') actions.appendChild(actionBtn('恢复待播', 'pend', () => setStatus(it, 'pending')));
-  const mine = it.added_by === (state.user && state.user.id);
-  const isAdmin = !!(state.user && state.user.role === 'admin');
-  if (mine || isAdmin) actions.appendChild(actionBtn('🗑 删除', 'danger', () => deleteItem(it)));
+  actions.appendChild(actionBtn(it.flagged ? '★ 已标重点' : '☆ 标重点', 'star' + (it.flagged ? ' on' : ''), () => toggleFlag(it)));
+  actions.appendChild(actionBtn('移动', 'edit', () => openMove({ mode: 'single', item: it })));
+  actions.appendChild(actionBtn('复制', 'edit', () => copyItem(it)));
+  if (isMine(it) || isAdmin()) actions.appendChild(actionBtn('🗑 删除', 'danger', () => deleteItem(it)));
   row.appendChild(actions);
   el.appendChild(row);
 
@@ -913,6 +1187,28 @@ function init() {
   $('btn-add-member').addEventListener('click', addMember);
   $('btn-save-poolname').addEventListener('click', savePoolMeta);
   $('btn-clear-items').addEventListener('click', clearAllItems);
+
+  // 顶部筛选标签
+  for (const b of document.querySelectorAll('#filters .filter')) {
+    b.addEventListener('click', () => setFilter(b.dataset.filter));
+  }
+
+  // 统计
+  $('btn-stats').addEventListener('click', openStats);
+  $('stats-close').addEventListener('click', () => $('stats-modal').classList.add('hidden'));
+  $('stats-prev').addEventListener('click', () => statsShift(-1));
+  $('stats-next').addEventListener('click', () => statsShift(1));
+  $('stats-today').addEventListener('click', () => { state.statsMonth = todayStr().slice(0, 7); renderStats(); });
+
+  // 移动
+  $('move-cancel').addEventListener('click', () => { $('move-modal').classList.add('hidden'); state.moveCtx = null; });
+  $('move-confirm').addEventListener('click', confirmMove);
+  $('move-date').addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmMove(); });
+
+  // 导出
+  $('export-close').addEventListener('click', () => $('export-modal').classList.add('hidden'));
+  $('export-copy').addEventListener('click', () => copyText($('export-text').value, '已复制清单'));
+  $('export-download').addEventListener('click', downloadExport);
 
   loadConfig();
 
