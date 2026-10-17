@@ -248,11 +248,19 @@
       </div>
     </div>
     <div class="field">
+      <label>重排</label>
+      <div class="ctl">
+        <label class="chk"><input type="checkbox" id="rerank"> 交叉编码器重排（默认关）</label>
+        <span class="qp" data-k="rerank">?</span>
+        <span id="rerankHint" class="mut2">开：多一种排查手段，每次查询多约 0.5 秒</span>
+      </div>
+    </div>
+    <div class="field">
       <label></label>
       <div class="ctl"><button id="run" class="primary">运行检索（自动记入对比表）</button><span id="log" class="mut2"></span></div>
     </div>
     <div class="soon"><span class="lbl">即将支持</span>
-      <span class="chip2">Query 改写</span><span class="chip2">召回 K</span><span class="chip2">重排 reranker</span><span class="chip2">多路召回 / RRF</span>
+      <span class="chip2">Query 改写</span><span class="chip2">召回 K</span><span class="chip2">多路召回 / RRF</span>
     </div>
   </section>
 
@@ -269,7 +277,7 @@
     <p id="sum" class="mut2" style="margin:12px 0 10px"></p>
     <div class="tblwrap">
       <table id="res">
-        <thead><tr><th>排名</th><th>标题</th><th>混合分</th><th>向量分</th><th>关键词分(IDF)</th><th>字数/token(预估)</th><th>片段</th></tr></thead>
+        <thead><tr><th>排名</th><th>标题</th><th>混合分</th><th>向量分</th><th>关键词分(IDF)</th><th>重排分</th><th>字数/token(预估)</th><th>片段</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -307,6 +315,10 @@
     <div class="field">
       <label>TopK</label>
       <div class="ctl"><input type="number" id="evalTopK" value="5" min="1" max="20" style="width:88px"></div>
+    </div>
+    <div class="field">
+      <label>重排</label>
+      <div class="ctl"><label class="chk"><input type="checkbox" id="evalRerank"> 交叉编码器重排（默认关）</label><span class="qp" data-k="rerank">?</span><span class="mut2">开/关各跑一次，比 Hit@1 与含答率</span></div>
     </div>
     <div class="field">
       <label></label>
@@ -373,6 +385,7 @@ const TIPS = {
   metric: '距离算法=算两段话有多像的尺子。余弦看方向，欧氏看距离；向量归一化后排出来一样，就像直尺和卷尺量同一张桌子，读数相同。',
   mode: '答案模式=最终回答怎么给你。整块照抄：把命中的那一整块原文贴出来，信息全但长；行级抽取：只挑最像答案的一行；句级抽取：只挑最像答案的一句。行/句抽取内置「标签↔数值」配对：优先挑“指标名+金额”那一条，自动避开带限定词的邻居行（如“扣除非经常性损益后的…”）、比率行（“…占…的比率”）和纯年份表头行（“2024年末 2023年末”）——财报表的标签和数值是分开写的，不配对就会挑错行。实测（茅台库15题, α0.5）：句级含答60%/均37字，整块含答60%/均400字，行级含答53%。句级与整块一样准，却短十倍，所以默认推荐句级。',
   preset: '一键预设=把几个旋钮一次调到位，省得一个个试。推荐起步：alpha0.5+TopK5+句级；高精度(怕漏)：alpha0.3+TopK8+整块；省钱(少token)：TopK3+句级。设完要重新点“运行检索”才生效。',
+  rerank: '重排=检索分两段做。第一段（向量+关键词）叫“双塔”：问题和每个块各自算一个向量再比距离，快，但只看大意对不对得上。第二段（交叉编码器 reranker）把“问题+候选块”当成一句话一起读，直接判断这块到底相不相关，准，但慢。好比招聘：初筛扫简历关键词捞出几十份（快），复试逐个面试细看（准）。只对第一段捞出的 TopK 做重排，所以每次查询多约 0.5 秒、首查多约 3 秒加载模型（约 280MB）。开它只改排序、不改混合分/向量分。要注意：它不是灵丹——本茅台题库实测，开了修好 2 题、同时弄坏 2 题，含答率持平（弱交叉编码器有时会“自信排错”，把本来对的块排下去）。所以默认关，摆出来是让你多一种排查手段，开/关各跑一次对比着看。',
   evalPool: '评测库=拿哪套题来考。目前只有 moutai（茅台年报）配了 15 道固定题（含 2 道“该拒答”的陷阱题），其它库还没有题集。',
   evalGrid: '评测网格=要比较哪些参数组合。勾得越多跑得越久：总次数 = 方法数 × alpha数 × 模式数 × 15题。建议先小范围试（如只留 1 个模式、2 个 alpha）。',
   evalHeat: '热力图=把“方法 × alpha”排成一张表，格子颜色越绿分越高（越红越差），一眼看出哪个组合最好。点格子可看那一组的逐题明细。',
@@ -489,7 +502,7 @@ $('run').onclick = async () => {
   if (!applied) { $('log').textContent = '请先到①区点“应用切分”'; return; }
   if (!$('q').value.trim()) { $('log').textContent = '请先输入问题'; return; }
   $('log').textContent = '检索中…';
-  const body = { query: $('q').value, topK: +$('topK').value, alpha: +$('alpha').value, metric: $('metric').value, pool: applied.pool, mode: $('mode').value };
+  const body = { query: $('q').value, topK: +$('topK').value, alpha: +$('alpha').value, metric: $('metric').value, pool: applied.pool, mode: $('mode').value, rerank: $('rerank').checked };
   if (applied.method && applied.method !== '-') body.method = applied.method;
   const r = await fetch('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const res = await r.json();
@@ -532,7 +545,7 @@ $('run').onclick = async () => {
     $('answerMeta').textContent = '';
   }
   document.querySelector('#res tbody').innerHTML = res.top.map((h, i) =>
-    `<tr><td>Top${i + 1}</td><td>《${esc(h.title)}》${h.via ? '（由子块 ' + esc(h.via.split('#')[1]) + ' 命中返父）' : ''}</td><td class="num">${h.score}</td><td class="num">${h.sv}</td><td class="num">${h.sk}</td><td class="num">${h.chars}字/${h.tokens}</td><td>${esc(String(h.snippet).replace(/\s+/g, ' ').slice(0, 100))}…</td></tr>`).join('');
+    `<tr><td>Top${i + 1}</td><td>《${esc(h.title)}》${h.via ? '（由子块 ' + esc(h.via.split('#')[1]) + ' 命中返父）' : ''}</td><td class="num">${h.score}</td><td class="num">${h.sv}</td><td class="num">${h.sk}</td><td class="num">${h.rr != null ? h.rr : '—'}</td><td class="num">${h.chars}字/${h.tokens}</td><td>${esc(String(h.snippet).replace(/\s+/g, ' ').slice(0, 100))}…</td></tr>`).join('');
   loadHist();
 };
 
@@ -544,7 +557,7 @@ async function loadHist() {
   document.querySelector('#runs tbody').innerHTML = rev.map((h, i) => {
     let cls = 'flat';
     if (i < rev.length - 1) { const d = +(raw(h) - raw(rev[i + 1])).toFixed(3); cls = Math.abs(d) < 0.02 ? 'flat' : (d > 0 ? 'up' : 'down'); }
-    return `<tr><td class="num">${(h.time || '').slice(5, 16).replace('T', ' ')}</td><td>${h.pool || ''}${h.method && h.method !== '-' ? '/' + h.method : ''}</td><td>${(h.q || '').slice(0, 10)}</td><td class="num">${h.topK}</td><td class="num">${h.alpha}</td><td>《${(h.top1 || '').slice(0, 12)}》</td><td class="${cls}">${raw(h)}</td><td class="num">${h.tokens || ''}</td><td class="num">${h.ms}ms</td></tr>`;
+    return `<tr><td class="num">${(h.time || '').slice(5, 16).replace('T', ' ')}</td><td>${h.pool || ''}${h.method && h.method !== '-' ? '/' + h.method : ''}${h.rerank ? '·重排' : ''}</td><td>${(h.q || '').slice(0, 10)}</td><td class="num">${h.topK}</td><td class="num">${h.alpha}</td><td>《${(h.top1 || '').slice(0, 12)}》</td><td class="${cls}">${raw(h)}</td><td class="num">${h.tokens || ''}</td><td class="num">${h.ms}ms</td></tr>`;
   }).join('');
   const tipCb = {
     plugins: {
@@ -629,12 +642,15 @@ function fillEvalMethods() {
 function updateEvalEstimate() {
   const m = evalChecked('#evalMethods').length, a = evalChecked('#evalAlphas').length, d = evalChecked('#evalModes').length;
   const cfgs = m * a * d, runs = cfgs * 15;
+  const rk = $('evalRerank').checked;
+  const per = rk ? 0.7 : 0.15; // 重排每次查询多约 0.5s
   $('evalEstimate').textContent = cfgs
-    ? `将跑 ${cfgs} 个配置 × 15 题 = ${runs} 次检索（约 ${Math.max(1, Math.round(runs * 0.15))} 秒；首次含模型加载约 10 秒）`
+    ? `将跑 ${cfgs} 个配置 × 15 题 = ${runs} 次检索（约 ${Math.max(1, Math.round(runs * per))} 秒；${rk ? '含重排，' : ''}首次含模型加载约 ${rk ? 13 : 10} 秒）`
     : '请至少各勾一项';
 }
 $('evalAlphas').querySelectorAll('input').forEach((i) => i.onchange = updateEvalEstimate);
 $('evalModes').querySelectorAll('input').forEach((i) => i.onchange = updateEvalEstimate);
+$('evalRerank').onchange = updateEvalEstimate;
 
 $('evalRun').onclick = async () => {
   const methods = evalChecked('#evalMethods'), alphas = evalChecked('#evalAlphas').map(Number), modes = evalChecked('#evalModes');
@@ -642,11 +658,11 @@ $('evalRun').onclick = async () => {
   $('evalRun').disabled = true; $('evalRun').textContent = '评测中…';
   $('evalLog').textContent = '评测中，可能需要 1–3 分钟，请勿关闭页面…';
   try {
-    const r = await fetch('/api/eval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pool: $('evalPool').value, methods, alphas, modes, topK: +$('evalTopK').value }) });
+    const r = await fetch('/api/eval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pool: $('evalPool').value, methods, alphas, modes, topK: +$('evalTopK').value, rerank: $('evalRerank').checked }) });
     const res = await r.json();
     if (!r.ok) { $('evalLog').textContent = res.error || '评测失败'; $('evalCards').innerHTML = ''; return; }
     evalCells = res.cells; evalSelIdx = 0; evalHeatMode = null;
-    $('evalLog').innerHTML = `<span class="ok">完成：${res.cells.length} 个配置 × ${res.cells[0].n} 题（库=${res.pool}，TopK=${res.topK}）</span>`;
+    $('evalLog').innerHTML = `<span class="ok">完成：${res.cells.length} 个配置 × ${res.cells[0].n} 题（库=${res.pool}，TopK=${res.topK}，重排=${res.rerank ? '开' : '关'}）</span>`;
     renderEval();
   } catch (e) { $('evalLog').textContent = '评测出错：' + e.message; }
   finally { $('evalRun').disabled = false; $('evalRun').textContent = '开始评测'; }

@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
-const { pipeline } = require('@xenova/transformers');
+const { pipeline, AutoTokenizer, AutoModelForSequenceClassification } = require('@xenova/transformers');
 
 const PORT = 8080;
 const ROOT = __dirname;
@@ -116,6 +116,35 @@ async function getExtractor(model) {
   return models[model];
 }
 
+// 重排（第二段检索）：交叉编码器把「问题 + 候选块」当成一句话一起读，直接输出相关性分，
+// 比"各自算向量再比距离"准得多（双塔只看大意，交叉看一眼就知道对不对）。
+// 可选、默认关闭。模型懒加载并常驻：首次约 3s，之后约 43ms/块（topK=5 约 0.2s/查询）。
+// 注意用 AutoTokenizer/AutoModelForSequenceClassification 手动配对——pipeline('text-classification')
+// 只把文本直接丢给 tokenizer，传 {text, text_pair} 会报 "text.split is not a function"。
+const RERANK_MODEL = 'Xenova/bge-reranker-base';
+const reranker = { loading: null };
+function getReranker() {
+  if (!reranker.loading) {
+    reranker.loading = (async () => {
+      reranker.tok = await AutoTokenizer.from_pretrained(RERANK_MODEL);
+      reranker.model = await AutoModelForSequenceClassification.from_pretrained(RERANK_MODEL);
+      return reranker;
+    })();
+  }
+  return reranker.loading;
+}
+// 逐块打分（logits 单值 = 相关性，越大越相关）。返回与 docs 等长的分数数组。
+async function rerankScores(query, docs) {
+  const { tok, model } = await getReranker();
+  const out = [];
+  for (const d of docs) {
+    const inputs = await tok(query, { text_pair: d, padding: true, truncation: true });
+    const o = await model(inputs);
+    out.push(o.logits.data[0]);
+  }
+  return out;
+}
+
 // 关键词那条腿：字面命中分。用 IDF 给稀有词提权、常见词降权（BM25 思路）。
 // 否则“贵州/茅台/公司”这种到处都是的词会淹没“净利润”这种真正区分答案的词，捞回董监高表。
 function termsOf(text, lang) {
@@ -197,7 +226,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const HIST = path.join(ROOT, 'experiments.jsonl');
 
 // 检索核心：算 top-K + 最终回答。抽成函数，供 /api/search 与 /api/eval 复用（eval 不写历史）
-async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line' }) {
+async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line', rerank = false }) {
   if (!POOLS[pool]) throw new Error('未知库');
   const P = getPool(pool, POOLS[pool].methods ? method : undefined);
   const t0 = Date.now();
@@ -235,6 +264,19 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
       source: c.source || shown.title,
     };
   }).sort((a, b) => b.score - a.score).slice(0, k);
+  // 第二段重排（可选，默认关）：把 top-K 候选连同问题喂给交叉编码器，按新相关性分重排。
+  // 只改顺序：score/sv/sk 仍是双塔分（跨轮可比），新增 rr = 重排分（当轮可比）。
+  // 抽取阶段读的是这里的顺序，所以重排会直接影响最终答案取哪一行。
+  // 实测（茅台15题，recur/fixed500 × line/sentence，α0.5）：本语料上它不是灵丹——
+  // 修好2题(Q08/Q13)同时弄坏2题(Q11/Q12，弱交叉编码器"自信排错")，含答持平、MRR略升；
+  // 对较差切法(fixed500)反而更差。故默认关，作为"多一种排查方法"摆出来，不作为默认推荐。
+  let reranked = false;
+  if (rerank) {
+    const scores = await rerankScores(query, top.map((h) => h.full));
+    top.forEach((h, i) => { h.rr = +scores[i].toFixed(4); });
+    top.sort((a, b) => b.rr - a.rr);
+    reranked = true;
+  }
   const totalTokens = top.reduce((a, h) => a + h.tokens, 0);
   const ms = Date.now() - t0;
   // 时间错位拦截：问题年份超出本池覆盖（如拿2025问2024年报库）
@@ -275,7 +317,7 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
     if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1 }; }
     answer = { title: best.title, source: best.source, text: best.text, via: best.via, rank: best.rank, mode: answerMode };
   }
-  return { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode };
+  return { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode, rerank: reranked };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -360,7 +402,7 @@ const server = http.createServer(async (req, res) => {
       }
       const out = await computeSearch(params);
       // top1sv记原始向量分：混合分是归一化逼出来的，第一名恒为1.0，无信息量
-      const rec = { time: new Date().toISOString(), pool: out.pool, method: out.method, q: out.query.slice(0, 30), topK: out.topK, alpha: out.alpha, metric: out.metric, top1: out.top[0].title.slice(0, 20), top1s: out.top[0].score, top1sv: out.top[0].sv, ms: out.ms, tokens: out.totalTokens };
+      const rec = { time: new Date().toISOString(), pool: out.pool, method: out.method, q: out.query.slice(0, 30), topK: out.topK, alpha: out.alpha, metric: out.metric, rerank: out.rerank, top1: out.top[0].title.slice(0, 20), top1s: out.top[0].score, top1sv: out.top[0].sv, ms: out.ms, tokens: out.totalTokens };
       fs.appendFileSync(HIST, JSON.stringify(rec) + '\n'); // 每次查询自动落表
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out));
@@ -370,7 +412,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/eval') {
       let body = '';
       for await (const ch of req) body += ch;
-      const { pool = 'moutai', methods = ['para'], alphas = [0.5], modes = ['sentence'], topK = 5, metric = 'cosine' } = JSON.parse(body || '{}');
+      const { pool = 'moutai', methods = ['para'], alphas = [0.5], modes = ['sentence'], topK = 5, metric = 'cosine', rerank = false } = JSON.parse(body || '{}');
       const gfile = path.join(ROOT, 'eval', `golden_${pool}.json`);
       if (!fs.existsSync(gfile)) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '该库没有评测集：' + gfile })); return; }
       const golden = JSON.parse(fs.readFileSync(gfile, 'utf8')).items;
@@ -381,7 +423,7 @@ const server = http.createServer(async (req, res) => {
         for (const it of golden) {
           let hitRank = 0, ansOk = false, ansLen = 0, sv = 0, said;
           try {
-            const r = await computeSearch({ query: it.q, topK, alpha, metric, pool, method, mode });
+            const r = await computeSearch({ query: it.q, topK, alpha, metric, pool, method, mode, rerank });
             const texts = r.top.map((h) => nm(h.full));
             ansLen = nm(r.answer.text).length;
             said = r.answer.text.slice(0, 60);
@@ -394,7 +436,7 @@ const server = http.createServer(async (req, res) => {
         }
         const n = rows.length, pct = (x) => Math.round((x / n) * 100);
         cells.push({
-          method, alpha, mode, n,
+          method, alpha, mode, n, rerank,
           hit1: pct(rows.filter((r) => r.hitRank === 1).length),
           hitK: pct(rows.filter((r) => r.hitRank >= 1).length),
           mrr: +(rows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / n).toFixed(3),
@@ -405,7 +447,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ pool, topK, metric, cells }));
+      res.end(JSON.stringify({ pool, topK, metric, rerank, cells }));
       return;
     }
     if (url.pathname === '/api/runs' && req.method === 'GET') {
