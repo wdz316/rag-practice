@@ -263,6 +263,7 @@ const server = http.createServer(async (req, res) => {
           sv: +vs[i].toFixed(4), sk: +ks[i].toFixed(4),
           chars, tokens: estTokens(shown.context, P.lang),
           snippet: shown.context.slice(0, 400),
+          full: shown.context,
           via: shown.via,
           source: c.source || shown.title,
         };
@@ -277,11 +278,18 @@ const server = http.createServer(async (req, res) => {
           timeWarn = `问题问的是${m[0]}年，但本库只覆盖${P.years.join('、')}年数据（如2024年报无2025全年数）。以下结果仅供参考，不要当${m[0]}年答案。`;
         }
       }
+      // 最终回答：从命中块里挑一个“能当答案”的块（够长、非页脚/编号碎屑），整段照抄，不截断
+      const junk = (t) => {
+        const s = String(t).trim();
+        return s.length < 40 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
+      };
+      const cand = top.find((h) => !junk(h.full)) || top[0];
+      const answer = { title: cand.title, source: cand.source, text: cand.full, via: cand.via, rank: top.indexOf(cand) + 1 };
       // top1sv记原始向量分：混合分是归一化逼出来的，第一名恒为1.0，无信息量
       const rec = { time: new Date().toISOString(), pool, method: POOLS[pool].methods ? method : '-', q: query.slice(0, 30), topK: k, alpha, metric, top1: top[0].title.slice(0, 20), top1s: top[0].score, top1sv: top[0].sv, ms, tokens: totalTokens };
       fs.appendFileSync(HIST, JSON.stringify(rec) + '\n'); // 每次查询自动落表
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn }));
+      res.end(JSON.stringify({ query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer }));
       return;
     }
     if (url.pathname === '/api/runs' && req.method === 'GET') {
