@@ -79,6 +79,8 @@ async function main() {
     check(dedup.normalizeUrl('https://news.example.com/a?utm_source=x&fbclid=y') === 'https://news.example.com/a', 'normalizeUrl 去跟踪参数');
     check(dedup.isJunkTitle('MSN', 'https://www.msn.com/x') === true, 'isJunkTitle 识别站点名 MSN 为无效标题');
     check(dedup.titleFromUrl('https://a.com/world/us-election-results-2026') === 'us election results 2026', 'titleFromUrl 英文 slug 提取');
+    check(dedup.similarity('泽连斯基称星链运行改善但未完全恢复', '星链运行改善但未完全恢复') >= 0.6, '中文标题相似度(无空格)达标');
+    check(dedup.similarity('芝加哥枪战', '美联储加息决议') < 0.3, '不相关中文标题相似度低');
 
     console.log('\n[1] 登录与鉴权');
     const alice = await req('/api/pool/demo/login', { method: 'POST', body: { username: 'alice', password: '123456' } });
@@ -287,6 +289,14 @@ async function main() {
     check(legacyVerify.status === 200 && legacyVerify.data.retitled === true, '核查时自动重取正文(retitled)');
     check(legacyVerify.data.item.title === 'X 推文正文测试内容', '旧数据标题被自动修复为推文正文');
     check(legacyVerify.data.item.verify.results.length === 2, '用推文正文做关键字核查成功');
+
+    console.log('\n[9c] 核查来源交叉命中：加入核查结果里的链接应报重复');
+    const crossAdd = await req('/api/pool/demo/items', {
+      method: 'POST', token: bob.data.token,
+      body: { url: 'https://news-a.example/story?utm_source=share' }
+    });
+    const crossDup = (crossAdd.data.duplicates || []).find((d) => d.reason === 'verify');
+    check(!!crossDup, '加入核查结果中的链接被识别为重复 (reason=verify)');
 
     console.log('\n[10] 清空本池记录（需成员模式）');
     const clearNoPerm = await req('/api/pool/demo/items', { method: 'DELETE', token: carol.data.token });

@@ -80,17 +80,49 @@ function jaccard(a, b) {
   return uni === 0 ? 0 : inter / uni;
 }
 
-const REASON_RANK = { url: 3, title: 2, similar: 1 };
+/** 字符二元组（中文无空格，按字符切 bigram 才能比较相似度） */
+function charBigrams(input) {
+  const t = normalizeTitle(input);
+  const out = [];
+  for (let i = 0; i + 1 < t.length; i++) out.push(t.slice(i, i + 2));
+  return out;
+}
+
+/**
+ * 标题相似度 0..1：分词 Jaccard 与 字符二元组 Jaccard 取较大者。
+ * 这样既适配英文分词，也能处理中文（中文没有空格，分词会退化成整段）。
+ */
+function similarity(a, b) {
+  const tj = jaccard(tokenizeTitle(a), tokenizeTitle(b));
+  const na = normalizeTitle(a);
+  const nb = normalizeTitle(b);
+  let bj = 0;
+  if (na.length >= 4 && nb.length >= 4) bj = jaccard(charBigrams(a), charBigrams(b));
+  return Math.max(tj, bj);
+}
+
+const REASON_RANK = { verify: 4, url: 3, title: 2, similar: 1 };
+
+/** 条目的核查结果里是否出现了这个（规范化后的）链接 */
+function verifyMentionsUrl(json, urlNorm) {
+  if (!json || !urlNorm) return false;
+  let v;
+  try { v = JSON.parse(json); } catch { return false; }
+  const results = (v && v.results) || [];
+  for (const r of results) {
+    if (r && r.url && normalizeUrl(r.url) === urlNorm) return true;
+  }
+  return false;
+}
 
 /** 在池内查找重复项。 */
 function findDuplicates(db, opts) {
   const urlNorm = opts.urlNorm || null;
   const titleNorm = opts.titleNorm || '';
-  const titleTokens = tokenizeTitle(opts.title || '');
   const excludeId = opts.excludeId || null;
 
   const rows = db
-    .prepare('SELECT id, title, url_norm, title_norm, added_by_name, status FROM news_items')
+    .prepare('SELECT id, title, url_norm, title_norm, added_by_name, status, verify_json FROM news_items')
     .all();
 
   const matches = [];
@@ -100,10 +132,13 @@ function findDuplicates(db, opts) {
 
     if (urlNorm && row.url_norm && row.url_norm === urlNorm) {
       best = { reason: 'url', score: 1 };
+    } else if (urlNorm && verifyMentionsUrl(row.verify_json, urlNorm)) {
+      // 候选链接出现在该条目的"核查结果"里 → 很可能是同一件事
+      best = { reason: 'verify', score: 1 };
     } else if (titleNorm && row.title_norm && row.title_norm === titleNorm) {
       best = { reason: 'title', score: 1 };
-    } else if (titleTokens.length) {
-      const score = jaccard(titleTokens, tokenizeTitle(row.title));
+    } else {
+      const score = similarity(opts.title || '', row.title);
       if (score >= SIMILAR_THRESHOLD) best = { reason: 'similar', score };
     }
 
@@ -284,6 +319,8 @@ module.exports = {
   normalizeTitle,
   tokenizeTitle,
   jaccard,
+  charBigrams,
+  similarity,
   findDuplicates,
   decodeHtmlEntities,
   metaContent,

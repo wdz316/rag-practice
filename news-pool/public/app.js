@@ -264,6 +264,13 @@ function shouldAutoVerify(it) {
   return t.length >= 6 && !isUrlText(t);
 }
 
+// 展开/收起某条的核查明细
+function toggleVerify(it) {
+  if (expandedVerify.has(it.id)) expandedVerify.delete(it.id);
+  else expandedVerify.add(it.id);
+  render();
+}
+
 // 核查：联网搜索其他来源的同题报道，帮助判断真伪
 async function verifyItem(it, expand) {
   const q = (it.title || '').trim();
@@ -460,7 +467,16 @@ function renderItem(it) {
   row.appendChild(actions);
   el.appendChild(row);
 
-  if (it.verify || verifying.has(it.id)) el.appendChild(renderVerify(it));
+  if (it.verify || verifying.has(it.id)) {
+    el.appendChild(renderVerify(it));
+    // 整条新闻点一下就收起/展开核查明细（按钮、链接除外）
+    el.classList.add('clickable');
+    el.title = expandedVerify.has(it.id) ? '点击收起核查明细' : '点击展开核查明细';
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('button, a, input, select, textarea')) return;
+      toggleVerify(it);
+    });
+  }
 
   return el;
 }
@@ -488,11 +504,7 @@ function renderVerify(it) {
   head.className = 'verify-head';
   head.textContent = (open ? '▾ ' : '▸ ') + '🔍 ' + summary;
   head.title = open ? '点击收起明细' : '点击展开明细';
-  head.addEventListener('click', () => {
-    if (open) expandedVerify.delete(it.id);
-    else expandedVerify.add(it.id);
-    render();
-  });
+  head.addEventListener('click', () => toggleVerify(it));
   panel.appendChild(head);
 
   if (open) {
@@ -559,7 +571,9 @@ function showDup(duplicates, heading, itemId) {
 
     const m = document.createElement('div');
     m.className = 'dup-meta';
-    const reason = d.reason === 'url' ? '相同链接' : d.reason === 'title' ? '相同标题' : '标题相似';
+    const reason = d.reason === 'url' ? '相同链接'
+      : d.reason === 'verify' ? '出现在该条的核查结果中（疑似同一件事）'
+      : d.reason === 'title' ? '相同标题' : '标题相似';
     const scoreTxt = d.reason === 'similar' ? '（相似度 ' + Math.round((d.score || 0) * 100) + '%）' : '';
     if (d.status === 'done') {
       m.textContent = '⚠️ 已被「' + d.added_by_name + '」标记播出 · ' + reason + scoreTxt;

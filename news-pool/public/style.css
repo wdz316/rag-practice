@@ -147,6 +147,8 @@ input::placeholder { color: #5f6673; }
   margin-bottom: 8px;
 }
 .item-row { display: flex; align-items: center; gap: 12px; }
+.item.clickable { cursor: pointer; }
+.item.clickable:hover { background: var(--panel-2); }
 .item.status-done { border-left-color: var(--green); opacity: .82; }
 .item.status-skipped { border-left-color: var(--grey); opacity: .6; }
 .item.status-done .item-title { text-decoration: line-through; text-decoration-color: rgba(255,255,255,.3); }
