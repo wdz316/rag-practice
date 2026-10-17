@@ -1,4 +1,5 @@
 // 茅台正文6切分方法 + 向量化（断点续算，按切分方法缓存，带倒计时）
+// 正文用清洗后的 moutai2024.clean.txt（已删每页运行页眉/页码/分页符，见 clean_moutai.cjs）
 // 表线不动：269张整表从v1直接切片共享（零重算），只算正文向量
 // 用法：node methods_moutai.cjs [fixed500|para|recur|punct|struct|child]（不带参数全跑）
 const fs = require('fs');
@@ -6,7 +7,7 @@ const path = require('path');
 const { pipeline } = require('@xenova/transformers');
 
 const MODEL = 'Xenova/bge-small-zh-v1.5';
-const full = fs.readFileSync(path.join(__dirname, 'moutai2024.txt'), 'utf-8');
+const full = fs.readFileSync(path.join(__dirname, 'moutai2024.clean.txt'), 'utf-8');
 const splitSent = (t) => t.split(/(?<=[。！？])/).map((s) => s.trim()).filter(Boolean);
 function pack(sentParts, maxLen, minLen = 0) {
   const out = [];
@@ -57,7 +58,8 @@ const METHODS = {
       else { if (cur) { delete cur._m; merged.push(cur); } cur = { ...c }; }
     }
     if (cur) { delete cur._m; merged.push(cur); }
-    return merged;
+    // 丢掉 <40 字的碎屑块（如“2、”“金额”这类表格/编号残片），它们会被检索误当高相关
+    return merged.filter((c) => c.context.trim().length >= 40);
   } },
   punct: { file: 'emb_moutai_punct.json', build() {
     const out = [];
