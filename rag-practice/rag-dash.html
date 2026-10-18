@@ -686,8 +686,8 @@ $('importBtn').onclick = async () => {
 /* ================= ④ 评测台 ================= */
 const EVAL_METRICS = {
   ansAcc: { label: '含答率', better: 'high', fmt: (v) => v + '%' },
-  hit1: { label: 'Hit@1', better: 'high', fmt: (v) => v + '%' },
-  hitK: { label: 'Hit@K', better: 'high', fmt: (v) => v + '%' },
+  hit1: { label: 'Hit@1(有答案题)', better: 'high', fmt: (v) => v + '%' },
+  hitK: { label: 'Hit@K(有答案题)', better: 'high', fmt: (v) => v + '%' },
   mrr: { label: 'MRR', better: 'high', fmt: (v) => Number(v).toFixed(3) },
   shortAcc: { label: '准且短(≤150字)', better: 'high', fmt: (v) => v + '%' },
   avgLen: { label: '均答字数', better: 'low', fmt: (v) => v + ' 字' },
@@ -813,9 +813,9 @@ function renderCardsAndDrill() {
   $('evalCards').innerHTML = Object.entries(EVAL_METRICS).map(([k, m]) =>
     `<div class="metric"><div class="metric-k">${m.label}</div><div class="metric-v">${m.fmt(c[k])}</div></div>`).join('');
   $('evalDrillTitle').textContent = `逐题明细：${c.method} / α=${c.alpha} / ${mLabel(c.mode)}`;
-  $('evalDrillSub').textContent = `${c.n} 题 · Hit@1 ${c.hit1}% · Hit@K ${c.hitK}% · 含答 ${c.ansAcc}% · 准且短 ${c.shortAcc}%`;
+  $('evalDrillSub').textContent = `${c.n} 题（有标准答案 ${c.nAns} 题）· Hit@1 ${c.hit1}% · Hit@K ${c.hitK}% · 含答 ${c.ansAcc}% · 准且短 ${c.shortAcc}%`;
   document.querySelector('#evalDrill tbody').innerHTML = c.rows.map((r) =>
-    `<tr class="${r.ansOk ? 'pass' : 'fail'}"><td>${r.id}${r.reject ? ' <span class="tag">无答案</span>' : ''}</td><td>${esc(r.q)}</td><td class="num">${r.hitRank ? 'Top' + r.hitRank : '<span class="bad">未命中</span>'}</td><td>${r.ansOk ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td><td class="num">${r.ansLen}</td><td class="said">${esc(String(r.said || '').replace(/\s+/g, ' '))}</td></tr>`).join('');
+    `<tr class="${r.ansOk ? 'pass' : 'fail'}"><td>${r.id}${r.reject ? ' <span class="tag">无答案</span>' : ''}</td><td>${esc(r.q)}</td><td class="num">${r.reject ? '<span class="mut2">—（无答案题）</span>' : (r.hitRank ? 'Top' + r.hitRank : '<span class="bad">未命中</span>')}</td><td>${r.ansOk ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td><td class="num">${r.ansLen}</td><td class="said">${esc(String(r.said || '').replace(/\s+/g, ' '))}</td></tr>`).join('');
 }
 
 /* ================= ★ 分步演示 ================= */

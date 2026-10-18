@@ -576,17 +576,21 @@ const server = http.createServer(async (req, res) => {
                 ansLen = nm(ans.text).length;
                 said = ans.text.slice(0, 60);
                 const gs = (it.gold || []).map(nm);
-                if (it.reject) { ansOk = !!ans.fallback; hitRank = ansOk ? 1 : 0; }
+                if (it.reject) { ansOk = !!ans.fallback; hitRank = 0; } // 无答案题没有可命中的原文，不计入检索命中
                 else { const ri = texts.findIndex((t) => gs.some((g) => t.includes(g))); hitRank = ri >= 0 ? ri + 1 : 0; ansOk = !ans.fallback && gs.some((g) => nm(ans.text).includes(g)); }
               } catch (e) { said = 'ERR:' + e.message; }
               return { id: it.id, q: it.q, hitRank, ansOk, ansLen, sv, said, reject: !!it.reject };
             });
             const n = rows.length, pct = (x) => Math.round((x / n) * 100);
+            // 检索指标(Hit@1/Hit@K/MRR)只在「有标准答案」的题上算：无答案题没有可命中的原文，
+            // 混进分母只会虚高(算命中)或虚低(算未命中)；它们只体现在 ansAcc(含答率)。
+            const ansRows = rows.filter((r) => !r.reject), nAns = ansRows.length;
+            const pctA = (x) => (nAns ? Math.round((x / nAns) * 100) : 0);
             cells.push({
-              method, alpha, mode, n, rerank,
-              hit1: pct(rows.filter((r) => r.hitRank === 1).length),
-              hitK: pct(rows.filter((r) => r.hitRank >= 1).length),
-              mrr: +(rows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / n).toFixed(3),
+              method, alpha, mode, n, nAns, rerank,
+              hit1: pctA(ansRows.filter((r) => r.hitRank === 1).length),
+              hitK: pctA(ansRows.filter((r) => r.hitRank >= 1).length),
+              mrr: +(ansRows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / (nAns || 1)).toFixed(3),
               ansAcc: pct(rows.filter((r) => r.ansOk).length),
               shortAcc: pct(rows.filter((r) => r.ansOk && r.ansLen <= 150).length),
               avgLen: Math.round(rows.reduce((a, r) => a + r.ansLen, 0) / n),

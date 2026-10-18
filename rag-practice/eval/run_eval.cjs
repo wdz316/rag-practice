@@ -46,7 +46,7 @@ async function evalOne(method, alpha, mode) {
       hitRank = ri >= 0 ? ri + 1 : 0;
       ansOk = gs.some((g) => norm(answerText).includes(g));
     }
-    rows.push({ id: it.id, q: it.q, gold: it.gold || null, reject: !!it.reject, hitRank, ansOk, ansLen: String(answerText).replace(/\s+/g, ' ').length, bestSv: +bestSv.toFixed(4), top1: (res.top && res.top[0] && res.top[0].title) || '-', ans: String(answerText).replace(/\s+/g, ' ').slice(0, 80) });
+    rows.push({ id: it.id, q: it.q, gold: it.gold || null, reject: !!it.reject, hitRank, ansOk, ansLen: norm(answerText).length, bestSv: +bestSv.toFixed(4), top1: (res.top && res.top[0] && res.top[0].title) || '-', ans: String(answerText).replace(/\s+/g, ' ').slice(0, 80) });
   }
   return rows;
 }
@@ -64,14 +64,15 @@ const pct = (a, b) => String(Math.round((a / b) * 100)).padStart(3) + '%';
         try { rows = await evalOne(method, alpha, mode); }
         catch (e) { console.log(`!! ${method} α=${alpha} ${mode} FAILED: ${e.message}`); continue; }
         const n = rows.length;
-        const hit1 = rows.filter((r) => r.hitRank === 1).length;
-        const hitK = rows.filter((r) => r.hitRank >= 1).length;
-        const mrr = rows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / n;
+        const ansRows = rows.filter((r) => !r.reject), nAns = ansRows.length; // 无答案题不计入检索指标
+        const hit1 = ansRows.filter((r) => r.hitRank === 1).length;
+        const hitK = ansRows.filter((r) => r.hitRank >= 1).length;
+        const mrr = ansRows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / (nAns || 1);
         const ansAcc = rows.filter((r) => r.ansOk).length;
         const shortAcc = rows.filter((r) => r.ansOk && r.ansLen <= 150).length; // 又对又短
         const avgLen = Math.round(rows.reduce((a, r) => a + r.ansLen, 0) / n);
-        results.push({ mode, method, alpha, n, hit1, hitK, mrr: +mrr.toFixed(3), ansAcc, shortAcc, avgLen, rows });
-        console.log(`${mode.padEnd(8)} ${method.padEnd(9)} a=${alpha}  Hit@1=${pct(hit1, n)}  Hit@${TOPK}=${pct(hitK, n)}  MRR=${mrr.toFixed(3)}  含答=${pct(ansAcc, n)}  准且短=${pct(shortAcc, n)}  均长=${avgLen}字`);
+        results.push({ mode, method, alpha, n, nAns, hit1, hitK, mrr: +mrr.toFixed(3), ansAcc, shortAcc, avgLen, rows });
+        console.log(`${mode.padEnd(8)} ${method.padEnd(9)} a=${alpha}  Hit@1=${pct(hit1, nAns)}  Hit@${TOPK}=${pct(hitK, nAns)}(有答案${nAns}题)  MRR=${mrr.toFixed(3)}  含答=${pct(ansAcc, n)}  准且短=${pct(shortAcc, n)}  均长=${avgLen}字`);
       }
     }
   }
@@ -95,7 +96,7 @@ const pct = (a, b) => String(Math.round((a / b) * 100)).padStart(3) + '%';
 
   const best = [...results].sort((a, b) => (b.ansAcc - a.ansAcc) || (b.hitK - a.hitK) || (b.hit1 - a.hit1))[0];
   if (best) {
-    console.log(`\n最优(按答对率): 模式=${best.mode} 切法=${best.method} α=${best.alpha}  答对=${best.ansAcc}/${best.n} Hit@1=${best.hit1}/${best.n} Hit@${TOPK}=${best.hitK}/${best.n}`);
+    console.log(`\n最优(按答对率): 模式=${best.mode} 切法=${best.method} α=${best.alpha}  答对=${best.ansAcc}/${best.n}  Hit@1=${best.hit1}/${best.nAns}  Hit@${TOPK}=${best.hitK}/${best.nAns}（检索指标只在有答案的 ${best.nAns} 题上算）`);
     const miss = best.rows.filter((r) => !r.ansOk);
     if (miss.length) { console.log('该组合答错的题:'); miss.forEach((r) => console.log(`  ${r.id}${r.reject ? '[无答案]' : ''} Top1=${r.top1} 答="${r.ans}"`)); }
   }
