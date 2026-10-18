@@ -224,7 +224,7 @@ select option { background: var(--paper); color: var(--text); }
   gap: 10px;
   background: var(--card-bg);
   border: 1px solid var(--line);
-  border-left: 2px solid var(--line-strong);
+  border-left: 3px solid var(--line-strong);
   border-radius: var(--radius);
   padding: 18px 20px;
   margin-bottom: 10px;
@@ -232,14 +232,12 @@ select option { background: var(--paper); color: var(--text); }
   transition: background .16s, border-color .16s, box-shadow .18s;
 }
 .item.clickable { cursor: pointer; }
+/* 左侧色条＝状态，常驻，不被悬停覆盖：待播=琥珀 / 已播=绿 / 略过=灰 */
+.item:not(.status-done):not(.status-skipped) { border-left-color: var(--amber-bright); }
 .item.status-done { border-left-color: var(--sage); opacity: .72; }
 .item.status-skipped { border-left-color: var(--muted-2); opacity: .55; }
-.item:hover { background: var(--card-bg-hover); }
-/* 悬停整条变黄（放在状态规则之后，确保悬停优先） */
-.item:hover {
-  border-left-color: var(--amber-bright);
-  box-shadow: -4px 0 20px -10px rgba(0, 0, 0, .45);
-}
+/* 悬停只抬背景 + 投影，绝不再改状态色条（避免和状态区分打架） */
+.item:hover { background: var(--card-bg-hover); box-shadow: -4px 0 20px -10px rgba(0, 0, 0, .45); }
 .item.status-done .item-title { text-decoration: line-through; text-decoration-color: rgba(0,0,0,.35); }
 
 .item-row { display: flex; align-items: center; gap: 14px; }
@@ -559,7 +557,7 @@ html, body { font-family: var(--font); }
   --font-display: "Newsreader", "Noto Serif SC", "Songti SC", SimSun, Georgia, serif;
 }
 [data-theme="warm"] .item-title { font-family: var(--font); font-weight: 600; }
-[data-theme="warm"] .item { border-left-width: 1px; }
+[data-theme="warm"] .item { border-left-width: 3px; }
 
 /* ---------- 02 暗夜玻璃 · OLED Glass ---------- */
 [data-theme="oled"] {
@@ -577,6 +575,7 @@ html, body { font-family: var(--font); }
   --font: "Space Grotesk", "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 [data-theme="oled"] .item-badge, [data-theme="oled"] button, [data-theme="oled"] .chip { border-radius: 999px; }
+[data-theme="oled"] .item:hover { border-color: var(--line-strong); box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 34px 80px -34px rgba(0,0,0,.95); }
 
 /* ---------- 03 工业蓝图 · Swiss Print ---------- */
 [data-theme="print"] {
@@ -594,7 +593,7 @@ html, body { font-family: var(--font); }
 }
 [data-theme="print"] *, [data-theme="print"] button, [data-theme="print"] input,
 [data-theme="print"] .item-badge, [data-theme="print"] .chip, [data-theme="print"] .filters .filter { border-radius: 0 !important; }
-[data-theme="print"] .item { border-left-width: 1px; box-shadow: none; margin-bottom: 0; }
+[data-theme="print"] .item { border-left-width: 3px; box-shadow: none; margin-bottom: 0; }
 [data-theme="print"] .item:hover { box-shadow: none; }
 [data-theme="print"] .day-head { border-bottom-width: 3px; }
 [data-theme="print"] .person-head, [data-theme="print"] .day-count, [data-theme="print"] .chip,
@@ -622,6 +621,7 @@ html, body { font-family: var(--font); }
 [data-theme="crt"] .person-head, [data-theme="crt"] .day-date, [data-theme="crt"] .field-label,
 [data-theme="crt"] .item-badge { text-transform: uppercase; letter-spacing: .1em; }
 [data-theme="crt"] .item-badge::before { content: "["; } [data-theme="crt"] .item-badge::after { content: "]"; }
+[data-theme="crt"] .item:hover { box-shadow: 0 0 0 1px rgba(74,246,38,.55); }
 
 /* ---------- 05 软结构主义 · Soft Structuralism ---------- */
 [data-theme="soft"] {
@@ -637,7 +637,7 @@ html, body { font-family: var(--font); }
   --heading: #0b0b0d; --focus-border: #0b0b0d; --scrim: rgba(0,0,0,.35);
   --font: "Plus Jakarta Sans", "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-[data-theme="soft"] .item { border-left-width: 1px; border-color: transparent; box-shadow: var(--shadow); }
+[data-theme="soft"] .item { border-left-width: 3px; border-top-color: transparent; border-right-color: transparent; border-bottom-color: transparent; box-shadow: var(--shadow); }
 [data-theme="soft"] .item:hover { border-color: transparent; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 30px 60px -18px rgba(0,0,0,.18); }
 [data-theme="soft"] .item-badge, [data-theme="soft"] button, [data-theme="soft"] .chip, [data-theme="soft"] .filters .filter { border-radius: 999px; }
 
@@ -656,7 +656,7 @@ html, body { font-family: var(--font); }
   --font-display: "Fraunces", "Instrument Serif", "Noto Serif SC", "Songti SC", Georgia, serif;
 }
 [data-theme="luxury"] .item-title, [data-theme="luxury"] .modal-card h2 { font-weight: 500; }
-[data-theme="luxury"] .item { border-left-width: 1px; }
+[data-theme="luxury"] .item { border-left-width: 3px; }
 [data-theme="luxury"] .item-badge { border: none; padding: 4px 0; text-transform: uppercase; letter-spacing: .2em; font-size: 10px; }
 [data-theme="luxury"] .day-head { border-bottom-width: 1px; }
 
@@ -664,13 +664,13 @@ html, body { font-family: var(--font); }
 [data-theme="blueprint"] {
   --bg: #0b2947; --bg-2: #0e3357; --panel: rgba(140,205,235,.06); --panel-2: rgba(140,205,235,.12);
   --paper: #0e3357; --line: rgba(140,205,235,.34); --line-strong: rgba(160,220,245,.7);
-  --text: #c6ecff; --muted: #8fd6f0; --muted-2: #6f9dc0; --white: #eaf4fa;
-  --amber: #8fd6f0; --amber-bright: #c6ecff; --sage: #7fe0a8; --rust: #ff9a8a; --teal: #8fd6f0;
+  --text: #c6ecff; --muted: #8fd6f0; --muted-2: #5f86a8; --white: #eaf4fa;
+  --amber: #7fe3ff; --amber-bright: #c6ecff; --sage: #ffb454; --rust: #ff8a7a; --teal: #8fd6f0;
   --radius: 0; --radius-sm: 0; --shadow: none; --ring: 0 0 0 3px rgba(140,205,235,.4);
-  --input-bg: transparent; --card-bg: rgba(140,205,235,.04); --card-bg-hover: rgba(140,205,235,.09); --note-bg: rgba(140,205,235,.06);
+  --input-bg: transparent; --card-bg: rgba(140,205,235,.04); --card-bg-hover: rgba(140,205,235,.16); --note-bg: rgba(140,205,235,.06);
   --primary-bg: #c6ecff; --primary-fg: #0b2947; --primary-bg-hover: #eaf4fa;
   --heading: #c6ecff; --focus-border: rgba(160,220,245,.7); --scrim: rgba(4,17,30,.72);
-  --line-soft: rgba(140,205,235,.12);
+  --line-soft: rgba(140,205,235,.12); --line-hard: rgba(160,220,245,.75);
   --font: "Oswald", "Arial Narrow", "Noto Sans SC", "PingFang SC", sans-serif;
   --font-display: "Oswald", "Arial Narrow", "Noto Sans SC", sans-serif;
   --font-mono: "Space Mono", "IBM Plex Mono", Consolas, monospace;
@@ -680,8 +680,8 @@ html, body { font-family: var(--font); }
   linear-gradient(90deg, var(--line-soft) 1px, transparent 1px); background-size: 26px 26px; }
 [data-theme="blueprint"] *, [data-theme="blueprint"] button, [data-theme="blueprint"] input,
 [data-theme="blueprint"] .item-badge, [data-theme="blueprint"] .chip, [data-theme="blueprint"] .filters .filter { border-radius: 0 !important; }
-[data-theme="blueprint"] .item { border-left-width: 1px; box-shadow: none; }
-[data-theme="blueprint"] .item:hover { box-shadow: none; }
+[data-theme="blueprint"] .item { border-left-width: 3px; box-shadow: none; }
+[data-theme="blueprint"] .item:hover { background: rgba(140,205,235,.16); border-color: var(--line-hard); box-shadow: 0 0 0 1px rgba(160,220,245,.6); }
 [data-theme="blueprint"] .person-head, [data-theme="blueprint"] .day-count, [data-theme="blueprint"] .chip,
 [data-theme="blueprint"] .item-badge, [data-theme="blueprint"] .field-label { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .14em; font-size: 10px; }
 
@@ -700,7 +700,7 @@ html, body { font-family: var(--font); }
   --font-display: "Archivo", "Space Grotesk", "Noto Sans SC", sans-serif;
 }
 [data-theme="riso"] body { background-image: radial-gradient(var(--dot) 1px, transparent 1.4px); background-size: 7px 7px; }
-[data-theme="riso"] .item { border-left-width: 2px; box-shadow: 4px 4px 0 var(--line-strong); }
+[data-theme="riso"] .item { border-left-width: 4px; box-shadow: 4px 4px 0 var(--line-strong); }
 [data-theme="riso"] .item:hover { box-shadow: 6px 6px 0 var(--line-strong); }
 [data-theme="riso"] .item-title, [data-theme="riso"] .day-date { font-weight: 800; letter-spacing: -.01em; }
 

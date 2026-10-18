@@ -438,6 +438,12 @@ async function main() {
     check(html.includes('id="btn-theme"'), 'index.html 含顶栏「外观」按钮');
     check(html.includes('id="theme-modal"') && html.includes('id="theme-grid"'), 'index.html 含外观弹窗与网格容器');
 
+    console.log('\n[12b] 状态色条 × 悬停 不打架（回归）');
+    check(css.includes(':not(.status-done):not(.status-skipped)'), '待播左侧色条常驻（琥珀）');
+    check(!/\.item:hover\s*\{[^}]*border-left-color/.test(css), '悬停规则不再覆盖状态色条 border-left-color');
+    check(css.includes('[data-theme="blueprint"] .item:hover'), '工程图纸主题有独立悬停反馈（发光描边）');
+    check(css.includes('.theme-swatch.active'), '外观面板有选中态样式');
+
     ws.close();
   } finally {
     server.kill();
