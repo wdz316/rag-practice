@@ -22,6 +22,19 @@
 
 > **不想自己动手？** 把 [`安装提示词.md`](./安装提示词.md) 里的整段话发给你的 AI 编程助手（Codex / Claude Code / Cursor …），它就能帮你装好跑起来。
 
+## 🧭 三种用法（选一个）
+
+一台电脑当「**主机**」，其他人用浏览器访问它 —— **主机配置一次，访客什么都不用装。**
+
+| 用哪种 | 适合 | 访客怎么进 | 成本 | 隐私 |
+|---|---|---|---|---|
+| **① 局域网** | 同一办公室 / 同 WiFi | 开 `http://主机IP:3210` | 免费 | **最高**（数据不出内网） |
+| **② 内网穿透隧道** | 三个人不在同一地方 | 开一个公网网址 | 免费 | 高（自带 HTTPS） |
+| **③ 云服务器 VPS** | 要 24 小时在线 | 开固定网址 | 每月少量费用 | 数据在第三方 |
+
+- 详细步骤（含防火墙、HTTPS、安全注意）→ **[部署指南.md](./部署指南.md)**
+- 直接发给用的人 → **[给访客的一页纸.md](./给访客的一页纸.md)**
+
 ## 👤 默认账号（首次启动自动创建）
 
 | 账号 | 显示名 | 角色 |
@@ -86,7 +99,15 @@
   3. 添加 X/Twitter 链接时取回推文正文（fxtwitter / oEmbed）。
 - **不存在任何“把数据发回作者”的代码。**
 
-> 建议：仅在内网使用；若要暴露到公网，请自行加 HTTPS 反向代理与访问限制（见文末）。
+**想自己核实？** 跑一句自查脚本，它会打印出全部依赖、源码里**所有**外联点、以及危险模式检查：
+
+```bash
+npm run audit
+```
+
+详细的自验方法（断网测试、`F12` 看网络请求）见 **[SECURITY.md](./SECURITY.md)**。
+
+> 建议：仅在内网使用；若要暴露到公网，请先改掉默认密码并加 HTTPS（见 [部署指南.md](./部署指南.md)）。
 
 ## 🧪 如何测试（3 个浏览器窗口）
 
@@ -99,7 +120,7 @@
 7. 顶栏 **统计** → 月历网格，确认每天的「准备 / 已播」数。
 8. 顶栏 **外观** → 挑一套风格（如「暗夜玻璃」「赛博霓虹」）→ 界面立即变样；刷新后仍是你选的；换个浏览器 / 无痕窗口仍是默认（各人各选）。
 
-自动化冒烟测试（104 项）：
+自动化冒烟测试（113 项）：
 
 ```bash
 npm test        # 或 node verify/smoke.cjs
@@ -113,6 +134,12 @@ npm test        # 或 node verify/smoke.cjs
 news-pool/
   start.bat / start.sh   一键启动脚本
   安装提示词.md            复制给 AI 助手即可自动安装
+  README.md               本文件
+  SECURITY.md             安全与隐私说明（怎么自证没后门）
+  部署指南.md              局域网 / 隧道 / VPS 三种部署
+  给访客的一页纸.md         发给用的人看的说明
+  scripts/
+    audit.cjs   无后门自查脚本（npm run audit）
   src/
     server.js    HTTP 服务 + REST + WebSocket 广播
     db.js        池注册表 + 每池 SQLite + 用户/会话/条目
@@ -121,6 +148,7 @@ news-pool/
     social.js    社交链接展开：X/Twitter 取回推文正文（fxtwitter → oEmbed）
   public/        前端（无构建：index.html / app.js / style.css）
   verify/        冒烟测试
+  design-preview/ 界面外观设计稿（静态 HTML，非应用运行时；会加载在线字体）
   data/          运行时生成：pools.json + pools/<id>/news.db（已 gitignore，勿提交）
 ```
 
@@ -130,7 +158,7 @@ news-pool/
 # 在项目根目录
 git init
 git add .
-git commit -m "共享新闻池 v0.2.0"
+git commit -m "共享新闻池 v0.3.0"
 git branch -M main
 git remote add origin https://github.com/<你的用户名>/news-pool.git
 git push -u origin main
@@ -140,7 +168,7 @@ git push -u origin main
 
 ## ⚠️ 部署到公网（进阶）
 
-当前是**本地/内网 MVP**，直接暴露公网前请务必：
+完整三种部署方式见 **[部署指南.md](./部署指南.md)**。直接暴露公网前，务必至少做到：
 
 - 用 Nginx/Caddy 加 **HTTPS** 反向代理，并开启访问认证；
 - 修改全部默认账号与 `admin888`；

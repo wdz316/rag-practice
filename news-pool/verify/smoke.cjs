@@ -445,6 +445,22 @@ async function main() {
     check(css.includes('.theme-swatch.active'), '外观面板有选中态样式');
     check(!css.includes('repeating-linear-gradient'), '战术终端已去掉扫描线细线（不铺满屏）');
 
+    console.log('\n[13] 傻瓜安装 / 无后门自证 交付物检查');
+    const readRoot = (rel) => { try { return fs.readFileSync(path.join(__dirname, '..', rel), 'utf8'); } catch { return ''; } };
+    const auditSrc = readRoot('scripts/audit.cjs');
+    check(auditSrc.length > 0, 'scripts/audit.cjs 存在（无后门自查脚本）');
+    check(auditSrc.includes('DOMAIN_ALLOWLIST') && auditSrc.includes('api.fxtwitter.com'), 'audit.cjs 含外联域名白名单');
+    check(auditSrc.includes('child_process') && auditSrc.includes('未发现'), 'audit.cjs 含危险模式检查');
+    const pkgJson = JSON.parse(readRoot('package.json') || '{}');
+    check(pkgJson.scripts && pkgJson.scripts.audit === 'node scripts/audit.cjs', 'package.json 含 audit 脚本');
+    const secDoc = readRoot('SECURITY.md');
+    check(secDoc.includes('npm run audit') && secDoc.includes('F12'), 'SECURITY.md 含自验方法（脚本 + F12）');
+    const deployDoc = readRoot('部署指南.md');
+    check(deployDoc.includes('局域网') && deployDoc.includes('隧道') && deployDoc.includes('VPS'), '部署指南.md 含三种部署方式');
+    check(readRoot('给访客的一页纸.md').includes('你只要做 3 步'), '给访客的一页纸.md 存在');
+    check(readRoot('README.md').includes('npm run audit'), 'README 提到 npm run audit');
+    check(readRoot('start.bat').includes('winget'), 'start.bat 支持 winget 一键装 Node');
+
     ws.close();
   } finally {
     server.kill();
