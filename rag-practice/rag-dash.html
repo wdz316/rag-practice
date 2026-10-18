@@ -131,6 +131,30 @@
   .soon .lbl{font-size:12px;color:var(--ink-3);font-weight:600}
   .soon .chip2{font-size:11.5px;color:var(--ink-3);border:1px dashed var(--line-2);border-radius:999px;padding:3px 9px;background:var(--surface-2)}
 
+  /* ---------- 分步演示 ---------- */
+  .exsteps{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+  .exstep{font-size:12.5px;border:1px solid var(--line-2);border-radius:999px;padding:5px 11px;background:#fff;color:var(--ink-3);cursor:pointer;user-select:none}
+  .exstep.done{border-color:var(--ok-line);background:var(--ok-bg);color:var(--ok)}
+  .exstep.cur{border-color:var(--brand);background:var(--brand-weak);color:var(--brand);font-weight:700}
+  .exstage{border:1px solid var(--line);border-radius:var(--r-sm);padding:14px;background:var(--surface-2);min-height:110px}
+  .exstage h4{margin:0 0 4px;font-size:13.5px}
+  .exstage .why{font-size:12.5px;color:var(--ink-2);margin:0 0 10px;line-height:1.7}
+  .kv{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);margin:0 0 10px}
+  .kv b{font-variant-numeric:tabular-nums;color:var(--ink)}
+  .bars{display:flex;align-items:flex-end;gap:8px;height:76px;margin:6px 0 6px}
+  .bars .b{flex:1;background:linear-gradient(180deg,var(--brand-2),var(--brand));border-radius:4px 4px 0 0;min-height:2px}
+  .rk-item{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:var(--r-xs);padding:5px 9px;margin:0 0 4px;background:#fff;font-size:12.5px}
+  .rk-item.miss{opacity:.5}
+  .rk-item.gold{border-color:var(--ok-line);background:var(--ok-bg)}
+  .rk-item.top{border-color:var(--brand-line);background:var(--brand-weak)}
+  .rk-item .rk{width:22px;flex:0 0 auto;color:var(--ink-3);font-variant-numeric:tabular-nums;text-align:right}
+  .rk-item .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rk-item .s{font-variant-numeric:tabular-nums;color:var(--ink-2);flex:0 0 auto}
+  .arrowup{color:var(--ok);font-weight:700}.arrowdown{color:var(--bad);font-weight:700}
+  .cardgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+  .cardgrid>div{border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;background:var(--surface-2);font-size:12.5px;line-height:1.7}
+  .cardgrid .ct{font-weight:700;font-size:13px;margin:0 0 4px}
+
   @media(max-width:820px){.eval-grid{grid-template-columns:1fr}}
   @media(max-width:560px){
     .field{grid-template-columns:1fr;gap:4px}
@@ -156,6 +180,7 @@
       <a href="#s1">① 建库与切分</a>
       <a href="#s2">② 查询与检索</a>
       <a href="#s3">③ 最终回答</a>
+      <a href="#sExp">★ 分步演示</a>
       <a href="#s4">④ 评测台</a>
       <a href="#s5">⑤ 历史对比</a>
     </nav>
@@ -283,6 +308,43 @@
     </div>
   </section>
 
+  <!-- ★ 分步演示（新手向：一条查询走完 RAG） -->
+  <section id="sExp" class="card">
+    <div class="card-head">
+      <h2>★ 分步演示 · 一条查询走完 RAG</h2>
+      <span class="hint">选一道例题 → 点「开始演示」→ 一步步看：问题到底卡在哪一步、该往哪调</span>
+    </div>
+    <div class="field">
+      <label>例题</label>
+      <div class="ctl">
+        <select id="exQ" style="min-width:340px"></select>
+        <span class="qp" data-k="explain">?</span>
+      </div>
+    </div>
+    <p id="exQmeta" class="mut2" style="margin:-6px 0 12px 132px"></p>
+    <div class="field">
+      <label></label>
+      <div class="ctl">
+        <button id="exRun" class="primary">开始演示</button>
+        <button id="exPrev" disabled>◀ 上一步</button>
+        <button id="exNext" disabled>下一步 ▶</button>
+        <span id="exLog" class="mut2">用的是 ② 区当前的参数（切法 / alpha / TopK / 重排 / 答案模式）</span>
+      </div>
+    </div>
+    <div id="exSteps" class="exsteps"></div>
+    <div id="exDiag" class="banner"></div>
+    <div id="exStage" class="exstage"><p class="placeholder">点「开始演示」，这里会一步步显示 ①切块 → ②编码 → ③召回 → ④重排 → ⑤组装 → ⑥答案，底部给出「错在哪一步」的归因。</p></div>
+  </section>
+
+  <!-- 参数对照卡 -->
+  <section id="sCards" class="card">
+    <details>
+      <summary style="cursor:pointer;font-weight:700;font-size:14px">参数对照卡（点开看每个旋钮的作用）</summary>
+      <p class="mut2" style="margin:8px 0 12px">每个参数：<b>是什么 → 作用在第几步 → 调大/调小会怎样 → 常见误区</b>。配合上面的分步演示看，最直观。</p>
+      <div id="cards" class="cardgrid"></div>
+    </details>
+  </section>
+
   <!-- ④ 评测台 -->
   <section id="s4" class="card">
     <div class="card-head"><h2>④ 评测台</h2><span class="hint">用固定的一组题，一次性比较不同参数组合，看谁分高 —— 「调参 → 看影响」的终点</span></div>
@@ -393,6 +455,7 @@ const TIPS = {
   evalPool: '评测库=拿哪套题来考。目前只有 moutai（茅台年报）配了 15 道固定题（含 2 道“该拒答”的陷阱题），其它库还没有题集。',
   evalGrid: '评测网格=要比较哪些参数组合。勾得越多跑得越久：总次数 = 方法数 × alpha数 × 模式数 × 15题。建议先小范围试（如只留 1 个模式、2 个 alpha）。',
   evalHeat: '热力图=把“方法 × alpha”排成一张表，格子颜色越绿分越高（越红越差），一眼看出哪个组合最好。点格子可看那一组的逐题明细。指标怎么选很关键：想比“检索准不准”看【含答率】或【Hit@1】；【准且短(≤150字)】是“又准又省token”的综合分，它额外要求答案不超过150字——而整块照抄平均400+字，天生过不了这道长度门槛，所以在它下面整块永远垫底，那不代表整块差（整块的含答率通常最高，只是话多）。默认已改成含答率，避免这个误读。',
+  explain: '分步演示=选一道带标准答案的固定例题，点「开始演示」，然后一步步看 RAG 每一步的中间结果：①怎么切块 ②怎么把块变成一串数字（向量）③问题怎么和每块比出「召回分」、选出前K ④重排怎么改顺序 ⑤拼给模型的原文长什么样 ⑥最终答案从哪来、对不对。底部「归因」会直接告诉你：这道题如果错了，错在哪一步、该调什么。用的是 ② 区当前的参数，所以你可以「改一个参数 → 重新演示 → 看哪一步变了」。',
 };
 const tip = $('tip');
 document.querySelectorAll('.qp').forEach((el) => {
@@ -478,6 +541,7 @@ $('apply').onclick = async () => {
     $('applyLog').innerHTML = `<span class="ok">已应用：${res.method && res.method !== '-' ? '切分方法' + res.method + '，' : ''}共${res.chunks}块，平均${res.avgChars}字，可查询</span>`;
     $('jobBar').style.display = 'none';
     $('jobTxt').textContent = '';
+    if (typeof loadGolden === 'function') loadGolden(exCfg().pool);
   };
   const r = await fetch('/api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const res = await r.json();
@@ -753,6 +817,163 @@ function renderCardsAndDrill() {
   document.querySelector('#evalDrill tbody').innerHTML = c.rows.map((r) =>
     `<tr class="${r.ansOk ? 'pass' : 'fail'}"><td>${r.id}${r.reject ? ' <span class="tag">拒答</span>' : ''}</td><td>${esc(r.q)}</td><td class="num">${r.hitRank ? 'Top' + r.hitRank : '<span class="bad">未命中</span>'}</td><td>${r.ansOk ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td><td class="num">${r.ansLen}</td><td class="said">${esc(String(r.said || '').replace(/\s+/g, ' '))}</td></tr>`).join('');
 }
+
+/* ================= ★ 分步演示 ================= */
+const EX_STEPS = [
+  { k: 'chunk', n: '① 切块' }, { k: 'embed', n: '② 编码' }, { k: 'retrieve', n: '③ 召回' },
+  { k: 'rerank', n: '④ 重排' }, { k: 'assemble', n: '⑤ 组装' }, { k: 'answer', n: '⑥ 答案' },
+];
+let exData = null, exIdx = 0;
+// 用 ② 区当前参数；库/切法沿用①区「已应用」的（没应用就默认 moutai/tablerow，保证一定能跑）
+const exCfg = () => (applied
+  ? { pool: applied.pool, method: (applied.method && applied.method !== '-') ? applied.method : undefined }
+  : { pool: 'moutai', method: 'tablerow' });
+
+async function loadGolden(pool) {
+  try {
+    const res = await (await fetch('/api/golden?pool=' + encodeURIComponent(pool))).json();
+    const items = res.items || [];
+    $('exQ').innerHTML = items.length
+      ? items.map((it) => `<option value="${it.id}">${it.id} · ${esc(it.q)}${it.reject ? '（该拒答）' : ''}</option>`).join('')
+      : '<option value="">（该库还没有例题）</option>';
+    $('exQmeta').textContent = items.length
+      ? `该库共 ${items.length} 道例题，含 ${items.filter((i) => i.reject).length} 道「该拒答」陷阱题`
+      : '该库还没有固定题集，请切到 moutai（茅台年报）再看分步演示。';
+    exData = null; exIdx = 0; renderExSteps(); renderExStage();
+  } catch (e) { $('exQmeta').textContent = '例题加载失败：' + e.message; }
+}
+
+function renderExSteps() {
+  $('exSteps').innerHTML = EX_STEPS.map((s, i) =>
+    `<span class="exstep${exData ? (i < exIdx ? ' done' : i === exIdx ? ' cur' : '') : ''}" data-i="${i}">${s.n}</span>`).join('');
+  $('exSteps').querySelectorAll('.exstep').forEach((el) => el.onclick = () => { if (!exData) return; exIdx = +el.dataset.i; renderExSteps(); renderExStage(); });
+  $('exPrev').disabled = !exData || exIdx === 0;
+  $('exNext').disabled = !exData || exIdx >= EX_STEPS.length - 1;
+}
+
+function renderExStage() {
+  if (!exData) {
+    $('exStage').innerHTML = '<p class="placeholder">点「开始演示」，这里会一步步显示 ①切块 → ②编码 → ③召回 → ④重排 → ⑤组装 → ⑥答案，底部给出「错在哪一步」的归因。</p>';
+    $('exDiag').className = 'banner'; $('exDiag').textContent = '';
+    return;
+  }
+  const s = EX_STEPS[exIdx].k;
+  $('exStage').innerHTML = ({ chunk: exChunk, embed: exEmbed, retrieve: exRetrieve, rerank: exRerank, assemble: exAssemble, answer: exAnswer }[s])();
+  const d = exData.diagnosis || {};
+  $('exDiag').className = 'banner ' + (d.level === 'bad' ? 'bad' : d.level === 'warn' ? 'warn' : 'ok');
+  $('exDiag').innerHTML = `<b>归因：</b>${esc(d.msg || '')}`;
+}
+
+function exChunk() {
+  const c = exData.explain.chunk;
+  const mx = Math.max(1, ...c.hist.map((h) => h.count));
+  const bars = c.hist.map((h) => `<div class="b" style="height:${Math.max(2, Math.round((h.count / mx) * 100))}%" title="${h.label} 字：${h.count} 块"></div>`).join('');
+  return `<h4>① 切块 · 把长文切成一块块</h4>
+    <p class="why">当前切法 <b>${esc(c.method)}</b>：${esc(c.methodDesc || '')}</p>
+    <div class="kv"><span>总块数 <b>${c.total}</b></span><span>平均字数 <b>${c.avgChars}</b></span></div>
+    <div class="bars">${bars}</div>
+    <p class="mut2" style="text-align:center;margin:0">每个区间的块数：${c.hist.map((h) => `${h.label}=${h.count}`).join('　')}</p>
+    <p class="why" style="margin-top:10px">看形状：右边高（块太长）→ 一块里混进无关内容、召回不精准；左边高（块太短）→ 答案可能被切断成两半。</p>`;
+}
+function exEmbed() {
+  const e = exData.explain.embed, n = exData.explain.chunk.total;
+  return `<h4>② 编码 · 把每块变成一串数字</h4>
+    <p class="why">计算机不认识字，只认识数字。它把每一块「翻译」成一串数字（叫<b>向量</b>）：<b>意思相近的块，数字也相近</b>。你的问题也会被翻成同一套数字，这样才好比较谁更像谁。</p>
+    <div class="kv"><span>模型 <b>${esc(e.model)}</b></span><span>向量维度 <b>${e.dim}</b></span><span>共 <b>${n}</b> 块</span></div>
+    <p class="why">这一步一般不出错（除非模型和语种不匹配）。真正容易出问题的是下一步：<b>怎么打分、怎么排序</b>。</p>`;
+}
+function exRetrieve() {
+  const r = exData.explain.retrieve, k = r.topK, gr = exData.explain.goldRank;
+  const shown = r.ranked.slice(0, 10);
+  if (gr > 10 && r.ranked.some((h) => h.isGold)) shown.push(...r.ranked.filter((h) => h.isGold));
+  const rows = shown.map((h) => {
+    const cls = 'rk-item' + (h.isGold ? ' gold' : (h.rank <= k ? ' top' : ' miss'));
+    return `<div class="${cls}"><span class="rk">${h.rank}</span><span class="t" title="${esc(h.title)}">${esc(h.title)}${h.isGold ? '　⬅ 正确块' : ''}</span><span class="s">向量 ${h.sv} · 关键词 ${h.sk} · 混合 <b>${h.score}</b></span></div>`;
+  }).join('');
+  const note = gr === 0
+    ? '<span class="bad">⚠ 正确原文根本没被召回</span>'
+    : gr <= k
+      ? `<span class="ok">✓ 正确块排第 ${gr} 名，进了 Top-${k}</span>`
+      : `<span class="bad">✗ 正确块排第 ${gr} 名，掉在 Top-${k} 之外</span>`;
+  return `<h4>③ 召回 · 问题去和每个块比相似度，选出前 K 个</h4>
+    <p class="why">混合分 = <b>alpha × 向量分 + (1−alpha) × 关键词分</b>。当前 alpha=<b>${r.alpha}</b>：越大越信「意思像」（向量），越小越信「字面像」（关键词）。<span class="tag">绿=正确块</span> <span class="tag">蓝=进了 Top-${k}</span></p>
+    ${rows}
+    ${gr > 20 ? `<p class="mut2">（正确块排在第 ${gr} 名，太靠后没列出）</p>` : ''}
+    <p class="why" style="margin-top:8px">${note}</p>`;
+}
+function exRerank() {
+  const r = exData.explain.rerank;
+  if (!r.enabled) return `<h4>④ 重排 · 用更"较真"的模型把候选重排一遍</h4>
+    <p class="why">当前<b>没有开重排</b>。重排 = 把「问题 + 候选块」当成一句话一起读，直接判断这块相不相关，比「各自算向量再比距离」准，但慢（每次查询多约 0.5 秒）。</p>
+    <p class="why">想对比：回 ② 区勾上「交叉编码器重排」，再点「开始演示」。</p>`;
+  const bef = r.before;
+  const aft = r.after.map((h) => {
+    const old = bef.findIndex((x) => x.title === h.title) + 1;
+    const mv = old && old !== h.rank ? (old > h.rank ? `<span class="arrowup">↑ 第${old}→第${h.rank}</span>` : `<span class="arrowdown">↓ 第${old}→第${h.rank}</span>`) : '<span class="flat">—</span>';
+    return `<div class="rk-item${h.isGold ? ' gold' : ''}"><span class="rk">${h.rank}</span><span class="t" title="${esc(h.title)}">${esc(h.title)}${h.isGold ? '　⬅ 正确块' : ''}</span><span class="s">重排分 ${h.rr} ${mv}</span></div>`;
+  }).join('');
+  return `<h4>④ 重排 · 用更"较真"的模型把候选重排一遍</h4>
+    <p class="why">重排只看前 K 个候选，把它们<b>重新排一遍</b>（↑=名次上升，↓=下降）。它只能在 Top-${r.after.length} 里动，改不了「候选里有没有正确块」——那是上一步 ③ 的事。</p>
+    ${aft}
+    <p class="why" style="margin-top:8px">正确块名次：重排前第 <b>${exData.explain.goldRank || '—'}</b> → 重排后第 <b>${r.goldRankAfter || 'Top-K 外'}</b> 名。</p>`;
+}
+function exAssemble() {
+  const a = exData.explain.assemble;
+  const parts = a.parts.map((p) => `<div class="rk-item${p.isGold ? ' gold' : ''}"><span class="rk">${p.rank}</span><span class="t" title="${esc(p.title)}">${esc(p.title)}</span><span class="s">${p.text.length} 字</span></div>`).join('');
+  const joined = a.parts.map((p) => `【第${p.rank}块 · ${p.title}】\n${p.text}`).join('\n\n');
+  return `<h4>⑤ 组装 · 把选中的块拼成"模型真正看到的原文"</h4>
+    <p class="why">这一步不挑内容，只是把 Top-${a.parts.length} 的块按顺序拼起来，连同问题一起喂给下一步。<b>真正花 token 的地方就是这里</b>。</p>
+    <div class="kv"><span>拼进 <b>${a.parts.length}</b> 块</span><span>共 <b>${a.chars}</b> 字</span><span>约 <b>${a.tokens}</b> token</span></div>
+    ${parts}
+    <details style="margin-top:8px"><summary class="mut2" style="cursor:pointer">展开「模型看到的原文」</summary><pre style="white-space:pre-wrap;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:10px;max-height:300px;overflow:auto;margin:8px 0 0">${esc(joined)}</pre></details>`;
+}
+function exAnswer() {
+  const a = exData.answer || { text: '', source: '' }, x = exData.explain;
+  const goldStr = (x.gold || []).join(' / ');
+  const verdict = exData.reject
+    ? (exData.ansOk ? '<span class="ok">✓ 正确拒答</span>' : '<span class="bad">✗ 该拒答却没拒</span>')
+    : (exData.ansOk ? '<span class="ok">✓ 与标准答案一致</span>' : '<span class="bad">✗ 与标准答案不一致</span>');
+  const how = exData.mode === 'chunk' ? '整块照抄：信息全，但长。' : '在命中块里挑最像答案的一行/一句。';
+  return `<h4>⑥ 答案 · 从命中块里取出最终回答</h4>
+    <p class="why">答案模式 = <b>${mLabel(exData.mode)}</b>。${how}注意：本面板是<b>照原文抽取</b>，不是大模型生成——只要有正确块进了 Top-K，真实 RAG 换成 LLM 通常就能答对。</p>
+    <div class="kv"><span>判定 ${verdict}</span>${goldStr ? `<span>标准答案 <b>${esc(goldStr)}</b></span>` : ''}<span>答案 <b>${exData.answerLen}</b> 字</span></div>
+    <div class="answer-text">${esc(a.text || '')}</div>
+    <p class="why">出处：${esc(a.source || '—')}${a.rank ? ` （取自 Top${a.rank}）` : ''}</p>`;
+}
+
+$('exRun').onclick = async () => {
+  const id = $('exQ').value;
+  if (!id) { $('exLog').textContent = '该库没有例题可选'; return; }
+  const cfg = exCfg();
+  $('exRun').disabled = true; $('exLog').textContent = '跑这一条查询…';
+  try {
+    const body = { id, pool: cfg.pool, method: cfg.method, topK: +$('topK').value, alpha: +$('alpha').value, metric: $('metric').value, mode: $('mode').value, rerank: $('rerank').checked };
+    const r = await fetch('/api/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await r.json();
+    if (!r.ok) { $('exLog').textContent = res.error || '出错'; return; }
+    exData = res; exIdx = 0;
+    $('exLog').textContent = `完成：${res.poolName}/${res.method} ${res.poolSize}块，${res.ms}ms，重排=${res.rerank ? '开' : '关'}`;
+    renderExSteps(); renderExStage();
+  } catch (e) { $('exLog').textContent = '出错：' + e.message; }
+  finally { $('exRun').disabled = false; }
+};
+$('exPrev').onclick = () => { if (exData && exIdx > 0) { exIdx--; renderExSteps(); renderExStage(); } };
+$('exNext').onclick = () => { if (exData && exIdx < EX_STEPS.length - 1) { exIdx++; renderExSteps(); renderExStage(); } };
+$('exQ').onchange = () => { exData = null; exIdx = 0; renderExSteps(); renderExStage(); };
+
+const CARDS = [
+  { k: '切法', step: '①切块', what: '怎么把一篇长文切成一块块', up: '块大：上下文完整；但一块里混多件事、噪音大，召回不精准', down: '块小：更精准；但答案跨了边界会被切断', myth: '以为越小越好' },
+  { k: 'alpha', step: '③召回', what: '向量（懂意思）和关键词（认字面）谁的分数更管用', up: '→1 纯向量：换个说法也能找到；但可能漏掉必须精确匹配的编号/数字', down: '→0 纯关键词：精确；但换个说法就找不到', myth: '以为默认值万能' },
+  { k: 'TopK', step: '③召回', what: '从排名里取前几名，交给下游', up: 'K 大：正确块更易被捞进来；但噪音多、慢、贵', down: 'K 小：快、干净；但正确块可能进不来', myth: '以为越大越准' },
+  { k: '距离', step: '③召回', what: '怎么算「两个向量像不像」（余弦 / 欧氏）', up: '—', down: '—', myth: '随便选（要和模型配套；向量已归一化时两种排序一样）' },
+  { k: '重排', step: '④重排', what: '用更"较真"的模型，把召回的候选重排一遍', up: '开：排序更准；但每次查询多约 0.5 秒', down: '关：快', myth: '以为一定变好 —— 本茅台题库实测是平手，修好 2 题同时弄坏 2 题' },
+  { k: '答案模式', step: '⑤⑥抽取', what: '命中块之后，怎么从中「取」出答案', up: '整块：信息全；但啰嗦（平均 400+ 字）', down: '句/行级：短；但可能断章取义', myth: '以为越长越对' },
+  { k: '词池/数据源', step: '①', what: '拿哪份切好、编码好的数据来查', up: '—', down: '—', myth: '以为切好了就没事（页眉不清洗会污染，真实教训）' },
+];
+$('cards').innerHTML = CARDS.map((c) => `<div><p class="ct">${c.k} <span class="tag">作用在 ${c.step}</span></p><div><b>是什么：</b>${c.what}</div><div><b>调大/开：</b>${c.up}</div><div><b>调小/关：</b>${c.down}</div><div style="color:var(--bad)"><b>常见误区：</b>${c.myth}</div></div>`).join('');
+
+loadGolden(exCfg().pool);
+renderExSteps();
 
 loadHist();
 </script>

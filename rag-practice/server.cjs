@@ -261,7 +261,29 @@ function extractFromTop(top, query, P, mode) {
   return { title: best.title, source: best.source, text: best.text, via: best.via, rank: best.rank, mode: answerMode };
 }
 
-async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line', rerank = false }) {
+// 归因规则链：把"答案错了"这个症状，追到"是哪一步出的问题"，并给一句能照做的建议。
+// 顺序=从后往前追：先判答案对不对 → 再回溯到抽取/排序/重排/召回/切块/数据。供 /api/explain 的"分步演示"用。
+function diagnose(d) {
+  const { reject, gold, goldRank = 0, goldRankAfter = 0, topK = 5, reranked, ansOk, ansLen = 0, bestSv = 0, top1IsGold } = d;
+  const has = Array.isArray(gold) && gold.length > 0;
+  if (reject) {
+    return bestSv >= 0.55
+      ? { level: 'bad', stage: 'recall', msg: `这是「该拒答」的题，但最相关块的相似度 ${bestSv} ≥ 0.55，系统没拒答 → 该库对这个话题太"像"了，需要更强的拒答阈值或时间过滤。` }
+      : { level: 'ok', stage: null, msg: `这是「该拒答」的题，正确地拒答了（最高相似度 ${bestSv} < 0.55）。` };
+  }
+  if (!has) return { level: 'ok', stage: null, msg: '没有配标准答案，这里只展示链路；想要归因，请从上面选一道「例题」再演示。' };
+  if (goldRank === 0) return { level: 'bad', stage: 'chunk', msg: '正确原文没出现在任何块里 → 问题出在 ①切块 / 数据源：答案被切碎、丢失，或根本没导入。' };
+  if (goldRank > topK) return { level: 'bad', stage: 'recall', msg: `正确原文排第 ${goldRank} 名，掉在 Top-${topK} 之外 → 问题出在 ③召回：调大 TopK，或调 alpha 偏向更有效的一侧。` };
+  if (!ansOk) {
+    if (reranked && (goldRankAfter === 0 || goldRankAfter > goldRank)) return { level: 'bad', stage: 'rerank', msg: `重排把正确块从第 ${goldRank} 名压到第 ${goldRankAfter || 'Top-K 外'} → ④重排这次帮了倒忙，关掉它反而更好。` };
+    if (goldRank === 1) return { level: 'bad', stage: 'extract', msg: '正确块已经是第 1 名，但答案没取对 → 问题出在 ⑤⑥抽取：换答案模式（整块/行/句），或该块数值格式特殊。' };
+    return { level: 'warn', stage: 'rank', msg: `正确块在第 ${goldRank} 名、没排第 1${top1IsGold === false ? '（被第 1 名顶了位置——去③里看第 1 名那块像不像页眉/表格污染）' : ''} → 排序没把最相关的放最前：调 alpha，或加排重排。` };
+  }
+  if (ansLen > 150) return { level: 'warn', stage: 'extract', msg: `答案是对的，但偏长（${ansLen} 字）→ 想要精简就换成句级/行级抽取。` };
+  return { level: 'ok', stage: null, msg: `链路正常：正确块被召回（第 ${goldRank} 名）、答案也取对了。` };
+}
+
+async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line', rerank = false, explain = false, gold = null }) {
   if (!POOLS[pool]) throw new Error('未知库');
   const P = getPool(pool, POOLS[pool].methods ? method : undefined);
   const t0 = Date.now();
@@ -279,7 +301,7 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
   };
   const nk = norm(ks), nv = norm(vs);
   const k = Math.max(1, Math.min(20, topK));
-  const top = P.chunks.map((c, i) => {
+  const all = P.chunks.map((c, i) => {
     // 父子块：检索命中的是子块，展示与计费按父段（检得准、给得全）
     const shown = (method === 'child' && P.methods && P.parents && P.parents[c.parent])
       ? { title: P.parents[c.parent].title, context: P.parents[c.parent].context, via: c._id }
@@ -298,15 +320,17 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
       via: shown.via,
       source: c.source || shown.title,
     };
-  }).sort((a, b) => b.score - a.score).slice(0, k);
+  }).sort((a, b) => b.score - a.score);
+  const top = all.slice(0, k);
   // 第二段重排（可选，默认关）：把 top-K 候选连同问题喂给交叉编码器，按新相关性分重排。
   // 只改顺序：score/sv/sk 仍是双塔分（跨轮可比），新增 rr = 重排分（当轮可比）。
   // 抽取阶段读的是这里的顺序，所以重排会直接影响最终答案取哪一行。
   // 实测（茅台15题，recur/fixed500 × line/sentence，α0.5）：本语料上它不是灵丹——
   // 修好2题(Q08/Q13)同时弄坏2题(Q11/Q12，弱交叉编码器"自信排错")，含答持平、MRR略升；
   // 对较差切法(fixed500)反而更差。故默认关，作为"多一种排查方法"摆出来，不作为默认推荐。
-  let reranked = false;
+  let reranked = false, preRerank = null;
   if (rerank) {
+    preRerank = top.map((h) => ({ title: h.title, score: h.score, sv: h.sv }));
     const scores = await rerankScores(query, top.map((h) => h.full));
     top.forEach((h, i) => { h.rr = +scores[i].toFixed(4); });
     top.sort((a, b) => b.rr - a.rr);
@@ -325,7 +349,43 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
   // 最终回答：chunk=整块照抄；line/sentence=在命中块里挑最像答案的一行/一句（抽取式，非大模型生成）
   const answerMode = ['chunk', 'line', 'sentence'].includes(mode) ? mode : 'line';
   const answer = extractFromTop(top, query, P, answerMode);
-  return { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode, rerank: reranked };
+  const out = { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode, rerank: reranked };
+  // 分步演示：额外吐回每一步的中间量（全榜排名、正确块名次、重排前后顺序、拼给模型的原文），供前端逐步展示。
+  if (explain) {
+    const nm = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
+    const gs = (gold || []).map(nm);
+    const isGoldText = (t) => gs.length > 0 && gs.some((g) => nm(t).includes(g));
+    // 召回名次：在"全榜"(all，未截断、未重排)里找正确块，0=没进候选
+    let goldRank = 0;
+    if (gs.length) { const gi = all.findIndex((h) => isGoldText(h.full)); goldRank = gi >= 0 ? gi + 1 : 0; }
+    const inTop = goldRank >= 1 && goldRank <= k;
+    let goldRankAfter = 0;
+    if (reranked && inTop) { const gi = top.findIndex((h) => isGoldText(h.full)); goldRankAfter = gi >= 0 ? gi + 1 : 0; }
+    // 切块长度直方图：看当前切法产出什么形状的块
+    const bounds = [0, 100, 200, 300, 500, 800, Infinity];
+    const labels = ['<100', '100-200', '200-300', '300-500', '500-800', '800+'];
+    const hist = labels.map((label) => ({ label, count: 0 }));
+    let sumLen = 0;
+    for (const c of P.chunks) { const L = c.context.length; sumLen += L; for (let bi = 0; bi < labels.length; bi++) if (L >= bounds[bi] && L < bounds[bi + 1]) { hist[bi].count++; break; } }
+    out.explain = {
+      gold: gold || null, goldRank, goldRankAfter, goldInTop: inTop,
+      chunk: {
+        total: P.chunks.length, avgChars: Math.round(sumLen / P.chunks.length), hist,
+        method: POOLS[pool].methods ? method : '-',
+        methodDesc: (POOLS[pool].methods && POOLS[pool].methods[method]) || POOLS[pool].chunkRule || '',
+      },
+      embed: { model: P.model, dim: P.vecs[0] ? P.vecs[0].length : 0 },
+      retrieve: {
+        alpha, topK: k,
+        ranked: all.slice(0, 20).map((h, i) => ({ rank: i + 1, title: h.title, sv: h.sv, sk: h.sk, score: h.score, chars: h.chars, isGold: goldRank === i + 1 })),
+      },
+      rerank: reranked
+        ? { enabled: true, goldRankAfter, before: preRerank.map((h, i) => ({ rank: i + 1, title: h.title })), after: top.map((h, i) => ({ rank: i + 1, title: h.title, rr: h.rr, isGold: isGoldText(h.full) })) }
+        : { enabled: false },
+      assemble: { chars: top.reduce((a, h) => a + h.chars, 0), tokens: totalTokens, parts: top.map((h, i) => ({ rank: i + 1, title: h.title, text: h.full, isGold: isGoldText(h.full) })) },
+    };
+  }
+  return out;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -397,6 +457,47 @@ const server = http.createServer(async (req, res) => {
       if (!j) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '任务不存在' })); return; }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(j));
+      return;
+    }
+    if (url.pathname === '/api/golden' && req.method === 'GET') {
+      // 分步演示的例题清单（含标准答案，用于归因）
+      const pool = url.searchParams.get('pool') || 'moutai';
+      const gfile = path.join(ROOT, 'eval', `golden_${pool}.json`);
+      const items = fs.existsSync(gfile)
+        ? JSON.parse(fs.readFileSync(gfile, 'utf8')).items.map((it) => ({ id: it.id, q: it.q, gold: it.gold || [], reject: !!it.reject }))
+        : [];
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ pool, items }));
+      return;
+    }
+    // 分步演示：跑「一条查询」，吐回每一步的中间量 + 归因（不写历史）
+    if (req.method === 'POST' && url.pathname === '/api/explain') {
+      let body = '';
+      for await (const ch of req) body += ch;
+      const p = JSON.parse(body || '{}');
+      const pool = p.pool || 'moutai';
+      if (!POOLS[pool]) throw new Error('未知库');
+      let gold = null, reject = false, qid = null, query = String(p.query || '').trim();
+      if (p.id) {
+        const gfile = path.join(ROOT, 'eval', `golden_${pool}.json`);
+        if (!fs.existsSync(gfile)) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '该库没有评测集：' + gfile })); return; }
+        const it = JSON.parse(fs.readFileSync(gfile, 'utf8')).items.find((x) => x.id === p.id);
+        if (!it) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '题号不存在：' + p.id })); return; }
+        gold = it.gold || []; reject = !!it.reject; qid = it.id; query = it.q;
+      }
+      if (!query) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '缺少问题' })); return; }
+      const method = POOLS[pool].methods ? (p.method || Object.keys(POOLS[pool].methods)[0]) : undefined;
+      const out = await computeSearch({ query, topK: p.topK || 5, alpha: p.alpha != null ? +p.alpha : 0.5, metric: p.metric || 'cosine', pool, method, mode: p.mode || 'sentence', rerank: !!p.rerank, explain: true, gold });
+      const nm = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
+      const answerText = out.answer ? out.answer.text || '' : '';
+      const bestSv = Math.max(0, ...out.top.map((h) => h.sv));
+      const gs = (gold || []).map(nm);
+      const ansOk = reject ? (bestSv < 0.55 || /不予回答|无法回答/.test(answerText)) : gs.some((g) => nm(answerText).includes(g));
+      const ranked0 = out.explain.retrieve.ranked[0];
+      out.diagnosis = diagnose({ reject, gold, goldRank: out.explain.goldRank, goldRankAfter: out.explain.goldRankAfter, topK: out.topK, reranked: out.rerank, ansOk, ansLen: nm(answerText).length, bestSv: +bestSv.toFixed(4), top1IsGold: ranked0 ? ranked0.isGold : null });
+      out.qid = qid; out.reject = reject; out.ansOk = ansOk; out.bestSv = +bestSv.toFixed(4); out.answerLen = nm(answerText).length;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out));
       return;
     }
     if (req.method === 'POST' && url.pathname === '/api/search') {
