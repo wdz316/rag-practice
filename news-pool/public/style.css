@@ -613,8 +613,6 @@ html, body { font-family: var(--font); }
   --font: "IBM Plex Mono", "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
   --font-mono: "IBM Plex Mono", "JetBrains Mono", Consolas, monospace;
 }
-[data-theme="crt"] body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 500;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,.34) 0 1px, transparent 1px 3px); }
 [data-theme="crt"] *, [data-theme="crt"] button, [data-theme="crt"] input,
 [data-theme="crt"] .item-badge, [data-theme="crt"] .chip, [data-theme="crt"] .filters .filter { border-radius: 0 !important; }
 [data-theme="crt"] .item { border-left-width: 3px; }

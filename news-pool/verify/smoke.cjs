@@ -443,6 +443,7 @@ async function main() {
     check(!/\.item:hover\s*\{[^}]*border-left-color/.test(css), '悬停规则不再覆盖状态色条 border-left-color');
     check(css.includes('[data-theme="blueprint"] .item:hover'), '工程图纸主题有独立悬停反馈（发光描边）');
     check(css.includes('.theme-swatch.active'), '外观面板有选中态样式');
+    check(!css.includes('repeating-linear-gradient'), '战术终端已去掉扫描线细线（不铺满屏）');
 
     ws.close();
   } finally {
