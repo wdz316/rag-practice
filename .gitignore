@@ -5,3 +5,7 @@ __pycache__/
 .omo/
 pdf-practice/.cache/
 rag-practice/custom_pools.json
+pdf-practice/_bak_v2_raw/
+pdf-practice/_bak_v2_prestrip/
+pdf-practice/rebuild_v2_clean.cjs
+rag-practice/eval/runs/
