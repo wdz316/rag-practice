@@ -85,6 +85,38 @@ function urlFromHtml(html) {
   return m ? unescapeAttr(m[1]) : '';
 }
 
+const URL_RE = /https?:\/\/[^\s<>"']+/g;
+
+/** 把一段文字里的网址渲染成可点链接（纯 DOM 构造，不用 innerHTML，防 XSS） */
+function linkifyInto(container, text) {
+  const s = String(text == null ? '' : text);
+  let last = 0;
+  let m;
+  URL_RE.lastIndex = 0;
+  while ((m = URL_RE.exec(s)) !== null) {
+    let url = m[0];
+    let trail = '';
+    // 去掉被正则顺带吞进来的收尾标点（。，、）】」』… 等）
+    while (url && /[)\]}>，。、；;：:！!？?】」』）…]$/.test(url)) {
+      trail = url.slice(-1) + trail;
+      url = url.slice(0, -1);
+    }
+    if (m.index > last) container.appendChild(document.createTextNode(s.slice(last, m.index)));
+    if (url) {
+      const a = document.createElement('a');
+      a.className = 'note-link';
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = url;
+      container.appendChild(a);
+    }
+    if (trail) container.appendChild(document.createTextNode(trail));
+    last = m.index + m[0].length;
+  }
+  if (last < s.length) container.appendChild(document.createTextNode(s.slice(last)));
+}
+
 // ---------------- HTTP ----------------
 
 async function api(path, method = 'GET', body) {
@@ -598,6 +630,19 @@ function statsShift(delta) {
   renderStats();
 }
 
+/** 统计月历：点击某天 → 关掉弹窗并滚动到列表里当天的分组 */
+function jumpToDate(ds) {
+  $('stats-modal').classList.add('hidden');
+  if (!state.items.some((x) => x.planned_date === ds)) { toast('这一天没有新闻'); return; }
+  if (state.filter !== 'all') state.filter = 'all';
+  render();
+  const sec = document.querySelector('.day[data-date="' + ds + '"]');
+  if (!sec) { toast('这一天没有可显示的新闻'); return; }
+  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  sec.classList.add('day-flash');
+  setTimeout(() => sec.classList.remove('day-flash'), 1600);
+}
+
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
 function renderStats() {
@@ -660,6 +705,13 @@ function renderStats() {
       totalAired += v.aired;
     }
 
+    // 当天有新闻 → 可点击，跳到列表里那天
+    if (per.size) {
+      cell.classList.add('has-items');
+      cell.title = '点击跳到当天新闻';
+      cell.addEventListener('click', () => jumpToDate(ds));
+    }
+
     grid.appendChild(cell);
   }
 
@@ -706,6 +758,7 @@ function render() {
   for (const date of dates) {
     const sec = document.createElement('section');
     sec.className = 'day';
+    sec.dataset.date = date;
 
     const head = document.createElement('div');
     head.className = 'day-head';
@@ -764,6 +817,22 @@ function actionBtn(label, cls, onClick) {
   return b;
 }
 
+/** 状态胶囊：把「状态显示」和「标记已播/待播」合并成一个可点按钮
+ *  待播 → 点击变已播；已播 → 点击变回待播；略过 → 点击恢复待播 */
+function statusToggle(it) {
+  const next = it.status === 'pending' ? 'done' : 'pending';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'item-badge';
+  b.textContent = statusLabel(it.status);
+  b.title = it.status === 'pending' ? '点击标记为已播'
+    : it.status === 'done' ? '点击改回待播'
+    : '点击恢复待播';
+  b.setAttribute('aria-label', b.title);
+  b.addEventListener('click', (e) => { e.stopPropagation(); setStatus(it, next); });
+  return b;
+}
+
 /** 关掉所有已展开的「⋯」菜单 */
 function closeMenu() {
   for (const p of document.querySelectorAll('.item-menu .menu-pop')) {
@@ -806,11 +875,11 @@ function buildItemMenu(it) {
   add('✏️ 改标题', '', () => editTitle(it));
   add('📝 ' + (it.note ? '改备注' : '加备注'), '', () => openNote(it));
   add(verifying.has(it.id) ? '🔍 核查中…' : '🔍 核查真伪', '', () => verifyItem(it, true));
-  if (it.status !== 'skipped') add('略过', 'skip', () => setStatus(it, 'skipped'));
-  if (it.status !== 'pending') add('恢复待播', 'pend', () => setStatus(it, 'pending'));
-  add('移动日期', '', () => openMove({ mode: 'single', item: it }));
-  add('复制标题 + 备注 + 链接', '', () => copyItem(it));
-  if (isMine(it) || isAdmin()) add('🗑 删除', 'danger', () => deleteItem(it));
+  if (it.status !== 'skipped') add('⏭️ 略过这条', 'skip', () => setStatus(it, 'skipped'));
+  if (it.status === 'skipped') add('↩️ 恢复待播', 'pend', () => setStatus(it, 'pending'));
+  add('📅 移动日期', '', () => openMove({ mode: 'single', item: it }));
+  add('📋 复制标题+备注+链接', '', () => copyItem(it));
+  if (isMine(it) || isAdmin()) add('🗑️ 删除', 'danger', () => deleteItem(it));
 
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -843,7 +912,7 @@ function renderItem(it) {
   if (it.note) {
     const note = document.createElement('div');
     note.className = 'item-note';
-    note.textContent = it.note;
+    linkifyInto(note, it.note);
     main.appendChild(note);
   }
 
@@ -882,14 +951,9 @@ function renderItem(it) {
   row.className = 'item-row';
   row.appendChild(main);
 
-  const badge = document.createElement('div');
-  badge.className = 'item-badge';
-  badge.textContent = statusLabel(it.status);
-  row.appendChild(badge);
-
   const actions = document.createElement('div');
   actions.className = 'item-actions';
-  if (it.status !== 'done') actions.appendChild(actionBtn('标记已播', 'done', () => setStatus(it, 'done')));
+  actions.appendChild(statusToggle(it));
   actions.appendChild(actionBtn(it.flagged ? '★ 已标重点' : '☆ 标重点', 'star' + (it.flagged ? ' on' : ''), () => toggleFlag(it)));
   actions.appendChild(buildItemMenu(it));
   row.appendChild(actions);

@@ -400,6 +400,29 @@ async function main() {
     const afterClear = await req('/api/pool/demo/items', { token: alice.data.token });
     check((afterClear.data.items || []).length === 0, '清空后条目为 0');
 
+    console.log('\n[11] 前端静态产物检查');
+    const jsRes = await fetch(BASE + '/app.js');
+    const js = await jsRes.text();
+    check(jsRes.status === 200, 'GET /app.js 返回 200');
+    check(js.includes('function statusToggle'), 'app.js 含合并后的状态胶囊 statusToggle');
+    check(!/actionBtn\('标记已播'/.test(js), 'app.js 已移除单独的「标记已播」按钮');
+    check(js.includes('function jumpToDate'), 'app.js 含统计→列表跳转 jumpToDate');
+    check(js.includes('function linkifyInto'), 'app.js 含备注网址链接化 linkifyInto');
+    check(js.includes('⏭️ 略过这条') && js.includes('📅 移动日期') && js.includes('📋 复制标题+备注+链接'),
+      '⋯ 菜单项统一带图标');
+
+    const cssRes = await fetch(BASE + '/style.css');
+    const css = await cssRes.text();
+    check(cssRes.status === 200, 'GET /style.css 返回 200');
+    check(css.includes('.item-badge:hover'), 'style.css 含状态胶囊悬停效果');
+    check(css.includes('.day-flash'), 'style.css 含跳转高亮 .day-flash');
+    check(css.includes('.note-link'), 'style.css 含备注链接样式');
+    check(css.includes('.stats-cell.has-items'), 'style.css 含统计格可点样式');
+
+    const htmlRes = await fetch(BASE + '/');
+    const html = await htmlRes.text();
+    check(html.includes('id="note-modal"') && html.includes('id="stats-modal"'), 'index.html 含备注与统计弹窗');
+
     ws.close();
   } finally {
     server.kill();

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>新闻池 · UI 方案预览（5 套）</title>
+<style>
+:root{--bg:#0e0e10;--ink:#f4f4f5;--muted:#9a9aa2;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,'SF Pro Display','PingFang SC','Microsoft YaHei',sans-serif;
+  font-size:15px;line-height:1.6;padding:60px 24px}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;letter-spacing:-.03em;margin:0 0 10px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+a.card{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  background:#16161a;transition:transform .35s cubic-bezier(.22,1,.36,1),border-color .35s}
+a.card:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.3)}
+.thumb{height:150px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;letter-spacing:.02em}
+.t1{background:#f7f6f3;color:#111}
+.t2{background:radial-gradient(120% 120% at 20% 0%,#2a1f5e,#050505 60%);color:#f2b45c}
+.t3{background:#f4f4f0;color:#050505;border-bottom:3px solid #e61919}
+.t4{background:#0a0a0a;color:#4af626;
+  background-image:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.5) 2px,rgba(0,0,0,.5) 4px)}
+.t5{background:#f5f5f7;color:#0b0b0d}
+.body{padding:16px 18px 20px}
+.name{font-size:16px;font-weight:700;margin-bottom:4px}
+.desc{font-size:13px;color:var(--muted);line-height:1.6}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.tag{font-size:11px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}
+.foot{margin-top:36px;color:var(--muted);font-size:12.5px;line-height:1.8;border-top:1px solid var(--line);padding-top:20px}
+code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>新闻池 · UI 方案预览</h1>
+  <div class="sub">同一份示例数据（4 条新闻 / 3 名成员 / 3 种状态）在 5 套视觉语言下的呈现。点击任意卡片在新标签打开。</div>
+
+  <div class="grid">
+    <a class="card" href="01-warm-editorial.html" target="_blank">
+      <div class="thumb t1">暖白纸面 · 衬线标题 · 粉彩胶囊</div>
+      <div class="body">
+        <div class="name">01 · 暖调编辑 Editorial Warm</div>
+        <div class="desc">暖白画布 + 发丝分隔线，衬线大标题，状态用低饱和粉彩。克制、耐读，适合长时间盯着用的工具。</div>
+        <div class="tags"><span class="tag">浅色</span><span class="tag">极简</span><span class="tag">编辑风</span></div>
+      </div>
+    </a>
+
+    <a class="card" href="02-oled-glass.html" target="_blank">
+      <div class="thumb t2">OLED 纯黑 · 呼吸光斑 · 双层玻璃卡</div>
+      <div class="body">
+        <div class="name">02 · 暗夜玻璃 OLED Glass</div>
+        <div class="desc">纯黑 OLED + 悬浮玻璃胶囊导航，卡片双层包边，主按钮尾部图标嵌入圆壳。夜班/大屏观感最强。</div>
+        <div class="tags"><span class="tag">深色</span><span class="tag">玻璃拟态</span><span class="tag">高级感</span></div>
+      </div>
+    </a>
+
+    <a class="card" href="03-swiss-print.html" target="_blank">
+      <div class="thumb t3">未漂白纸 · 碳黑巨字 · 警示红</div>
+      <div class="body">
+        <div class="name">03 · 工业蓝图 Swiss Print</div>
+        <div class="desc">瑞士印刷体 + 军工手册：刚性网格、极端字号对比、唯一强调色警示红、零圆角。信息密度最高。</div>
+        <div class="tags"><span class="tag">浅色</span><span class="tag">粗野主义</span><span class="tag">高密度</span></div>
+      </div>
+    </a>
+
+    <a class="card" href="04-telemetry-crt.html" target="_blank">
+      <div class="thumb t4">CRT 扫描线 · 磷白/警示红 · 终端绿</div>
+      <div class="body">
+        <div class="name">04 · 战术终端 Telemetry CRT</div>
+        <div class="desc">等宽字体台账、方括号命令按钮、扫描线 + 暗角模拟老式终端。冷峻、极客，数据感最强。</div>
+        <div class="tags"><span class="tag">深色</span><span class="tag">终端</span><span class="tag">数据密集</span></div>
+      </div>
+    </a>
+
+    <a class="card" href="05-soft-structural.html" target="_blank">
+      <div class="thumb t5">银灰浮岛 · 超大粗体 · 软阴影 bento</div>
+      <div class="body">
+        <div class="name">05 · 软结构主义 Soft Structuralism</div>
+        <div class="desc">银灰底 + 纯白浮起卡片，超高扩散软阴影，非对称 bento，超大粗体标题。现代、轻盈、Apple 系。</div>
+        <div class="tags"><span class="tag">浅色</span><span class="tag">Bento</span><span class="tag">现代</span></div>
+      </div>
+    </a>
+  </div>
+
+  <div class="foot">
+    这些是纯静态预览（每页自包含、可离线打开），用来对比「配色 / 版面 / 按钮」三件事，不是可直接上线的代码。<br />
+    定了方向后，把选中那套的 token（颜色变量、圆角、阴影、按钮样式）移植进 <code>news-pool/public/style.css</code> 即可，交互逻辑（状态胶囊、⋯ 菜单、统计跳转、备注链接）保持不变。
+  </div>
+</div>
+</body>
+</html>

@@ -183,7 +183,13 @@ select option { background: var(--paper); color: var(--text); }
 .list { padding: 26px 24px 90px; max-width: 1080px; margin: 0 auto; }
 .empty { text-align: center; color: var(--muted); padding: 90px 20px; font-size: 14px; letter-spacing: .03em; }
 
-.day { margin-bottom: 36px; }
+.day { margin-bottom: 36px; scroll-margin-top: 92px; }
+/* 从统计跳到某天时，闪一下高亮 */
+.day-flash { border-radius: var(--radius); animation: dayFlash 1.6s ease-out; }
+@keyframes dayFlash {
+  from { background: color-mix(in oklab, var(--amber-bright) 30%, transparent); }
+  to   { background: transparent; }
+}
 .day-head {
   display: flex; align-items: center; gap: 12px;
   padding: 6px 2px 12px;
@@ -238,6 +244,9 @@ select option { background: var(--paper); color: var(--text); }
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* 备注里的网址可点开 */
+.item-note .note-link { color: var(--teal); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+.item-note .note-link:hover { color: var(--text); }
 .item-meta { display: flex; align-items: center; gap: 10px; margin-top: 9px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); letter-spacing: .03em; }
 .chip { background: transparent; border: 1px solid var(--line-strong); border-radius: 20px; padding: 2px 11px; color: var(--muted); }
 .chip.flag { color: var(--rust); border-color: color-mix(in oklab, var(--rust) 60%, transparent); }
@@ -246,11 +255,25 @@ select option { background: var(--paper); color: var(--text); }
 .item-done { color: var(--sage); }
 
 .item-badge {
+  font-family: inherit;
   font-size: 11px; font-weight: 800; padding: 5px 12px; border-radius: 20px; white-space: nowrap; letter-spacing: .08em;
   background: transparent; color: var(--amber); border: 1px solid color-mix(in oklab, var(--amber) 60%, transparent);
+  cursor: pointer;
+  transition: background .16s, border-color .16s, color .16s;
 }
+/* 状态胶囊现在是可点按钮：待播↔已播 双向切换 */
+.item-badge:hover {
+  background: color-mix(in oklab, var(--amber) 16%, transparent);
+  border-color: color-mix(in oklab, var(--amber) 82%, transparent);
+}
+.item-badge:focus-visible { outline: none; box-shadow: var(--ring); }
 .status-done .item-badge { color: var(--sage); border-color: color-mix(in oklab, var(--sage) 60%, transparent); }
+.status-done .item-badge:hover {
+  background: color-mix(in oklab, var(--sage) 18%, transparent);
+  border-color: color-mix(in oklab, var(--sage) 82%, transparent);
+}
 .status-skipped .item-badge { color: var(--muted-2); border-color: var(--line); }
+.status-skipped .item-badge:hover { background: var(--panel-2); border-color: var(--line-strong); }
 
 .item-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
@@ -472,6 +495,8 @@ button.mini.more { padding: 7px 13px; font-weight: 800; font-size: 15px; line-he
   padding: 6px 7px; overflow: hidden;
 }
 .stats-cell.empty-cell { background: transparent; border-color: transparent; }
+.stats-cell.has-items { cursor: pointer; }
+.stats-cell.has-items:hover { border-color: #000; background: #fffdf6; }
 .stats-cell.is-today { border-color: #000; box-shadow: 0 0 0 1px #000; }
 .stats-day { font-size: 11px; font-weight: 800; color: var(--muted-2); margin-bottom: 4px; }
 .stats-row {
