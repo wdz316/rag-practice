@@ -44,6 +44,7 @@
   <section class="toolbar">
     <input id="add-url" class="grow" placeholder="粘贴新闻链接后按回车；也可把链接/文字拖到页面任意位置，或在页面空白处 Ctrl+V 粘贴">
     <input id="add-title" class="grow" placeholder="标题/消息内容（可选，留空自动抓取；社交媒体建议手动填内容）">
+    <input id="add-note" class="add-note" placeholder="备注（可选）：背景介绍 / 你的评价 / 播出时想说的话">
     <input id="add-date" type="date" title="计划播出日期">
     <button id="btn-add" class="primary">加入池</button>
   </section>
@@ -175,6 +176,20 @@
     <div id="stats-summary" class="stats-summary"></div>
     <div class="modal-actions">
       <button id="stats-close" class="ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 备注弹窗（添加时可写，之后也能改） -->
+<div id="note-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2>备注</h2>
+    <p class="modal-desc" id="note-desc"></p>
+    <textarea id="note-text" class="note-text" rows="7" placeholder="例如：这位嘉宾是谁、背景是什么、我自己的评价、播出时想说的话…"></textarea>
+    <div id="note-error" class="error"></div>
+    <div class="modal-actions">
+      <button id="note-cancel" class="ghost">取消</button>
+      <button id="note-save" class="primary">保存备注</button>
     </div>
   </div>
 </div>

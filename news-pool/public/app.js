@@ -18,6 +18,7 @@ const state = {
   filter: 'all',        // 顶部筛选：all / pending / done / flagged / skipped
   statsMonth: null,     // 统计月历当前月份 'YYYY-MM'
   moveCtx: null,        // 移动弹窗上下文 { mode:'single'|'bulk', item?, date? }
+  noteCtx: null,        // 备注弹窗正在编辑的条目
   ws: null,
   reconnectTimer: null,
   reconnectDelay: 1000
@@ -302,6 +303,7 @@ function todayStr() {
 async function addItem() {
   const url = $('add-url').value.trim();
   const title = $('add-title').value.trim();
+  const note = $('add-note').value.trim();
   const planned = $('add-date').value || undefined;
   if (!url && !title) { toast('请输入链接或标题'); return; }
 
@@ -309,12 +311,14 @@ async function addItem() {
     const data = await api('/items', 'POST', {
       url: url || undefined,
       title: title || undefined,
+      note: note || undefined,
       planned_date: planned
     });
     upsert(data.item);
     render();
     $('add-url').value = '';
     $('add-title').value = '';
+    $('add-note').value = '';
     if (data.duplicates && data.duplicates.length) {
       showDup(data.duplicates, '⚠️ 你添加的新闻与池中已有重复', data.item.id);
     } else {
@@ -439,10 +443,42 @@ async function copyText(text, okMsg) {
   }
 }
 
-// 一键复制「标题」或「标题+链接」（有链接就一起复制）
+// 一键复制「标题」+「备注」+「链接」（有哪个复制哪个）
 function copyItem(it) {
-  const title = it.title || '(无标题)';
-  return copyText(it.url ? title + '\n' + it.url : title, it.url ? '已复制标题和链接' : '已复制标题');
+  const parts = [it.title || '(无标题)'];
+  if (it.note) parts.push('备注：' + it.note);
+  if (it.url) parts.push(it.url);
+  return copyText(parts.join('\n'), '已复制');
+}
+
+// ---------------- 备注 ----------------
+
+function openNote(it) {
+  state.noteCtx = it;
+  $('note-error').textContent = '';
+  $('note-desc').textContent = '「' + (it.title || '(无标题)').slice(0, 60) + '」';
+  $('note-text').value = it.note || '';
+  $('note-modal').classList.remove('hidden');
+  $('note-text').focus();
+}
+
+async function saveNote() {
+  const ctx = state.noteCtx;
+  if (!ctx) return;
+  const note = $('note-text').value.trim();
+  $('note-save').disabled = true;
+  try {
+    const d = await api('/items/' + ctx.id, 'PATCH', { note });
+    upsert(d.item);
+    $('note-modal').classList.add('hidden');
+    state.noteCtx = null;
+    render();
+    toast(note ? '✅ 备注已保存' : '已清空备注');
+  } catch (e) {
+    $('note-error').textContent = e.message;
+  } finally {
+    $('note-save').disabled = false;
+  }
 }
 
 // ---------------- 移动到其他天 ----------------
@@ -517,6 +553,9 @@ function buildDayText(date) {
     for (const it of arr) {
       const mark = it.status === 'done' ? '✔' : it.status === 'skipped' ? '✖' : '☐';
       lines.push('  ' + mark + ' ' + (it.title || '(无标题)') + (it.flagged ? '  ★重点' : ''));
+      if (it.note) {
+        String(it.note).split(/\r?\n/).forEach((ln, i) => lines.push('     ' + (i === 0 ? '📝 ' : '   ') + ln));
+      }
       if (it.url) lines.push('     ' + it.url);
     }
     lines.push('');
@@ -765,11 +804,12 @@ function buildItemMenu(it) {
   };
 
   add('✏️ 改标题', '', () => editTitle(it));
+  add('📝 ' + (it.note ? '改备注' : '加备注'), '', () => openNote(it));
   add(verifying.has(it.id) ? '🔍 核查中…' : '🔍 核查真伪', '', () => verifyItem(it, true));
   if (it.status !== 'skipped') add('略过', 'skip', () => setStatus(it, 'skipped'));
   if (it.status !== 'pending') add('恢复待播', 'pend', () => setStatus(it, 'pending'));
   add('移动日期', '', () => openMove({ mode: 'single', item: it }));
-  add('复制标题' + (it.url ? ' + 链接' : ''), '', () => copyItem(it));
+  add('复制标题 + 备注 + 链接', '', () => copyItem(it));
   if (isMine(it) || isAdmin()) add('🗑 删除', 'danger', () => deleteItem(it));
 
   btn.addEventListener('click', (e) => {
@@ -798,6 +838,14 @@ function renderItem(it) {
   title.className = 'item-title';
   title.textContent = it.title || '(无标题)';
   main.appendChild(title);
+
+  // 备注：主播自己的话（背景 / 评价 / 播出时想说的）
+  if (it.note) {
+    const note = document.createElement('div');
+    note.className = 'item-note';
+    note.textContent = it.note;
+    main.appendChild(note);
+  }
 
   const meta = document.createElement('div');
   meta.className = 'item-meta';
@@ -1269,6 +1317,13 @@ function init() {
   $('export-close').addEventListener('click', () => $('export-modal').classList.add('hidden'));
   $('export-copy').addEventListener('click', () => copyText($('export-text').value, '已复制清单'));
   $('export-download').addEventListener('click', downloadExport);
+
+  // 备注
+  $('note-cancel').addEventListener('click', () => { $('note-modal').classList.add('hidden'); state.noteCtx = null; });
+  $('note-save').addEventListener('click', saveNote);
+  $('note-text').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); }
+  });
 
   loadConfig();
 

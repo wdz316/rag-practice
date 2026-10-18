@@ -303,6 +303,23 @@ async function main() {
     });
     check(unflagged.status === 200 && unflagged.data.item.flagged === false, '取消重点关注成功 (flagged=false)');
 
+    console.log('\n[7c] 备注：添加时写入 / 之后修改 / 可清空');
+    const noteText = '背景：某某人是谁\n评价：值得一看';
+    const nAdd = await req('/api/pool/demo/items', {
+      method: 'POST', token: alice.data.token, body: { title: '带备注的新闻条目', note: noteText }
+    });
+    check(nAdd.status === 201 && nAdd.data.item.note === noteText, '添加时写入备注（含换行）');
+
+    const nEdit = await req('/api/pool/demo/items/' + nAdd.data.item.id, {
+      method: 'PATCH', token: alice.data.token, body: { note: '改过的备注' }
+    });
+    check(nEdit.status === 200 && nEdit.data.item.note === '改过的备注', 'PATCH 修改备注生效');
+
+    const nClear = await req('/api/pool/demo/items/' + nAdd.data.item.id, {
+      method: 'PATCH', token: alice.data.token, body: { note: '' }
+    });
+    check(nClear.status === 200 && !nClear.data.item.note, '备注可清空');
+
     console.log('\n[8] 联网核查：搜索接口');
     const s1 = await req('/api/pool/demo/search?q=' + encodeURIComponent('测试查询'), { token: alice.data.token });
     check(s1.status === 200, 'GET /search 返回 200');
