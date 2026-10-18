@@ -324,6 +324,10 @@
       <label></label>
       <div class="ctl"><button id="evalRun" class="primary">开始评测</button><span id="evalLog" class="mut2"></span></div>
     </div>
+    <div id="evalProgWrap" style="display:none;margin:0 0 10px 132px">
+      <progress id="evalProg" value="0" max="100" style="width:100%;height:14px"></progress>
+      <p id="evalProgTxt" class="mut2" style="margin:4px 0 0"></p>
+    </div>
     <p id="evalEstimate" class="estimate"></p>
 
     <div class="eval-grid">
@@ -388,7 +392,7 @@ const TIPS = {
   rerank: '重排=检索分两段做。第一段（向量+关键词）叫“双塔”：问题和每个块各自算一个向量再比距离，快，但只看大意对不对得上。第二段（交叉编码器 reranker）把“问题+候选块”当成一句话一起读，直接判断这块到底相不相关，准，但慢。好比招聘：初筛扫简历关键词捞出几十份（快），复试逐个面试细看（准）。只对第一段捞出的 TopK 做重排，所以每次查询多约 0.5 秒、首查多约 3 秒加载模型（约 280MB）。开它只改排序、不改混合分/向量分。要注意：它不是灵丹——本茅台题库实测，开了修好 2 题、同时弄坏 2 题，含答率持平（弱交叉编码器有时会“自信排错”，把本来对的块排下去）。所以默认关，摆出来是让你多一种排查手段，开/关各跑一次对比着看。',
   evalPool: '评测库=拿哪套题来考。目前只有 moutai（茅台年报）配了 15 道固定题（含 2 道“该拒答”的陷阱题），其它库还没有题集。',
   evalGrid: '评测网格=要比较哪些参数组合。勾得越多跑得越久：总次数 = 方法数 × alpha数 × 模式数 × 15题。建议先小范围试（如只留 1 个模式、2 个 alpha）。',
-  evalHeat: '热力图=把“方法 × alpha”排成一张表，格子颜色越绿分越高（越红越差），一眼看出哪个组合最好。点格子可看那一组的逐题明细。',
+  evalHeat: '热力图=把“方法 × alpha”排成一张表，格子颜色越绿分越高（越红越差），一眼看出哪个组合最好。点格子可看那一组的逐题明细。指标怎么选很关键：想比“检索准不准”看【含答率】或【Hit@1】；【准且短(≤150字)】是“又准又省token”的综合分，它额外要求答案不超过150字——而整块照抄平均400+字，天生过不了这道长度门槛，所以在它下面整块永远垫底，那不代表整块差（整块的含答率通常最高，只是话多）。默认已改成含答率，避免这个误读。',
 };
 const tip = $('tip');
 document.querySelectorAll('.qp').forEach((el) => {
@@ -617,17 +621,17 @@ $('importBtn').onclick = async () => {
 
 /* ================= ④ 评测台 ================= */
 const EVAL_METRICS = {
-  shortAcc: { label: '准且短率', better: 'high', fmt: (v) => v + '%' },
   ansAcc: { label: '含答率', better: 'high', fmt: (v) => v + '%' },
   hit1: { label: 'Hit@1', better: 'high', fmt: (v) => v + '%' },
   hitK: { label: 'Hit@K', better: 'high', fmt: (v) => v + '%' },
   mrr: { label: 'MRR', better: 'high', fmt: (v) => Number(v).toFixed(3) },
+  shortAcc: { label: '准且短(≤150字)', better: 'high', fmt: (v) => v + '%' },
   avgLen: { label: '均答字数', better: 'low', fmt: (v) => v + ' 字' },
 };
-let evalCells = null, evalSelIdx = 0, evalHeatKey = 'shortAcc', evalHeatMode = null;
+let evalCells = null, evalSelIdx = 0, evalHeatKey = 'ansAcc', evalHeatMode = null;
 
 $('evalHeatMetric').innerHTML = Object.entries(EVAL_METRICS).map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('');
-$('evalHeatMetric').value = 'shortAcc';
+$('evalHeatMetric').value = 'ansAcc';
 $('evalHeatMetric').onchange = () => { evalHeatKey = $('evalHeatMetric').value; renderHeat(); renderRank(); };
 
 function evalChecked(sel) { return [...document.querySelectorAll(sel + ' input:checked')].map((i) => i.value); }
@@ -641,28 +645,55 @@ function fillEvalMethods() {
 }
 function updateEvalEstimate() {
   const m = evalChecked('#evalMethods').length, a = evalChecked('#evalAlphas').length, d = evalChecked('#evalModes').length;
-  const cfgs = m * a * d, runs = cfgs * 15;
+  const cfgs = m * a * d;
+  const retrieval = m * a * 15; // 检索次数：答案模式不重复检索（同一份 Top-K 三种模式共用）
   const rk = $('evalRerank').checked;
-  const per = rk ? 0.7 : 0.15; // 重排每次查询多约 0.5s
+  const per = rk ? 0.7 : 0.05; // 单次检索：开重排约 0.7 秒，关约 0.05 秒
   $('evalEstimate').textContent = cfgs
-    ? `将跑 ${cfgs} 个配置 × 15 题 = ${runs} 次检索（约 ${Math.max(1, Math.round(runs * per))} 秒；${rk ? '含重排，' : ''}首次含模型加载约 ${rk ? 13 : 10} 秒）`
+    ? `将输出 ${cfgs} 个配置（${m}方法 × ${a}alpha × ${d}模式）× 15 题；实际只检索 ${retrieval} 次（答案模式共用检索，不重复）≈ ${Math.max(1, Math.round(retrieval * per))} 秒${rk ? '（含重排）' : ''}；首次含模型加载约 ${rk ? 13 : 10} 秒`
     : '请至少各勾一项';
 }
 $('evalAlphas').querySelectorAll('input').forEach((i) => i.onchange = updateEvalEstimate);
 $('evalModes').querySelectorAll('input').forEach((i) => i.onchange = updateEvalEstimate);
 $('evalRerank').onchange = updateEvalEstimate;
 
+const fmtEta = (s) => { s = Math.max(0, Math.round(s)); return s < 60 ? s + ' 秒' : Math.floor(s / 60) + ' 分' + (s % 60 ? (s % 60) + ' 秒' : ''); };
 $('evalRun').onclick = async () => {
   const methods = evalChecked('#evalMethods'), alphas = evalChecked('#evalAlphas').map(Number), modes = evalChecked('#evalModes');
   if (!methods.length || !alphas.length || !modes.length) { $('evalLog').textContent = '请至少各勾一项'; return; }
   $('evalRun').disabled = true; $('evalRun').textContent = '评测中…';
-  $('evalLog').textContent = '评测中，可能需要 1–3 分钟，请勿关闭页面…';
+  $('evalLog').textContent = '评测中…';
+  const t0 = Date.now();
   try {
-    const r = await fetch('/api/eval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pool: $('evalPool').value, methods, alphas, modes, topK: +$('evalTopK').value, rerank: $('evalRerank').checked }) });
-    const res = await r.json();
-    if (!r.ok) { $('evalLog').textContent = res.error || '评测失败'; $('evalCards').innerHTML = ''; return; }
+    const body = { pool: $('evalPool').value, methods, alphas, modes, topK: +$('evalTopK').value, rerank: $('evalRerank').checked, job: true };
+    const r = await fetch('/api/eval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j0 = await r.json();
+    if (!r.ok) { $('evalLog').textContent = j0.error || '评测失败'; $('evalCards').innerHTML = ''; return; }
+    // 轮询 /api/job：显示 已完成/总数 + 已用时间 + 按当前速度外推的预计剩余（不然长任务看着像卡死）
+    $('evalProgWrap').style.display = '';
+    $('evalProg').value = 0;
+    $('evalProgTxt').textContent = '启动中…';
+    const res = await new Promise((resolve, reject) => {
+      const poll = async () => {
+        let j;
+        try { j = await (await fetch('/api/job?id=' + j0.job)).json(); } catch (e) { return reject(e); }
+        const el = (Date.now() - t0) / 1000;
+        if (j.total) {
+          const pctv = Math.round((100 * j.done) / j.total);
+          const eta = j.done ? (el / j.done) * (j.total - j.done) : 0;
+          $('evalProg').value = pctv;
+          $('evalProgTxt').textContent = `已完成 ${j.done}/${j.total} 次检索（${pctv}%）· 已用 ${fmtEta(el)} · 预计还需 ${j.done ? fmtEta(eta) : '…'}`;
+        } else $('evalProgTxt').textContent = `启动中…已用 ${fmtEta(el)}`;
+        if (j.status === 'done') return resolve(j.result);
+        if (j.status === 'error') return reject(new Error(j.error || '任务失败'));
+        setTimeout(poll, 500);
+      };
+      poll();
+    });
     evalCells = res.cells; evalSelIdx = 0; evalHeatMode = null;
-    $('evalLog').innerHTML = `<span class="ok">完成：${res.cells.length} 个配置 × ${res.cells[0].n} 题（库=${res.pool}，TopK=${res.topK}，重排=${res.rerank ? '开' : '关'}）</span>`;
+    $('evalLog').innerHTML = `<span class="ok">完成：${res.cells.length} 个配置 × ${res.cells[0].n} 题（库=${res.pool}，TopK=${res.topK}，重排=${res.rerank ? '开' : '关'}，用时 ${fmtEta((Date.now() - t0) / 1000)}）</span>`;
+    $('evalProg').value = 100;
+    $('evalProgTxt').textContent = '已完成 100%';
     renderEval();
   } catch (e) { $('evalLog').textContent = '评测出错：' + e.message; }
   finally { $('evalRun').disabled = false; $('evalRun').textContent = '开始评测'; }

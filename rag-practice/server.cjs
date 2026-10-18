@@ -226,6 +226,41 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const HIST = path.join(ROOT, 'experiments.jsonl');
 
 // 检索核心：算 top-K + 最终回答。抽成函数，供 /api/search 与 /api/eval 复用（eval 不写历史）
+// 从已召回的 top-K 里抽出最终答案（纯计算，不碰模型）。
+// 单独拆出来，是为了让评测台能"检索一次、三种答案模式各抽一次"——检索(含重排)最贵，模式只影响抽取，不该重复跑。
+function extractFromTop(top, query, P, mode) {
+  const idf = idfOf(P);
+  const qTerms = [...termsOf(query, P.lang)].filter((t) => idf.has(t));
+  const denom = qTerms.reduce((a, t) => a + idf.get(t), 0);
+  const junkChunk = (t) => { // 块级碎屑：太短的块 + 页脚"1 / 143" + 纯编号行
+    const s = String(t).trim();
+    return s.length < 40 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
+  };
+  const junkSeg = (t) => { // 段级碎屑：只滤页脚/纯编号，不按长度（一行数字可能就是答案）
+    const s = String(t).trim();
+    return s.length < 4 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
+  };
+  const answerMode = ['chunk', 'line', 'sentence'].includes(mode) ? mode : 'line';
+  if (answerMode === 'chunk') {
+    const cand = top.find((h) => !junkChunk(h.full)) || top[0];
+    return { title: cand.title, source: cand.source, text: cand.full, via: cand.via, rank: top.indexOf(cand) + 1, mode: 'chunk' };
+  }
+  // 段级抽取：扫 top-K 每块的行/句，挑打分最高的一条；块排名越靠后越打折
+  // RANK_PEN=块排名折扣。A/B 实测(茅台15题, recur, α0.5)：0.15→行级53%/句级60%，0(不打折)→行级47%，故保留0.15
+  // （n=15，单题差≈6.7pp，属噪声量级，不再细调以免过拟合题库）
+  const RANK_PEN = 0.15;
+  let best = null;
+  top.forEach((h, i) => {
+    for (const seg of splitSegments(h.full, answerMode)) {
+      if (junkSeg(seg)) continue;
+      const sc = segScore(seg, qTerms, denom, idf, P.lang, query) / (1 + RANK_PEN * i);
+      if (!best || sc > best.sc) best = { sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1 };
+    }
+  });
+  if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1 }; }
+  return { title: best.title, source: best.source, text: best.text, via: best.via, rank: best.rank, mode: answerMode };
+}
+
 async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line', rerank = false }) {
   if (!POOLS[pool]) throw new Error('未知库');
   const P = getPool(pool, POOLS[pool].methods ? method : undefined);
@@ -288,35 +323,8 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
     }
   }
   // 最终回答：chunk=整块照抄；line/sentence=在命中块里挑最像答案的一行/一句（抽取式，非大模型生成）
-  const junkChunk = (t) => { // 块级碎屑：太短的块 + 页脚"1 / 143" + 纯编号行
-    const s = String(t).trim();
-    return s.length < 40 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
-  };
-  const junkSeg = (t) => { // 段级碎屑：只滤页脚/纯编号，不按长度（一行数字可能就是答案）
-    const s = String(t).trim();
-    return s.length < 4 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
-  };
   const answerMode = ['chunk', 'line', 'sentence'].includes(mode) ? mode : 'line';
-  let answer;
-  if (answerMode === 'chunk') {
-    const cand = top.find((h) => !junkChunk(h.full)) || top[0];
-    answer = { title: cand.title, source: cand.source, text: cand.full, via: cand.via, rank: top.indexOf(cand) + 1, mode: 'chunk' };
-  } else {
-    // 段级抽取：扫 top-K 每块的行/句，挑打分最高的一条；块排名越靠后越打折
-    // RANK_PEN=块排名折扣。A/B 实测(茅台15题, recur, α0.5)：0.15→行级53%/句级60%，0(不打折)→行级47%，故保留0.15
-    // （n=15，单题差≈6.7pp，属噪声量级，不再细调以免过拟合题库）
-    const RANK_PEN = 0.15;
-    let best = null;
-    top.forEach((h, i) => {
-      for (const seg of splitSegments(h.full, answerMode)) {
-        if (junkSeg(seg)) continue;
-        const sc = segScore(seg, qTerms, denom, idf, P.lang, query) / (1 + RANK_PEN * i);
-        if (!best || sc > best.sc) best = { sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1 };
-      }
-    });
-    if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1 }; }
-    answer = { title: best.title, source: best.source, text: best.text, via: best.via, rank: best.rank, mode: answerMode };
-  }
+  const answer = extractFromTop(top, query, P, answerMode);
   return { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode, rerank: reranked };
 }
 
@@ -412,42 +420,72 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/eval') {
       let body = '';
       for await (const ch of req) body += ch;
-      const { pool = 'moutai', methods = ['para'], alphas = [0.5], modes = ['sentence'], topK = 5, metric = 'cosine', rerank = false } = JSON.parse(body || '{}');
+      const { pool = 'moutai', methods = ['para'], alphas = [0.5], modes = ['sentence'], topK = 5, metric = 'cosine', rerank = false, job = false } = JSON.parse(body || '{}');
+      if (!methods.length || !alphas.length || !modes.length) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '请至少各勾一项' })); return; }
       const gfile = path.join(ROOT, 'eval', `golden_${pool}.json`);
       if (!fs.existsSync(gfile)) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '该库没有评测集：' + gfile })); return; }
       const golden = JSON.parse(fs.readFileSync(gfile, 'utf8')).items;
       const nm = (s) => String(s == null ? '' : s).replace(/\s+/g, ''); // 去所有空白再比数字，避免"88,148"与"88, 148"对不上
-      const cells = [];
-      for (const method of methods) for (const alpha of alphas) for (const mode of modes) {
-        const rows = [];
-        for (const it of golden) {
-          let hitRank = 0, ansOk = false, ansLen = 0, sv = 0, said;
-          try {
-            const r = await computeSearch({ query: it.q, topK, alpha, metric, pool, method, mode, rerank });
-            const texts = r.top.map((h) => nm(h.full));
-            ansLen = nm(r.answer.text).length;
-            said = r.answer.text.slice(0, 60);
-            sv = Math.max(0, ...r.top.map((h) => h.sv));
-            const gs = (it.gold || []).map(nm);
-            if (it.reject) { ansOk = sv < 0.55 || /不予回答|无法回答/.test(r.answer.text); hitRank = ansOk ? 1 : 0; }
-            else { const ri = texts.findIndex((t) => gs.some((g) => t.includes(g))); hitRank = ri >= 0 ? ri + 1 : 0; ansOk = gs.some((g) => nm(r.answer.text).includes(g)); }
-          } catch (e) { said = 'ERR:' + e.message; }
-          rows.push({ id: it.id, q: it.q, hitRank, ansOk, ansLen, sv, said, reject: !!it.reject });
+      const totalSteps = methods.length * alphas.length * golden.length; // 进度按"检索次数"计：比按格子细，重排时也能平滑推进
+      const runEval = async (onStep) => {
+        const cells = [];
+        // 关键提速：检索(含重排)最贵，且与答案模式无关——同一(方法,alpha)只检索一次，
+        // 三种答案模式共用这份 top-K，只各抽一次答案（纯计算）。630 次 → 210 次（省 2/3）。
+        for (const method of methods) for (const alpha of alphas) {
+          const P = getPool(pool, POOLS[pool].methods ? method : undefined);
+          const perQ = [];
+          for (const it of golden) {
+            try {
+              const r = await computeSearch({ query: it.q, topK, alpha, metric, pool, method, mode: modes[0], rerank });
+              perQ.push({ it, top: r.top, sv: Math.max(0, ...r.top.map((h) => h.sv)), err: null });
+            } catch (e) { perQ.push({ it, top: [], sv: 0, err: e.message }); }
+            if (onStep) onStep();
+            await new Promise((r) => setImmediate(r)); // 让出事件循环：否则同步计算把 /api/job 轮询全堵到评测结束，进度条不动
+          }
+          for (const mode of modes) {
+            const rows = perQ.map(({ it, top, sv, err }) => {
+              let hitRank = 0, ansOk = false, ansLen = 0, said;
+              try {
+                if (err) throw new Error(err);
+                const texts = top.map((h) => nm(h.full));
+                const ans = extractFromTop(top, it.q, P, mode);
+                ansLen = nm(ans.text).length;
+                said = ans.text.slice(0, 60);
+                const gs = (it.gold || []).map(nm);
+                if (it.reject) { ansOk = sv < 0.55 || /不予回答|无法回答/.test(ans.text); hitRank = ansOk ? 1 : 0; }
+                else { const ri = texts.findIndex((t) => gs.some((g) => t.includes(g))); hitRank = ri >= 0 ? ri + 1 : 0; ansOk = gs.some((g) => nm(ans.text).includes(g)); }
+              } catch (e) { said = 'ERR:' + e.message; }
+              return { id: it.id, q: it.q, hitRank, ansOk, ansLen, sv, said, reject: !!it.reject };
+            });
+            const n = rows.length, pct = (x) => Math.round((x / n) * 100);
+            cells.push({
+              method, alpha, mode, n, rerank,
+              hit1: pct(rows.filter((r) => r.hitRank === 1).length),
+              hitK: pct(rows.filter((r) => r.hitRank >= 1).length),
+              mrr: +(rows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / n).toFixed(3),
+              ansAcc: pct(rows.filter((r) => r.ansOk).length),
+              shortAcc: pct(rows.filter((r) => r.ansOk && r.ansLen <= 150).length),
+              avgLen: Math.round(rows.reduce((a, r) => a + r.ansLen, 0) / n),
+              rows,
+            });
+          }
         }
-        const n = rows.length, pct = (x) => Math.round((x / n) * 100);
-        cells.push({
-          method, alpha, mode, n, rerank,
-          hit1: pct(rows.filter((r) => r.hitRank === 1).length),
-          hitK: pct(rows.filter((r) => r.hitRank >= 1).length),
-          mrr: +(rows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / n).toFixed(3),
-          ansAcc: pct(rows.filter((r) => r.ansOk).length),
-          shortAcc: pct(rows.filter((r) => r.ansOk && r.ansLen <= 150).length),
-          avgLen: Math.round(rows.reduce((a, r) => a + r.ansLen, 0) / n),
-          rows,
-        });
+        return { pool, topK, metric, rerank, cells };
+      };
+      // 异步模式：起后台任务、前端轮询 /api/job 看进度条（配置多+开重排时动辄几分钟，同步等会像卡死）
+      if (job) {
+        const id = 'eval_' + Date.now().toString(36);
+        jobs[id] = { status: 'running', done: 0, total: totalSteps, kind: 'eval', error: null, result: null };
+        runEval(() => { jobs[id].done++; })
+          .then((r) => { jobs[id].status = 'done'; jobs[id].result = r; })
+          .catch((e) => { jobs[id].status = 'error'; jobs[id].error = e.message; });
+        res.writeHead(202, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ job: id, total: totalSteps }));
+        return;
       }
+      const result = await runEval(null);
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ pool, topK, metric, rerank, cells }));
+      res.end(JSON.stringify(result));
       return;
     }
     if (url.pathname === '/api/runs' && req.method === 'GET') {
