@@ -36,6 +36,7 @@
       <span id="online" class="online"></span>
       <span id="me" class="me"></span>
       <button id="btn-stats" class="ghost">统计</button>
+      <button id="btn-theme" class="ghost">外观</button>
       <button id="btn-members" class="ghost">成员模式</button>
       <button id="btn-logout" class="ghost">退出</button>
     </div>
@@ -190,6 +191,19 @@
     <div class="modal-actions">
       <button id="note-cancel" class="ghost">取消</button>
       <button id="note-save" class="primary">保存备注</button>
+    </div>
+  </div>
+</div>
+
+<!-- 外观设置弹窗 -->
+<div id="theme-modal" class="modal hidden">
+  <div class="modal-card">
+    <h2>外观设置</h2>
+    <p class="modal-desc">挑一套喜欢的界面风格。只影响你自己的浏览器，别人不受影响，点一下立即生效并记住。</p>
+    <p class="theme-current">当前：<b id="theme-current-name">经典 · 暖灰</b></p>
+    <div id="theme-grid" class="theme-grid"></div>
+    <div class="modal-actions">
+      <button id="theme-close" class="ghost">关闭</button>
     </div>
   </div>
 </div>

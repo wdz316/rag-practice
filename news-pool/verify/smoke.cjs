@@ -423,6 +423,21 @@ async function main() {
     const html = await htmlRes.text();
     check(html.includes('id="note-modal"') && html.includes('id="stats-modal"'), 'index.html 含备注与统计弹窗');
 
+    console.log('\n[12] 外观主题（10 套）检查');
+    const themeKeys = ['warm', 'oled', 'print', 'crt', 'soft', 'luxury', 'blueprint', 'riso', 'zaxis', 'neon'];
+    const missingCss = themeKeys.filter((k) => !css.includes('[data-theme="' + k + '"]'));
+    check(missingCss.length === 0, 'style.css 含全部 10 个主题块' + (missingCss.length ? '（缺:' + missingCss.join(',') + '）' : ''));
+    check(css.includes('.theme-swatch') && css.includes('.theme-grid'), 'style.css 含外观设置面板样式');
+    check(css.includes('--font:') && css.includes('--font-display:'), 'style.css 主题含字体位变量');
+
+    check(js.includes('function applyTheme'), 'app.js 含 applyTheme');
+    check(js.includes('const THEMES') && js.includes("'classic'") && js.includes("'neon'"), 'app.js 含 THEMES 清单（经典…霓虹）');
+    check(js.includes("localStorage.setItem('np_theme'"), 'app.js 主题写入 localStorage(np_theme)');
+    check(js.includes("setAttribute('data-theme'"), 'app.js 切换 <html data-theme>');
+
+    check(html.includes('id="btn-theme"'), 'index.html 含顶栏「外观」按钮');
+    check(html.includes('id="theme-modal"') && html.includes('id="theme-grid"'), 'index.html 含外观弹窗与网格容器');
+
     ws.close();
   } finally {
     server.kill();

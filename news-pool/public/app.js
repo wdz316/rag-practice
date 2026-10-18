@@ -21,11 +21,27 @@ const state = {
   noteCtx: null,        // 备注弹窗正在编辑的条目
   ws: null,
   reconnectTimer: null,
-  reconnectDelay: 1000
+  reconnectDelay: 1000,
+  theme: 'classic'      // 外观主题 key（见 THEMES）；只存本机 localStorage('np_theme')
 };
 
 const $ = (id) => document.getElementById(id);
 const STATUS_LABEL = { pending: '待播', done: '已播', skipped: '略过' };
+
+// 外观主题清单（第一个「经典」＝原来的暖灰外观，CSS 里没有 data-theme 块）
+const THEMES = [
+  { key: 'classic',   name: '经典 · 暖灰', note: '默认',        bg: '#9d9b95', a: '#8a5305', b: '#4f6b4c' },
+  { key: 'warm',      name: '暖调编辑',   note: '衬线 · 浅色',  bg: '#f7f6f3', a: '#956400', b: '#346538' },
+  { key: 'oled',      name: '暗夜玻璃',   note: 'OLED · 深色',  bg: '#050505', a: '#f2b45c', b: '#6fd39a' },
+  { key: 'print',     name: '工业蓝图',   note: '瑞士印刷',     bg: '#f4f4f0', a: '#e61919', b: '#050505' },
+  { key: 'crt',       name: '战术终端',   note: 'CRT · 深色',   bg: '#0a0a0a', a: '#4af626', b: '#ff2a2a' },
+  { key: 'soft',      name: '软结构',     note: 'Bento · 浅色', bg: '#f5f5f7', a: '#b06f1a', b: '#2f7d4f' },
+  { key: 'luxury',    name: '暖金奢品',   note: '衬线 · 奢华',  bg: '#fdfbf7', a: '#b08a4a', b: '#5f6f52' },
+  { key: 'blueprint', name: '氰版蓝图',   note: '工程图纸',     bg: '#0b2947', a: '#8fd6f0', b: '#c6ecff' },
+  { key: 'riso',      name: '双色丝网',   note: '油墨 · 印刷',  bg: '#f4f1ea', a: '#1b3a6b', b: '#ff4d6d' },
+  { key: 'zaxis',     name: '层叠卡片',   note: '立体 · 触感',  bg: '#e6e1d7', a: '#c9761d', b: '#3d7a55' },
+  { key: 'neon',      name: '赛博霓虹',   note: '霓虹 · 深色',  bg: '#05060a', a: '#00f0ff', b: '#ff2fb9' }
+];
 const verifying = new Set(); // 正在核查的条目 id（用于按钮/面板的加载态）
 const expandedVerify = new Set(); // 已展开核查明细的条目 id（默认收起）
 
@@ -1327,6 +1343,54 @@ function setupDragDrop() {
 
 // ---------------- 初始化 ----------------
 
+// ---------------- 外观主题 ----------------
+
+// 应用主题：classic 用「无 data-theme」表示（走 :root 默认），其余写到 <html data-theme>
+function applyTheme(key) {
+  const found = THEMES.find((t) => t.key === key);
+  const k = found ? found.key : 'classic';
+  if (k === 'classic') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', k);
+  state.theme = k;
+  try { localStorage.setItem('np_theme', k); } catch { /* 隐私模式等：忽略 */ }
+  return k;
+}
+
+function renderThemeGrid() {
+  const grid = $('theme-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  for (const t of THEMES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-swatch' + (t.key === state.theme ? ' active' : '');
+    btn.dataset.theme = t.key;
+    btn.innerHTML =
+      '<div class="sw-preview" style="background:' + t.bg + '">' +
+        '<span class="sw-dot" style="background:' + t.a + '"></span>' +
+        '<span class="sw-bar" style="background:' + t.b + '"></span>' +
+      '</div>' +
+      '<div class="sw-name">' + t.name + '<small>' + t.note + '</small></div>';
+    btn.addEventListener('click', () => {
+      applyTheme(t.key);
+      for (const el of grid.querySelectorAll('.theme-swatch')) {
+        el.classList.toggle('active', el.dataset.theme === t.key);
+      }
+      const nameEl = $('theme-current-name');
+      if (nameEl) nameEl.textContent = t.name;
+    });
+    grid.appendChild(btn);
+  }
+  const cur = THEMES.find((x) => x.key === state.theme);
+  const nameEl = $('theme-current-name');
+  if (nameEl) nameEl.textContent = cur ? cur.name : '经典 · 暖灰';
+}
+
+function openTheme() {
+  renderThemeGrid();
+  $('theme-modal').classList.remove('hidden');
+}
+
 function init() {
   $('add-date').value = todayStr();
   setupDragDrop();
@@ -1388,6 +1452,11 @@ function init() {
   $('note-text').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); }
   });
+
+  // 外观主题（先应用，保证登录页也是所选风格）
+  applyTheme(localStorage.getItem('np_theme') || 'classic');
+  $('btn-theme').addEventListener('click', openTheme);
+  $('theme-close').addEventListener('click', () => $('theme-modal').classList.add('hidden'));
 
   loadConfig();
 
