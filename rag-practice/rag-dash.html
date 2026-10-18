@@ -449,10 +449,10 @@ const TIPS = {
   topK: 'TopK=返回前K个最相关的块，好比给模型看K页纸。K小易漏，K大又贵又吵，常用5（实测1→5从61%涨到78%，5→10只到81%）。−/+每次调1格。',
   alpha: 'alpha=向量与关键词的权重。1=只用向量，好比只认意思不认字；0=只用关键词，好比只认字不认意思；0.7=两者混合。−/+每次调0.1。',
   metric: '距离算法=算两段话有多像的尺子。余弦看方向，欧氏看距离；向量归一化后排出来一样，就像直尺和卷尺量同一张桌子，读数相同。',
-  mode: '答案模式=最终回答怎么给你。整块照抄：把命中的那一整块原文贴出来，信息全但长；行级抽取：只挑最像答案的一行；句级抽取：只挑最像答案的一句。行/句抽取内置「标签↔数值」配对：优先挑“指标名+金额”那一条，自动避开带限定词的邻居行（如“扣除非经常性损益后的…”）、比率行（“…占…的比率”）和纯年份表头行（“2024年末 2023年末”）——财报表的标签和数值是分开写的，不配对就会挑错行。实测（茅台库15题, α0.5）：句级含答60%/均37字，整块含答60%/均400字，行级含答53%。句级与整块一样准，却短十倍，所以默认推荐句级。',
+  mode: '答案模式=最终回答怎么给你。整块照抄：把命中的那一整块原文贴出来，信息全但长；行级抽取：只挑最像答案的一行；句级抽取：只挑最像答案的一句。行/句抽取内置「标签↔数值」配对：优先挑“指标名+金额”那一条，自动避开带限定词的邻居行（如“扣除非经常性损益后的…”）、比率行（“…占…的比率”）和纯年份表头行（“2024年末 2023年末”）——财报表的标签和数值是分开写的，不配对就会挑错行。实测（茅台库15题, recur 切法, α0.5）：句级含答60%/均39字，整块含答60%/均378字，行级含答53%。句级与整块一样准，却短近十倍，所以默认推荐句级。',
   preset: '一键预设=把几个旋钮一次调到位，省得一个个试。推荐起步：alpha0.5+TopK5+句级；高精度(怕漏)：alpha0.3+TopK8+整块；省钱(少token)：TopK3+句级。设完要重新点“运行检索”才生效。',
   rerank: '重排=检索分两段做。第一段（向量+关键词）叫“双塔”：问题和每个块各自算一个向量再比距离，快，但只看大意对不对得上。第二段（交叉编码器 reranker）把“问题+候选块”当成一句话一起读，直接判断这块到底相不相关，准，但慢。好比招聘：初筛扫简历关键词捞出几十份（快），复试逐个面试细看（准）。只对第一段捞出的 TopK 做重排，所以每次查询多约 0.5 秒、首查多约 3 秒加载模型（约 280MB）。开它只改排序、不改混合分/向量分。要注意：它不是灵丹——本茅台题库实测，开了修好 2 题、同时弄坏 2 题，含答率持平（弱交叉编码器有时会“自信排错”，把本来对的块排下去）。所以默认关，摆出来是让你多一种排查手段，开/关各跑一次对比着看。',
-  evalPool: '评测库=拿哪套题来考。目前只有 moutai（茅台年报）配了 15 道固定题（含 2 道“该拒答”的陷阱题），其它库还没有题集。',
+  evalPool: '评测库=拿哪套题来考。目前只有 moutai（茅台年报）配了 15 道固定题（含 2 道“没有合适答案”的陷阱题），其它库还没有题集。',
   evalGrid: '评测网格=要比较哪些参数组合。勾得越多跑得越久：总次数 = 方法数 × alpha数 × 模式数 × 15题。建议先小范围试（如只留 1 个模式、2 个 alpha）。',
   evalHeat: '热力图=把“方法 × alpha”排成一张表，格子颜色越绿分越高（越红越差），一眼看出哪个组合最好。点格子可看那一组的逐题明细。指标怎么选很关键：想比“检索准不准”看【含答率】或【Hit@1】；【准且短(≤150字)】是“又准又省token”的综合分，它额外要求答案不超过150字——而整块照抄平均400+字，天生过不了这道长度门槛，所以在它下面整块永远垫底，那不代表整块差（整块的含答率通常最高，只是话多）。默认已改成含答率，避免这个误读。',
   explain: '分步演示=选一道带标准答案的固定例题，点「开始演示」，然后一步步看 RAG 每一步的中间结果：①怎么切块 ②怎么把块变成一串数字（向量）③问题怎么和每块比出「召回分」、选出前K ④重排怎么改顺序 ⑤拼给模型的原文长什么样 ⑥最终答案从哪来、对不对。底部「归因」会直接告诉你：这道题如果错了，错在哪一步、该调什么。用的是 ② 区当前的参数，所以你可以「改一个参数 → 重新演示 → 看哪一步变了」。',
@@ -595,7 +595,7 @@ $('run').onclick = async () => {
     warnEl.className = 'banner';
     warnEl.textContent = '';
   }
-  // 最终回答区：有时间错位先报时间错位；有依据给引用+出处，无依据给标准拒答（模板抽取，非大模型生成）
+  // 最终回答区：有时间错位先报时间错位；有依据给引用+出处，无依据给「暂无合适答案」的委婉提示（模板抽取，非大模型生成）
   $('answerWrap').style.display = '';
   if (res.timeWarn) {
     $('answerTitle').innerHTML = '【最终回答】<span class="bad">无法回答</span>';
@@ -815,7 +815,7 @@ function renderCardsAndDrill() {
   $('evalDrillTitle').textContent = `逐题明细：${c.method} / α=${c.alpha} / ${mLabel(c.mode)}`;
   $('evalDrillSub').textContent = `${c.n} 题 · Hit@1 ${c.hit1}% · Hit@K ${c.hitK}% · 含答 ${c.ansAcc}% · 准且短 ${c.shortAcc}%`;
   document.querySelector('#evalDrill tbody').innerHTML = c.rows.map((r) =>
-    `<tr class="${r.ansOk ? 'pass' : 'fail'}"><td>${r.id}${r.reject ? ' <span class="tag">拒答</span>' : ''}</td><td>${esc(r.q)}</td><td class="num">${r.hitRank ? 'Top' + r.hitRank : '<span class="bad">未命中</span>'}</td><td>${r.ansOk ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td><td class="num">${r.ansLen}</td><td class="said">${esc(String(r.said || '').replace(/\s+/g, ' '))}</td></tr>`).join('');
+    `<tr class="${r.ansOk ? 'pass' : 'fail'}"><td>${r.id}${r.reject ? ' <span class="tag">无答案</span>' : ''}</td><td>${esc(r.q)}</td><td class="num">${r.hitRank ? 'Top' + r.hitRank : '<span class="bad">未命中</span>'}</td><td>${r.ansOk ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td><td class="num">${r.ansLen}</td><td class="said">${esc(String(r.said || '').replace(/\s+/g, ' '))}</td></tr>`).join('');
 }
 
 /* ================= ★ 分步演示 ================= */
@@ -834,10 +834,10 @@ async function loadGolden(pool) {
     const res = await (await fetch('/api/golden?pool=' + encodeURIComponent(pool))).json();
     const items = res.items || [];
     $('exQ').innerHTML = items.length
-      ? items.map((it) => `<option value="${it.id}">${it.id} · ${esc(it.q)}${it.reject ? '（该拒答）' : ''}</option>`).join('')
+      ? items.map((it) => `<option value="${it.id}">${it.id} · ${esc(it.q)}${it.reject ? '（无合适答案）' : ''}</option>`).join('')
       : '<option value="">（该库还没有例题）</option>';
     $('exQmeta').textContent = items.length
-      ? `该库共 ${items.length} 道例题，含 ${items.filter((i) => i.reject).length} 道「该拒答」陷阱题`
+      ? `该库共 ${items.length} 道例题，含 ${items.filter((i) => i.reject).length} 道「没有合适答案」的陷阱题`
       : '该库还没有固定题集，请切到 moutai（茅台年报）再看分步演示。';
     exData = null; exIdx = 0; renderExSteps(); renderExStage();
   } catch (e) { $('exQmeta').textContent = '例题加载失败：' + e.message; }
@@ -930,15 +930,20 @@ function exAssemble() {
 function exAnswer() {
   const a = exData.answer || { text: '', source: '' }, x = exData.explain;
   const goldStr = (x.gold || []).join(' / ');
+  const fb = !!(a && a.fallback);
   const verdict = exData.reject
-    ? (exData.ansOk ? '<span class="ok">✓ 正确拒答</span>' : '<span class="bad">✗ 该拒答却没拒</span>')
+    ? (exData.ansOk ? '<span class="ok">✓ 正确回了「暂无合适答案」</span>' : '<span class="bad">✗ 本该说没有、却硬答了</span>')
     : (exData.ansOk ? '<span class="ok">✓ 与标准答案一致</span>' : '<span class="bad">✗ 与标准答案不一致</span>');
   const how = exData.mode === 'chunk' ? '整块照抄：信息全，但长。' : '在命中块里挑最像答案的一行/一句。';
+  const head = fb
+    ? `<p class="why">这一次系统判断：<b>库里没有能回答这个问题的内容</b>（${esc(a.reason || '')}），于是回了一句「暂无合适答案」，而不是硬凑一个答案。这就是"没有答案时委婉告知"，不是罢工。</p>`
+    : `<p class="why">答案模式 = <b>${mLabel(exData.mode)}</b>。${how}注意：本面板是<b>照原文抽取</b>，不是大模型生成——只要有正确块进了 Top-K，真实 RAG 换成 LLM 通常就能答对。</p>`;
+  const src = fb ? '' : `<p class="why">出处：${esc(a.source || '—')}${a.rank ? ` （取自 Top${a.rank}）` : ''}</p>`;
   return `<h4>⑥ 答案 · 从命中块里取出最终回答</h4>
-    <p class="why">答案模式 = <b>${mLabel(exData.mode)}</b>。${how}注意：本面板是<b>照原文抽取</b>，不是大模型生成——只要有正确块进了 Top-K，真实 RAG 换成 LLM 通常就能答对。</p>
+    ${head}
     <div class="kv"><span>判定 ${verdict}</span>${goldStr ? `<span>标准答案 <b>${esc(goldStr)}</b></span>` : ''}<span>答案 <b>${exData.answerLen}</b> 字</span></div>
     <div class="answer-text">${esc(a.text || '')}</div>
-    <p class="why">出处：${esc(a.source || '—')}${a.rank ? ` （取自 Top${a.rank}）` : ''}</p>`;
+    ${src}`;
 }
 
 $('exRun').onclick = async () => {

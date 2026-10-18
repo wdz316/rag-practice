@@ -264,12 +264,12 @@ function extractFromTop(top, query, P, mode) {
 // 归因规则链：把"答案错了"这个症状，追到"是哪一步出的问题"，并给一句能照做的建议。
 // 顺序=从后往前追：先判答案对不对 → 再回溯到抽取/排序/重排/召回/切块/数据。供 /api/explain 的"分步演示"用。
 function diagnose(d) {
-  const { reject, gold, goldRank = 0, goldRankAfter = 0, topK = 5, reranked, ansOk, ansLen = 0, bestSv = 0, top1IsGold } = d;
+  const { reject, gold, goldRank = 0, goldRankAfter = 0, topK = 5, reranked, ansOk, ansLen = 0, bestSv = 0, top1IsGold, fallback = false, reason = '' } = d;
   const has = Array.isArray(gold) && gold.length > 0;
   if (reject) {
-    return bestSv >= 0.55
-      ? { level: 'bad', stage: 'recall', msg: `这是「该拒答」的题，但最相关块的相似度 ${bestSv} ≥ 0.55，系统没拒答 → 该库对这个话题太"像"了，需要更强的拒答阈值或时间过滤。` }
-      : { level: 'ok', stage: null, msg: `这是「该拒答」的题，正确地拒答了（最高相似度 ${bestSv} < 0.55）。` };
+    return fallback
+      ? { level: 'ok', stage: null, msg: `这题本来就该「没有合适答案」，系统正确地回了「暂无合适答案」${reason ? '（' + reason + '）' : ''}。` }
+      : { level: 'bad', stage: 'recall', msg: `这题本来就该「没有合适答案」，但系统还是硬答了（最相关块相似度 ${bestSv}，没触发兜底）→ 库里恰好有相似的字面词。这类"库里其实没有、但字面像"的题，纯靠相似度分不开，是幻觉检测的难题。` };
   }
   if (!has) return { level: 'ok', stage: null, msg: '没有配标准答案，这里只展示链路；想要归因，请从上面选一道「例题」再演示。' };
   if (goldRank === 0) return { level: 'bad', stage: 'chunk', msg: '正确原文没出现在任何块里 → 问题出在 ①切块 / 数据源：答案被切碎、丢失，或根本没导入。' };
@@ -281,6 +281,29 @@ function diagnose(d) {
   }
   if (ansLen > 150) return { level: 'warn', stage: 'extract', msg: `答案是对的，但偏长（${ansLen} 字）→ 想要精简就换成句级/行级抽取。` };
   return { level: 'ok', stage: null, msg: `链路正常：正确块被召回（第 ${goldRank} 名）、答案也取对了。` };
+}
+
+// 委婉兜底：能"有把握"判定库里没有这条信息时，回一句人话，而不是硬凑一个答案。
+// 只做两条确定性的，宁可不拦也不误拦：
+//   ① 时间越界：库声明的覆盖年份(P.years)里没有题目问的年份（如拿2026问只到2024的年报库）
+//   ② 置信过低：最相关块相似度 < 0.45（粗兜底；不保证抓住所有"库里没有"的情况）
+// 诚实边界：像"问苹果公司、但库里恰好有通用的'营业收入/年份'词"这类，相似度和字面都分不开——
+//           那是幻觉检测的公开难题，本工具不假装能靠一条规则解决，只在归因里如实说明。
+const FALLBACK_TEXT = '抱歉，我在现有资料里没有找到能回答这个问题的内容。您可以换个说法，或补充更多信息（例如具体年份、公司或指标名称）。';
+function noAnswerGate(query, P, bestSv) {
+  const yrs = (String(query).match(/(19|20)\d{2}/g) || []).map(Number);
+  if (P.years && P.years.length && yrs.length && !yrs.some((y) => P.years.includes(y))) {
+    return `问题问到 ${[...new Set(yrs)].join('/')} 年，但本库只收录 ${P.years.join('/')} 年`;
+  }
+  if (bestSv < 0.45) return `最相关的资料相似度只有 ${bestSv}（低于 0.45），库里很可能没有对应内容`;
+  return null;
+}
+// 统一"出答案"入口：先过兜底闸门，再走抽取。保证 /api/search、/api/explain、/api/eval 三处口径一致。
+function decideAnswer({ query, P, top, mode }) {
+  const bestSv = top.length ? Math.max(...top.map((h) => h.sv)) : 0;
+  const reason = noAnswerGate(query, P, +bestSv.toFixed(4));
+  if (reason) return { title: '(暂无合适答案)', source: '', text: FALLBACK_TEXT, rank: 0, mode, fallback: true, reason };
+  return extractFromTop(top, query, P, mode);
 }
 
 async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line', rerank = false, explain = false, gold = null }) {
@@ -348,8 +371,8 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
   }
   // 最终回答：chunk=整块照抄；line/sentence=在命中块里挑最像答案的一行/一句（抽取式，非大模型生成）
   const answerMode = ['chunk', 'line', 'sentence'].includes(mode) ? mode : 'line';
-  const answer = extractFromTop(top, query, P, answerMode);
-  const out = { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode, rerank: reranked };
+  const answer = decideAnswer({ query, P, top, mode: answerMode });
+  const out = { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode, rerank: reranked, fallback: !!answer.fallback, fallbackReason: answer.reason || null };
   // 分步演示：额外吐回每一步的中间量（全榜排名、正确块名次、重排前后顺序、拼给模型的原文），供前端逐步展示。
   if (explain) {
     const nm = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
@@ -492,9 +515,9 @@ const server = http.createServer(async (req, res) => {
       const answerText = out.answer ? out.answer.text || '' : '';
       const bestSv = Math.max(0, ...out.top.map((h) => h.sv));
       const gs = (gold || []).map(nm);
-      const ansOk = reject ? (bestSv < 0.55 || /不予回答|无法回答/.test(answerText)) : gs.some((g) => nm(answerText).includes(g));
+      const ansOk = reject ? !!out.answer.fallback : gs.some((g) => nm(answerText).includes(g));
       const ranked0 = out.explain.retrieve.ranked[0];
-      out.diagnosis = diagnose({ reject, gold, goldRank: out.explain.goldRank, goldRankAfter: out.explain.goldRankAfter, topK: out.topK, reranked: out.rerank, ansOk, ansLen: nm(answerText).length, bestSv: +bestSv.toFixed(4), top1IsGold: ranked0 ? ranked0.isGold : null });
+      out.diagnosis = diagnose({ reject, gold, goldRank: out.explain.goldRank, goldRankAfter: out.explain.goldRankAfter, topK: out.topK, reranked: out.rerank, ansOk, ansLen: nm(answerText).length, bestSv: +bestSv.toFixed(4), top1IsGold: ranked0 ? ranked0.isGold : null, fallback: !!out.answer.fallback, reason: out.answer.reason || '' });
       out.qid = qid; out.reject = reject; out.ansOk = ansOk; out.bestSv = +bestSv.toFixed(4); out.answerLen = nm(answerText).length;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out));
@@ -549,12 +572,12 @@ const server = http.createServer(async (req, res) => {
               try {
                 if (err) throw new Error(err);
                 const texts = top.map((h) => nm(h.full));
-                const ans = extractFromTop(top, it.q, P, mode);
+                const ans = decideAnswer({ query: it.q, P, top, mode });
                 ansLen = nm(ans.text).length;
                 said = ans.text.slice(0, 60);
                 const gs = (it.gold || []).map(nm);
-                if (it.reject) { ansOk = sv < 0.55 || /不予回答|无法回答/.test(ans.text); hitRank = ansOk ? 1 : 0; }
-                else { const ri = texts.findIndex((t) => gs.some((g) => t.includes(g))); hitRank = ri >= 0 ? ri + 1 : 0; ansOk = gs.some((g) => nm(ans.text).includes(g)); }
+                if (it.reject) { ansOk = !!ans.fallback; hitRank = ansOk ? 1 : 0; }
+                else { const ri = texts.findIndex((t) => gs.some((g) => t.includes(g))); hitRank = ri >= 0 ? ri + 1 : 0; ansOk = !ans.fallback && gs.some((g) => nm(ans.text).includes(g)); }
               } catch (e) { said = 'ERR:' + e.message; }
               return { id: it.id, q: it.q, hitRank, ansOk, ansLen, sv, said, reject: !!it.reject };
             });

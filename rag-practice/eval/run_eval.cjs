@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* RAG 评测: golden set × (切法 × alpha × 答案模式) 网格, 出 Hit@K / MRR / 答对率 / 拒答率.
+/* RAG 评测: golden set × (切法 × alpha × 答案模式) 网格, 出 Hit@K / MRR / 答对率 / 无答案识别率.
    依赖本地 server: node server.cjs (默认 :8080)
    用法示例:
      node eval/run_eval.cjs
@@ -39,7 +39,7 @@ async function evalOne(method, alpha, mode) {
     const bestSv = Math.max(0, ...(res.top || []).map((h) => h.sv || 0));
     let hitRank = 0, ansOk = false;
     if (it.reject) {
-      ansOk = bestSv < 0.55 || /不予回答|无法回答/.test(answerText);
+      ansOk = !!res.fallback; // 「没有合适答案」的题：看是否真的回了委婉提示（server.cjs noAnswerGate）
     } else {
       const gs = it.gold.map(norm);
       const ri = texts.findIndex((t) => gs.some((g) => t.includes(g)));
@@ -97,7 +97,7 @@ const pct = (a, b) => String(Math.round((a / b) * 100)).padStart(3) + '%';
   if (best) {
     console.log(`\n最优(按答对率): 模式=${best.mode} 切法=${best.method} α=${best.alpha}  答对=${best.ansAcc}/${best.n} Hit@1=${best.hit1}/${best.n} Hit@${TOPK}=${best.hitK}/${best.n}`);
     const miss = best.rows.filter((r) => !r.ansOk);
-    if (miss.length) { console.log('该组合答错的题:'); miss.forEach((r) => console.log(`  ${r.id}${r.reject ? '[拒答]' : ''} Top1=${r.top1} 答="${r.ans}"`)); }
+    if (miss.length) { console.log('该组合答错的题:'); miss.forEach((r) => console.log(`  ${r.id}${r.reject ? '[无答案]' : ''} Top1=${r.top1} 答="${r.ans}"`)); }
   }
   console.log('\n结果已写入 ' + file);
 })();
