@@ -42,6 +42,7 @@ const POOLS = {
     chunkRule: '7切分方法可切（正文）+ 269张表共享（行拆旧池保留为tablerow）',
     years: [2022, 2023, 2024], // 2024年报：只有2022–2024全年数，无2025全年数
     docYear: 2024, // 报告期年份：无年份的块默认按此年记（供年份感知降权用，见 computeSearch）
+    entity: ['茅台', '贵州茅台', '茅台酒'], // 本库主体。问句在年份前点名了别的公司时，要实体+指标同块共现证据，否则兜底（见 noAnswerGate）
     methods: { ...METHODS, tablerow: '行拆旧池：表>10行按行拆+首行贴头+文500滑窗（保留对照，不用现切）' },
     load(method = 'tablerow') {
       if (method === 'tablerow') {
@@ -313,24 +314,55 @@ function diagnose(d) {
 }
 
 // 委婉兜底：能"有把握"判定库里没有这条信息时，回一句人话，而不是硬凑一个答案。
-// 只做两条确定性的，宁可不拦也不误拦：
+// 三条确定性规则，拿不准就放行（宁可不拦，不可误拦）：
 //   ① 时间越界：库声明的覆盖年份(P.years)里没有题目问的年份（如拿2026问只到2024的年报库）
-//   ② 置信过低：最相关块相似度 < 0.45（粗兜底；不保证抓住所有"库里没有"的情况）
-// 诚实边界：像"问苹果公司、但库里恰好有通用的'营业收入/年份'词"这类，相似度和字面都分不开——
-//           那是幻觉检测的公开难题，本工具不假装能靠一条规则解决，只在归因里如实说明。
+//   ② 置信过低：最相关块相似度 < 0.45（粗兜底）
+//   ③ 实体+指标同块共现 0 次：问句在年份前点名了非本库主体（苹果公司/大麦网/五粮液），
+//      且召回块里没有任何一段同时出现该实体和所问指标 → 判定"库里没有这条"。
+//      为什么不用"关键词 0 命中"：同形异义会骗过它（"大麦"是酿酒原料，也是大麦网）；
+//      要求"实体与指标同块"才能把"字面像"和"真答得上"分开（离线 19 例实测：13 正例全部有共现、
+//      5 个负例全部 0 次；而相似度阈值分不开——Q15 的 0.5434 比最弱正例 Q07 的 0.4908 还高）。
 const FALLBACK_TEXT = '抱歉，我在现有资料里没有找到能回答这个问题的内容。您可以换个说法，或补充更多信息（例如具体年份、公司或指标名称）。';
-function noAnswerGate(query, P, bestSv) {
+// 财报常见指标词表（长词优先，避免"利润"先把"利润总额"截断）。命中不了就放行，不硬猜。
+const METRICS = [
+  '经营活动产生的现金流量净额', '加权平均净资产收益率', '归属于上市公司股东的净利润',
+  '营业总收入', '营业收入', '利润总额', '净利润', '现金流量净额', '每股收益', '净资产收益率',
+  '总资产', '净资产', '董事会', '会计师事务所', '现金红利', '研发费用', '营业成本', '毛利率',
+  '碳排放', '员工人数', '分红', '派息', '利润',
+];
+// 问句"年份之前"点名的非本库主体；返回 null = 不拦（没点名 / 点的就是本库主体 / 无法判定）
+function foreignSubject(query, P) {
+  const al = P.entity;
+  if (!al || !al.length) return null; // 该库未声明主体 → 不做这条
+  const m = String(query).match(/^(.*?)(?:19|20)\d{2}/); // 第一个年份之前的部分
+  if (!m) return null; // 没有年份 → 无法可靠切出主体，放行
+  const subj = m[1].replace(/\s+/g, '')
+    .replace(/^(?:报告期内|本报告期|报告期|年度内|年内)/, '')
+    .replace(/的$/, '');
+  if (!subj) return null; // "2023年的营业收入是多少" 这类没点名主体 → 放行
+  if (al.some((a) => subj.includes(a))) return null; // 本库主体（茅台/贵州茅台/茅台酒）
+  if (/^(?:本)?(?:公司|集团)$/.test(subj)) return null; // "公司/本公司" 自指
+  return subj;
+}
+function noAnswerGate(query, P, bestSv, top = []) {
   const yrs = (String(query).match(/(19|20)\d{2}/g) || []).map(Number);
   if (P.years && P.years.length && yrs.length && !yrs.some((y) => P.years.includes(y))) {
     return `问题问到 ${[...new Set(yrs)].join('/')} 年，但本库只收录 ${P.years.join('/')} 年`;
   }
   if (bestSv < 0.45) return `最相关的资料相似度只有 ${bestSv}（低于 0.45），库里很可能没有对应内容`;
+  const subj = foreignSubject(query, P);
+  if (subj) {
+    const metric = METRICS.find((x) => String(query).includes(x));
+    if (metric && !top.some((h) => h.full.includes(subj) && h.full.includes(metric))) {
+      return `问题问的是「${subj}」，但召回的资料里没有同时出现「${subj}」和「${metric}」的段落（实体+指标同块共现 0 次）`;
+    }
+  }
   return null;
 }
 // 统一"出答案"入口：先过兜底闸门，再走抽取。保证 /api/search、/api/explain、/api/eval 三处口径一致。
 function decideAnswer({ query, P, top, mode }) {
   const bestSv = top.length ? Math.max(...top.map((h) => h.sv)) : 0;
-  const reason = noAnswerGate(query, P, +bestSv.toFixed(4));
+  const reason = noAnswerGate(query, P, +bestSv.toFixed(4), top);
   if (reason) return { title: '(暂无合适答案)', source: '', text: FALLBACK_TEXT, rank: 0, mode, fallback: true, reason };
   return extractFromTop(top, query, P, mode);
 }
