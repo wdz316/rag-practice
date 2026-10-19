@@ -282,16 +282,30 @@ function extractFromTop(top, query, P, mode) {
   // 与年份过滤同构：只有当存在"非母公司"块时才排除；全是母公司块就退回全部（不乱杀）。
   const noParent = !/母公司/.test(String(query));
   const anyConsol = top.some((h) => !h.full.includes('母公司'));
-  let best = null;
+  // 问"增长/百分比"时（Q08）：答案段里必须有「问句里的词紧跟数字」的标签+数值对。
+  // 否则表头段（标签一堆、数值在别的行）会因为标签覆盖高而赢——Q08 的 MR78 段即如此
+  // （"分地区 营业收入 营业成本 … 国内 165,423,308,808.24"，数据行是国内不是营业收入）。
+  // 一个合格段都没有就退回全部（fail-open）。
+  const asksPct = /(增长|百分之|百分比|增减|同比|涨幅|跌幅)/.test(String(query));
+  const qBig = [...termsOf(query, P.lang)].filter((t) => t.length >= 2 && !/\d/.test(t));
+  const hasPair = (seg) => {
+    const s = String(seg).replace(/[\s|｜:：,，]+/g, '');
+    return qBig.some((t) => new RegExp(t + '\\d').test(s));
+  };
+  const cands = [];
   top.forEach((h, i) => {
     if (qYears.length && anyMatch && mism[i]) return; // 整块年份对不上 → 该块不作为答案来源
     if (noParent && anyConsol && h.full.includes('母公司')) return; // 母公司报表块不参与（默认合并口径）
     for (const seg of splitSegments(h.full, answerMode)) {
       if (junkSeg(seg)) continue;
       const sc = segScore(seg, qTerms, denom, idf, P.lang, query) / (1 + RANK_PEN * i);
-      if (!best || sc > best.sc) best = { sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1 };
+      cands.push({ sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1 });
     }
   });
+  const pairCands = asksPct && qBig.length ? cands.filter((c) => hasPair(c.text)) : [];
+  const pool = pairCands.length ? pairCands : cands;
+  pool.sort((a, b) => b.sc - a.sc);
+  const best = pool[0] || null;
   if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1 }; }
   return { title: best.title, source: best.source, text: best.text, via: best.via, rank: best.rank, mode: answerMode };
 }
