@@ -41,6 +41,7 @@ const POOLS = {
     name: 'moutai·茅台年报', lang: 'zh', model: 'Xenova/bge-small-zh-v1.5',
     chunkRule: '7切分方法可切（正文）+ 269张表共享（行拆旧池保留为tablerow）',
     years: [2022, 2023, 2024], // 2024年报：只有2022–2024全年数，无2025全年数
+    docYear: 2024, // 报告期年份：无年份的块默认按此年记（供年份感知降权用，见 computeSearch）
     methods: { ...METHODS, tablerow: '行拆旧池：表>10行按行拆+首行贴头+文500滑窗（保留对照，不用现切）' },
     load(method = 'tablerow') {
       if (method === 'tablerow') {
@@ -332,6 +333,12 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
   const idf = idfOf(P);
   const qTerms = [...termsOf(query, P.lang)].filter((t) => idf.has(t));
   const denom = qTerms.reduce((a, t) => a + idf.get(t), 0);
+  // 年份感知（只罚不奖）：问题点名了年份时，若某块的"年份集合"与问题年份无交集 → 降权。
+  // 无年份的块按库的 docYear 记（本库=2024年报：账本每一行没印年份，年份在页眉）。
+  // 只罚不奖——避免"含该年份就加分"把 Q09 这类正确但无年份的块挤下去。
+  const qYears = [...new Set((String(query).match(/(?:19|20)\d{2}/g) || []).map(Number))];
+  const yearsOf = (t) => { const s = new Set(); const m = String(t).match(/(?:19|20)\d{2}/g) || []; for (const x of m) s.add(+x); return s; };
+  const YEAR_PENALTY = 0.2;
   const ks = P.chunks.map((c) => kwScore(qTerms, denom, termsOf(c.context, P.lang), idf));
   const vs = P.chunks.map((v, i) => simFn(qv, P.vecs[i]));
   const norm = (arr) => {
@@ -349,9 +356,12 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
     // 标题后缀块ID：同名块（如茅台年报#MP3）靠它区分，否则Top1列全一个样
     const tag = c._id && c._id.includes('#') ? '#' + c._id.split('#').pop() : '';
     const fullTitle = shown.title + tag;
+    let eff = yearsOf(shown.context);
+    if (!eff.size && P.docYear) eff = new Set([P.docYear]);
+    const yearTerm = (qYears.length && eff.size && ![...eff].some((y) => qYears.includes(y))) ? -YEAR_PENALTY : 0;
     return {
       title: fullTitle.length > 40 ? fullTitle.slice(0, 40) + '…' : fullTitle,
-      score: +(alpha * nv[i] + (1 - alpha) * nk[i]).toFixed(4),
+      score: +(alpha * nv[i] + (1 - alpha) * nk[i] + yearTerm).toFixed(4),
       sv: +vs[i].toFixed(4), sk: +ks[i].toFixed(4),
       chars, tokens: estTokens(shown.context, P.lang),
       snippet: shown.context.slice(0, 400),
