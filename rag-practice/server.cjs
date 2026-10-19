@@ -266,8 +266,20 @@ function extractFromTop(top, query, P, mode) {
   // RANK_PEN=块排名折扣。A/B 实测(茅台15题, recur, α0.5)：0.15→行级53%/句级60%，0(不打折)→行级47%，故保留0.15
   // （n=15，单题差≈6.7pp，属噪声量级，不再细调以免过拟合题库）
   const RANK_PEN = 0.15;
+  // 年份串台（Q07）：问题点名年份时，整块年份对不上的块不参与抽取（无年份的块按 docYear 兜底）。
+  // 理由：正确候选是财务数据行（行不印年份），而串台块（如审计报告「2024年度…营业收入为…」）整块只含 2024；
+  // 若一个"年份对得上"的块存在，就别从"年份对不上"的块里取答案。全都不匹配时退回全部（不乱杀）。
+  const qYears = [...new Set((String(query).match(/(?:19|20)\d{2}/g) || []).map(Number))];
+  const yearsOf = (t) => { const s = new Set(); const m = String(t).match(/(?:19|20)\d{2}/g) || []; for (const x of m) s.add(+x); return s; };
+  const mism = top.map((h) => {
+    let cy = yearsOf(h.full);
+    if (!cy.size && P.docYear) cy = new Set([P.docYear]);
+    return !!(qYears.length && cy.size && ![...cy].some((y) => qYears.includes(y)));
+  });
+  const anyMatch = mism.some((m) => !m);
   let best = null;
   top.forEach((h, i) => {
+    if (qYears.length && anyMatch && mism[i]) return; // 整块年份对不上 → 该块不作为答案来源
     for (const seg of splitSegments(h.full, answerMode)) {
       if (junkSeg(seg)) continue;
       const sc = segScore(seg, qTerms, denom, idf, P.lang, query) / (1 + RANK_PEN * i);
