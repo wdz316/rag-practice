@@ -278,9 +278,14 @@ function extractFromTop(top, query, P, mode) {
     return !!(qYears.length && cy.size && ![...cy].some((y) => qYears.includes(y)));
   });
   const anyMatch = mism.some((m) => !m);
+  // 口径过滤（Q03）：问题没点名"母公司"时，母公司报表块不作为答案来源（默认要合并口径）。
+  // 与年份过滤同构：只有当存在"非母公司"块时才排除；全是母公司块就退回全部（不乱杀）。
+  const noParent = !/母公司/.test(String(query));
+  const anyConsol = top.some((h) => !h.full.includes('母公司'));
   let best = null;
   top.forEach((h, i) => {
     if (qYears.length && anyMatch && mism[i]) return; // 整块年份对不上 → 该块不作为答案来源
+    if (noParent && anyConsol && h.full.includes('母公司')) return; // 母公司报表块不参与（默认合并口径）
     for (const seg of splitSegments(h.full, answerMode)) {
       if (junkSeg(seg)) continue;
       const sc = segScore(seg, qTerms, denom, idf, P.lang, query) / (1 + RANK_PEN * i);
