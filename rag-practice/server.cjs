@@ -195,8 +195,24 @@ function estTokens(text, lang) {
 function splitSegments(text, mode) {
   const raw = String(text == null ? '' : text);
   if (mode === 'line') return raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
-  if (mode === 'sentence') return raw.split(/(?<=[。；！？!?;])|\n+/).map((s) => s.trim()).filter(Boolean);
-  return [raw];
+  if (mode !== 'sentence') return [raw];
+  // 句级：按句末标点切成「句」（硬边界）。含子句标点的句=叙述文字，照旧按换行切；
+  // 不含任何子句标点的句=表格区。表格区里的换行只是 PDF 把「标签行」和「数值行」折开的排版折行，
+  // 必须并回整行，否则标签段没数字、数字段没标签，两段都拿不到「标签+数值」的双重加分，
+  // 于是被别处「标签+数字」齐全的叙述句顶掉（Q09 即此坑：gold 行被折成「…号填 / 列） 119,…」）。
+  const CLAUSE_PUNCT = /[，。；！？;]/;
+  const out = [];
+  for (const sent of raw.split(/(?<=[。；！？!?;])/)) {
+    const lines = sent.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    if (CLAUSE_PUNCT.test(sent)) { out.push(...lines); continue; } // 叙述段：切分与原实现逐字一致
+    let buf = '';
+    for (let i = 0; i < lines.length; i++) {
+      buf = buf ? buf + ' ' + lines[i] : lines[i];
+      if (STRONG_NUM.test(buf) || i === lines.length - 1) { out.push(buf); buf = ''; }
+    }
+    if (buf) out.push(buf);
+  }
+  return out;
 }
 // 段打分 v2 = 覆盖率 + 「标签↔数值」配对修正：挑出问题真正问的那个指标行/句。
 // 财报表把"标签行"和"数值行"分开写，光看词覆盖会挑中带限定词的邻居行，典型四种错：
