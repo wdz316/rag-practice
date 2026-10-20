@@ -39,20 +39,12 @@ const POOLS = {
   },
   moutai: {
     name: 'moutai·茅台年报', lang: 'zh', model: 'Xenova/bge-small-zh-v1.5',
-    chunkRule: '7切分方法可切（正文）+ 269张表共享（行拆旧池保留为tablerow）',
+    chunkRule: '7切分方法可切（正文）+ 269张表共享',
     years: [2022, 2023, 2024], // 2024年报：只有2022–2024全年数，无2025全年数
     docYear: 2024, // 报告期年份：无年份的块默认按此年记（供年份感知降权用，见 computeSearch）
     entity: ['茅台', '贵州茅台', '茅台酒'], // 本库主体。问句在年份前点名了别的公司时，要实体+指标同块共现证据，否则兜底（见 noAnswerGate）
-    methods: { ...METHODS, tablerow: '行拆旧池：表>10行按行拆+首行贴头+文500滑窗（保留对照，不用现切）' },
-    load(method = 'tablerow') {
-      if (method === 'tablerow') {
-        // 旧池原样保留：行拆+滑窗，不用现切
-        const chunks = fs.readFileSync(path.join(PDFD, 'moutai_chunks_v2.jsonl'), 'utf-8').split('\n').filter(Boolean).map((l) => {
-          const c = JSON.parse(l);
-          return { title: c.chunk_id, context: c.text, source: c.source };
-        });
-        return { chunks, vecs: JSON.parse(fs.readFileSync(path.join(PDFD, 'moutai_embeddings_v2.json'), 'utf-8')) };
-      }
+    methods: { ...METHODS },
+    load(method = 'recur') {
       // 6新法：正文现切 + 269张整表共享（从v1切片，零重算）
       const texts = JSON.parse(fs.readFileSync(path.join(PDFD, `chunks_moutai_${method}.json`), 'utf-8'))
         .map((c) => ({ title: '茅台年报', context: c.context, _id: c.title, parent: c.parent, source: '茅台2024年报正文·' + c.title }));
@@ -514,13 +506,13 @@ const server = http.createServer(async (req, res) => {
       for await (const ch of req) body += ch;
       const { pool = 'trial', method = 'para' } = JSON.parse(body || '{}');
       if (!POOLS[pool]) throw new Error('未知库');
-      // 按需现切：各池缺向量时起后台任务现切（trial/moutai；tablerow与tatqa等锁池无builder，常驻）
+      // 按需现切：各池缺向量时起后台任务现切（trial/moutai；tatqa等锁池无builder，常驻）
       const BUILDERS = {
         trial: { script: 'methods_trial.cjs', cwd: ROOT, chunks: (m) => `chunks_trial_${m}.json`, vecs: (m) => `emb_trial_${m}.json`, dir: ROOT },
         moutai: { script: 'methods_moutai.cjs', cwd: PDFD, chunks: (m) => `chunks_moutai_${m}.json`, vecs: (m) => `emb_moutai_${m}.json`, dir: PDFD },
       };
       const bd = BUILDERS[pool];
-      const needBuild = bd && method !== 'tablerow' &&
+      const needBuild = bd &&
         (!fs.existsSync(path.join(bd.dir, bd.chunks(method))) ||
          !fs.existsSync(path.join(bd.dir, bd.vecs(method))));
       if (needBuild) {

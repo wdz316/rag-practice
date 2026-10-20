@@ -824,10 +824,10 @@ const EX_STEPS = [
   { k: 'rerank', n: '④ 重排' }, { k: 'assemble', n: '⑤ 组装' }, { k: 'answer', n: '⑥ 答案' },
 ];
 let exData = null, exIdx = 0;
-// 用 ② 区当前参数；库/切法沿用①区「已应用」的（没应用就默认 moutai/tablerow，保证一定能跑）
+// 用 ② 区当前参数；库/切法沿用①区「已应用」的（没应用就默认 moutai/recur，保证一定能跑）
 const exCfg = () => (applied
   ? { pool: applied.pool, method: (applied.method && applied.method !== '-') ? applied.method : undefined }
-  : { pool: 'moutai', method: 'tablerow' });
+  : { pool: 'moutai', method: 'recur' });
 
 async function loadGolden(pool) {
   try {

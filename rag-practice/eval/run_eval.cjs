@@ -4,7 +4,7 @@
    用法示例:
      node eval/run_eval.cjs
      node eval/run_eval.cjs --methods recur --alphas 0.5 --modes chunk,line,sentence
-     node eval/run_eval.cjs --methods recur,tablerow --alphas 0.3,0.5,0.7 --modes line
+      node eval/run_eval.cjs --methods recur --alphas 0.3,0.5,0.7 --modes line
      node eval/run_eval.cjs --q Q01,Q09,Q12
 */
 const fs = require('fs');
@@ -15,7 +15,7 @@ for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--
 const BASE = argv.base || 'http://localhost:8080';
 const POOL = argv.pool || 'moutai';
 const TOPK = +(argv.topK || 5);
-const METHODS = (argv.methods || 'fixed500,para,recur,punct,struct,child,tablerow').split(',');
+const METHODS = (argv.methods || 'fixed500,para,recur,punct,struct,child').split(',');
 const ALPHAS = (argv.alphas || '0.7,1').split(',').map(Number);
 const MODES = (argv.modes || argv.mode || 'line').split(',');
 const ONLY = argv.q ? argv.q.split(',') : null;
