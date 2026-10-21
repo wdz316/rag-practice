@@ -6,79 +6,97 @@
 <title>RAG TRACE · 问句词 → 命中块</title>
 <style>
   :root{
-    --bg:#070b0f; --panel:#0b1117; --line:#16222e; --txt:#c7d5e2; --dim:#5f7488;
-    --cyan:#38d3ef; --amber:#f0a92e; --mag:#e05fd0; --green:#3ddc97;
-    --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+    --bg:#08090B; --panel:#0F1114; --panel2:#13161A; --line:rgba(255,255,255,.07); --txt:#E9EBEF; --dim:#8B909A;
+    --cyan:#A8C7FA; --amber:#E0B47A; --mag:#C9A7FF; --green:#9AA3B2;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+    --sans:"Geist","Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
-  body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;
-    display:grid;grid-template-rows:58px 1fr 104px;overflow:hidden;
-    background-image:linear-gradient(rgba(56,211,239,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(56,211,239,.03) 1px,transparent 1px);
-    background-size:48px 48px;}
-  header{display:flex;align-items:center;gap:18px;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(7,11,15,.9)}
-  .brand{font-family:var(--mono);font-size:14px;letter-spacing:.14em;color:var(--cyan);white-space:nowrap}
-  .brand .sub{color:var(--dim);letter-spacing:.06em;font-size:11px}
+  body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans);
+    display:grid;grid-template-rows:58px 1fr 118px;overflow:hidden;
+    background-image:linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
+    background-size:56px 56px;}
+  header{display:flex;align-items:center;gap:18px;padding:0 18px;border-bottom:1px solid var(--line);background:#0B0D10}
+  .brand{font-family:var(--mono);font-size:13px;letter-spacing:.18em;color:var(--cyan);white-space:nowrap}
+  .brand .sub{color:var(--dim);letter-spacing:.06em;font-size:10.5px;font-weight:400}
   .ctl{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
-  #q{flex:1;min-width:220px;background:#0a1016;border:1px solid var(--line);color:var(--txt);
-    padding:8px 10px;border-radius:3px;font:13px/1.4 inherit;outline:none}
-  #q:focus{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(56,211,239,.25)}
-  select,input[type=number]{background:#0a1016;border:1px solid var(--line);color:var(--txt);padding:7px 8px;border-radius:3px;font-family:var(--mono);font-size:12px}
-  label{color:var(--dim);font-family:var(--mono);font-size:11px;display:flex;align-items:center;gap:6px;white-space:nowrap}
-  input[type=range]{width:88px;accent-color:#38d3ef}
+  #q{flex:1;min-width:220px;background:#0C0E12;border:1px solid rgba(255,255,255,.09);color:var(--txt);
+    padding:8px 11px;border-radius:7px;font:13px/1.4 var(--sans);outline:none;transition:border-color .25s cubic-bezier(.32,.72,0,1),box-shadow .25s cubic-bezier(.32,.72,0,1)}
+  #q:focus{border-color:rgba(168,199,250,.55);box-shadow:0 0 0 3px rgba(168,199,250,.12)}
+  select,input[type=number]{background:#0C0E12;border:1px solid rgba(255,255,255,.09);color:var(--txt);padding:7px 8px;border-radius:7px;font-family:var(--mono);font-size:11.5px}
+  label{color:var(--dim);font-family:var(--mono);font-size:10.5px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  input[type=range]{width:88px;accent-color:#A8C7FA}
   #av{color:var(--cyan);width:28px;display:inline-block}
-  #run{background:rgba(56,211,239,.1);border:1px solid var(--cyan);color:var(--cyan);padding:7px 16px;
-    border-radius:3px;font-family:var(--mono);font-size:12px;letter-spacing:.08em;cursor:pointer}
-  #run:hover{background:rgba(56,211,239,.2)}
+  #run{background:linear-gradient(180deg,rgba(168,199,250,.16),rgba(168,199,250,.07));border:1px solid rgba(168,199,250,.45);color:#D6E4FF;padding:7px 18px;
+    border-radius:999px;font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12);transition:transform .2s cubic-bezier(.32,.72,0,1),background .2s cubic-bezier(.32,.72,0,1)}
+  #run:hover{background:linear-gradient(180deg,rgba(168,199,250,.26),rgba(168,199,250,.12))}
+  #run:active{transform:scale(.98)}
   #run:disabled{opacity:.5;cursor:default}
   main{display:grid;grid-template-columns:1fr 400px;min-height:0}
   .stage{position:relative;overflow:hidden;border-right:1px solid var(--line)}
   #arcs{position:absolute;inset:0;width:100%;height:100%}
   .tokens{position:absolute;left:14px;top:14px;bottom:14px;width:212px;overflow:auto;z-index:2;
     display:flex;flex-direction:column;gap:4px;padding-right:4px}
-  .tk{font-family:var(--mono);font-size:11px;padding:3px 7px;border:1px solid transparent;border-radius:2px;
-    color:var(--txt);cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(11,17,23,.75)}
-  .tk:hover,.tk.on{border-color:var(--cyan);background:rgba(56,211,239,.12)}
+  .tk{font-family:var(--mono);font-size:11px;padding:3px 7px;border:1px solid transparent;border-radius:5px;
+    color:var(--txt);cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(15,17,20,.72)}
+  .tk:hover,.tk.on{border-color:rgba(168,199,250,.5);background:rgba(168,199,250,.10)}
   .tk .w{color:var(--dim);font-size:9px;margin-left:5px}
   .tl{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.16em;margin:0 0 4px 2px}
   .nodes{position:absolute;right:14px;top:14px;bottom:14px;width:300px;z-index:2;
     display:flex;flex-direction:column;justify-content:space-between;gap:6px}
-  .nd{border:1px solid var(--line);background:rgba(11,17,23,.92);border-radius:3px;padding:7px 9px;cursor:default}
-  .nd:hover,.nd.on{border-color:var(--cyan);background:rgba(56,211,239,.08)}
+  .nd{position:relative;border:1px solid var(--line);background:linear-gradient(180deg,#15181D,#12151A);border-radius:9px;padding:8px 10px;cursor:default;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  .nd:hover,.nd.on{border-color:rgba(168,199,250,.45);background:linear-gradient(180deg,#181C22,#13161B)}
+  /* 答案来源块：与普通块区分（淡紫描边 + 角标） */
+  .nd.src{border-color:rgba(201,167,255,.55);background:linear-gradient(180deg,rgba(201,167,255,.10),rgba(19,22,26,.98))}
+  .nd.src::after{content:'答案来源';position:absolute;top:-8px;right:9px;font:9px/1.6 var(--mono);letter-spacing:.06em;
+    color:#D9C2FF;background:#13161A;border:1px solid rgba(201,167,255,.45);padding:0 7px;border-radius:999px}
   .nd .r{font-family:var(--mono);font-size:10px;color:var(--dim)}
   .nd .t{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:1px 0 3px}
   .nd .m{font-family:var(--mono);font-size:10px;color:var(--dim);display:flex;gap:8px}
   .nd .m b{color:var(--txt);font-weight:600}
   .nd .bar{height:2px;background:#12202b;margin-top:5px;position:relative}
-  .nd .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--green)}
-  aside{display:flex;flex-direction:column;min-height:0;background:rgba(9,14,19,.6)}
+  .nd .bar i{position:absolute;left:0;top:0;bottom:0;background:rgba(168,199,250,.5)}
+  aside{display:flex;flex-direction:column;min-height:0;background:#0B0D10}
   .stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
-  .st{background:#0a1016;padding:8px 10px}
+  .st{background:#0C0E12;padding:8px 10px}
   .st .k{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.12em}
   .st .v{font-family:var(--mono);font-size:17px;color:var(--cyan);margin-top:2px}
   .st .v small{font-size:10px;color:var(--dim)}
   .table{overflow:auto;flex:1}
   table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:10.5px}
-  th{position:sticky;top:0;background:#0a1016;color:var(--dim);font-weight:400;text-align:right;
+  th{position:sticky;top:0;background:#0C0E12;color:var(--dim);font-weight:400;text-align:right;
     padding:6px 8px;border-bottom:1px solid var(--line);letter-spacing:.06em}
   th:first-child,td:first-child{text-align:left}
   td{padding:5px 8px;border-bottom:1px solid rgba(22,34,46,.6);text-align:right;color:var(--txt)}
   td.n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;text-align:left}
-  tr:hover td{background:rgba(56,211,239,.06)}
+  tr:hover td{background:rgba(168,199,250,.06)}
+  tr.src td{background:rgba(201,167,255,.07)}
+  tr.src td:first-child{box-shadow:inset 2px 0 0 rgba(201,167,255,.7)}
   tr.gold td{color:var(--mag)}
-  footer{border-top:1px solid var(--line);position:relative;background:rgba(7,11,15,.92)}
+  footer{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 400px;background:#0B0D10}
+  .dist{position:relative;min-width:0}
   #dist{width:100%;height:100%;display:block}
+  .kbox{border-left:1px solid var(--line);padding:8px 12px;min-width:0}
+  .kh{font:9.5px var(--mono);color:var(--dim);letter-spacing:.08em;display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}
+  .kh span{color:#5A6069;letter-spacing:0}
+  .krow{display:grid;grid-template-columns:20px 1fr 54px;gap:7px;align-items:center;font:10px var(--mono);color:var(--dim);margin-bottom:3px}
+  .krow .kb{height:4px;background:rgba(255,255,255,.055);border-radius:2px;overflow:hidden}
+  .krow .kb i{display:block;height:100%;background:linear-gradient(90deg,rgba(201,167,255,.4),rgba(201,167,255,.9));border-radius:2px}
+  .krow .kv{text-align:right;color:var(--txt)}
   .lg{position:absolute;right:12px;top:8px;font-family:var(--mono);font-size:10px;color:var(--dim);display:flex;gap:14px}
   .lg i{display:inline-block;width:8px;height:8px;margin-right:5px;vertical-align:middle}
   .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-family:var(--mono);font-size:12px;letter-spacing:.1em}
   /* 最终输出 */
-  .ans{border-bottom:1px solid var(--line);padding:9px 12px;background:linear-gradient(180deg,rgba(224,95,208,.08),transparent)}
+  .ans{border-bottom:1px solid var(--line);padding:9px 12px;background:linear-gradient(180deg,rgba(201,167,255,.07),transparent)}
   .ans .h{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.14em;display:flex;justify-content:space-between;gap:8px}
   .ans .h b{color:var(--mag);font-weight:400}
   .ans .t{font-size:13px;line-height:1.55;margin:5px 0 4px;color:#e8f0f8}
   .ans .src{font-family:var(--mono);font-size:10px;color:var(--dim)}
   /* 块正文抽屉 */
-  .drawer{position:absolute;left:0;right:0;bottom:0;height:54%;background:rgba(8,12,17,.985);border-top:1px solid var(--cyan);
+  .drawer{position:absolute;left:0;right:0;bottom:0;height:54%;background:rgba(8,9,11,.985);border-top:1px solid rgba(168,199,250,.5);
     display:none;flex-direction:column;z-index:5;box-shadow:0 -18px 40px rgba(0,0,0,.55)}
   .drawer.on{display:flex}
   .drawer .dh{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:10.5px;color:var(--dim);flex:0 0 auto}
@@ -86,8 +104,8 @@
   .drawer .dh .x{margin-left:auto;cursor:pointer;border:1px solid var(--line);padding:2px 8px;border-radius:2px}
   .drawer .dh .x:hover{color:var(--cyan);border-color:var(--cyan)}
   .drawer .db{padding:10px 16px 26px;overflow:auto;white-space:pre-wrap;font-size:12.5px;line-height:1.7;color:#cfdae5}
-  mark.k{background:rgba(240,169,46,.22);color:#ffd9a0;border-bottom:1px solid rgba(240,169,46,.5);padding:0 1px}
-  mark.a{background:rgba(224,95,208,.24);color:#ffd3f6;border-bottom:1px solid rgba(224,95,208,.65);padding:0 1px}
+  mark.k{background:rgba(224,180,122,.20);color:#F2D6AE;border-bottom:1px solid rgba(224,180,122,.45);padding:0 1px}
+  mark.a{background:rgba(201,167,255,.22);color:#E2D0FF;border-bottom:1px solid rgba(201,167,255,.55);padding:0 1px}
   .ft{position:absolute;left:12px;top:7px;font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.06em;pointer-events:none}
   .fr{position:absolute;right:12px;top:7px;font-family:var(--mono);font-size:10px;color:var(--dim);pointer-events:none}
   .fr b{color:var(--cyan);font-weight:500}
@@ -135,9 +153,15 @@
 </main>
 
 <footer>
-  <canvas id="dist"></canvas>
-  <div class="ft" id="ftitle">—</div>
-  <div class="fr" id="fsum"></div>
+  <div class="dist">
+    <canvas id="dist"></canvas>
+    <div class="ft" id="ftitle">—</div>
+    <div class="fr" id="fsum"></div>
+  </div>
+  <div class="kbox">
+    <div class="kh"><span id="kht">Top-K 相对落差</span><span>条长=相对差 · 数值=绝对分</span></div>
+    <div id="kbar"></div>
+  </div>
 </footer>
 
 <script>
@@ -180,16 +204,21 @@ function render() {
   tokensEl.innerHTML = '<div class="tl">问句词 · 按 IDF 降序</div><div class="hint"><i></i>橙线 = 该词命中的块</div>' + terms.map((t) => {
     const on = used.has(t.t);
     const a = 0.35 + 0.65 * (t.idf / maxIdf);
-    return `<div class="tk${on ? '' : ' off'}" data-term="${esc(t.t)}" style="border-left:2px solid rgba(240,169,46,${on ? a.toFixed(2) : 0.12});opacity:${on ? 1 : 0.42}">${esc(t.t)}<span class="w">${t.idf.toFixed(1)}</span></div>`;
+    return `<div class="tk${on ? '' : ' off'}" data-term="${esc(t.t)}" style="border-left:2px solid rgba(224,180,122,${on ? a.toFixed(2) : 0.12});opacity:${on ? 1 : 0.42}">${esc(t.t)}<span class="w">${t.idf.toFixed(1)}</span></div>`;
   }).join('');
 
+  const srcTitle = (S.answer && S.answer.title) || '';
+  const srcRank = (S.answer && S.answer.rank) || 0;
+  const hiS = S.top[0].score, loS = Math.min(...S.top.map((x) => x.score));
+  const spanS = (hiS - loS) || 1;
   nodesEl.innerHTML = S.top.map((h, i) => {
     const hitN = S.trace.hits[i] ? S.trace.hits[i].hit.length : 0;
-    return `<div class="nd" data-idx="${i}">
+    const isSrc = (srcTitle && h.title === srcTitle) || (srcRank > 0 && i + 1 === srcRank);
+    return `<div class="nd${isSrc ? ' src' : ''}" data-idx="${i}">
       <div class="r">#${i + 1} · ${hitN} 词命中 · ${S.trace.lengths[i]} 字</div>
       <div class="t" title="${esc(h.title)}">${esc(h.title)}</div>
       <div class="m">sv <b>${h.sv.toFixed(3)}</b> · sk <b>${h.sk.toFixed(3)}</b> · 分 <b>${h.score.toFixed(4)}</b></div>
-      <div class="bar"><i style="width:${Math.max(2, Math.min(100, h.score * 100))}%"></i></div>
+      <div class="bar" title="条长 = 在 Top-K 内的相对位置"><i style="width:${(6 + 94 * ((h.score - loS) / spanS)).toFixed(1)}%"></i></div>
     </div>`;
   }).join('');
 
@@ -204,10 +233,11 @@ function render() {
     const nx = S.top[i + 1];
     const gap = nx ? h.score - nx.score : null;
     const gapTxt = gap == null ? '—' : gap.toFixed(4);
-    return `<tr data-idx="${i}">
+    const isSrc = (srcTitle && h.title === srcTitle) || (srcRank > 0 && i + 1 === srcRank);
+    return `<tr data-idx="${i}" class="${isSrc ? 'src' : ''}">
       <td>${i + 1}</td><td class="n" title="点击看正文 · ${esc(h.title)}">${esc(h.title)}</td>
       <td>${h.sv.toFixed(3)}</td><td>${h.sk.toFixed(3)}</td><td>${h.score.toFixed(4)}</td>
-      <td ${gap != null && gap < 0.005 ? 'style="color:#f0a92e" title="与下一名咬得很紧"' : ''}>${gapTxt}</td><td>${h.chars}</td>
+      <td ${gap != null && gap < 0.005 ? 'style="color:#E0B47A" title="与下一名咬得很紧"' : ''}>${gapTxt}</td><td>${h.chars}</td>
     </tr>`;
   }).join('');
 
@@ -278,7 +308,7 @@ function drawArcs() {
       if (!nd) continue;
       const hot = hlTerm === chip.t || hlIdx === i;
       const w = 0.5 + 1.9 * (idfOf[chip.t] / maxIdf);
-      ctx.strokeStyle = hot ? 'rgba(56,211,239,.95)' : `rgba(240,169,46,${(0.12 + 0.45 * (idfOf[chip.t] / maxIdf)).toFixed(2)})`;
+      ctx.strokeStyle = hot ? 'rgba(168,199,250,.95)' : `rgba(224,180,122,${(0.12 + 0.45 * (idfOf[chip.t] / maxIdf)).toFixed(2)})`;
       ctx.lineWidth = hot ? 2 : w;
       const mx = chip.x + (nd.x - chip.x) * 0.45;
       ctx.beginPath();
@@ -292,9 +322,9 @@ function drawArcs() {
     const h = S.top[nd.i];
     const bh = 46;
     const x = nd.x - 8;
-    ctx.fillStyle = 'rgba(61,220,151,.18)';
+    ctx.fillStyle = 'rgba(168,199,250,.16)';
     ctx.fillRect(x, nd.y - bh / 2, 3, bh);
-    ctx.fillStyle = '#3ddc97';
+    ctx.fillStyle = '#A8C7FA';
     ctx.fillRect(x, nd.y + bh / 2 - bh * h.sv, 3, bh * h.sv);
   }
 }
@@ -310,28 +340,19 @@ function drawDist() {
   const peak = Math.max(...bins, 1);
   const padL = 54, padR = 14, padT = 30, padB = 20;
   const base = h - padB, bw = (w - padL - padR) / N;
-  const X = (v) => padL + ((v - mn) / span) * (w - padL - padR);
-  // Top-K 只画一条底纹带：K 条竖线挤在一起反而看不懂
-  const kMin = Math.min(...S.top.map((t) => t.score));
-  ctx.fillStyle = 'rgba(224,95,208,.12)';
-  ctx.fillRect(X(kMin), padT - 4, Math.max(2, X(mx) - X(kMin)), base - padT + 4);
   bins.forEach((c, i) => {
     const bh = (base - padT) * (c / peak);
-    ctx.fillStyle = 'rgba(61,220,151,.5)';
+    ctx.fillStyle = 'rgba(233,235,239,.20)';
     ctx.fillRect(padL + i * bw + 0.5, base - bh, Math.max(1, bw - 1.5), bh);
   });
-  ctx.fillStyle = 'rgba(224,95,208,.8)';
-  ctx.font = '9px "Cascadia Mono",Consolas,monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText('Top-K 区间', X(mx) - 4, padT + 4);
-  ctx.fillStyle = '#5f7488';
-  ctx.font = '10px "Cascadia Mono",Consolas,monospace';
+  ctx.fillStyle = '#5A6069';
+  ctx.font = '10px "JetBrains Mono","Cascadia Mono",Consolas,monospace';
   ctx.textAlign = 'left';
   ctx.fillText('块数 ' + peak, 6, padT + 4);
   ctx.fillText(mn.toFixed(2), 6, base + 4);
   ctx.textAlign = 'right';
   ctx.fillText(mx.toFixed(2), w - 6, base + 4);
-  ctx.strokeStyle = '#16222e';
+  ctx.strokeStyle = 'rgba(255,255,255,.08)';
   ctx.beginPath(); ctx.moveTo(padL, base + 0.5); ctx.lineTo(w - padR, base + 0.5); ctx.stroke();
 }
 
@@ -347,7 +368,7 @@ function renderAnswer() {
     <div class="src">来源 #${a.rank || 1} · ${esc(a.title || '')}</div>`;
 }
 
-// 底部结论行：分位数 + 第1/2名落差（比一堆竖线有用）
+// 底部结论行 + Top-K 相对落差条（比一条底纹带直观：条越长=与第一名越接近）
 function updateFooterText() {
   const sc = S.trace.scores, n = sc.length;
   const sorted = [...sc].sort((a, b) => a - b);
@@ -357,6 +378,14 @@ function updateFooterText() {
   const gap = S.top[1] ? t1 - S.top[1].score : null;
   $('#ftitle').textContent = `全库 ${S.poolSize} 块综合分分布 · 柱高 = 该分数区间的块数`;
   $('#fsum').innerHTML = `中位 <b>${med.toFixed(3)}</b> · Top1 <b>${t1.toFixed(4)}</b> 高于 ${pct}% 的块` + (gap == null ? '' : ` · 与第2名差 <b>${gap.toFixed(4)}</b>`);
+
+  const hi = S.top[0].score, lo = Math.min(...S.top.map((h) => h.score));
+  const span = (hi - lo) || 1;
+  $('#kht').textContent = `Top-${S.top.length} 相对落差`;
+  $('#kbar').innerHTML = S.top.map((h, i) => {
+    const w = 6 + 94 * ((h.score - lo) / span);
+    return `<div class="krow"><span>#${i + 1}</span><span class="kb"><i style="width:${w.toFixed(1)}%"></i></span><span class="kv">${h.score.toFixed(4)}</span></div>`;
+  }).join('');
 }
 
 function hlText(text, terms) {
