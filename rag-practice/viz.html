@@ -71,6 +71,30 @@
   .lg{position:absolute;right:12px;top:8px;font-family:var(--mono);font-size:10px;color:var(--dim);display:flex;gap:14px}
   .lg i{display:inline-block;width:8px;height:8px;margin-right:5px;vertical-align:middle}
   .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-family:var(--mono);font-size:12px;letter-spacing:.1em}
+  /* 最终输出 */
+  .ans{border-bottom:1px solid var(--line);padding:9px 12px;background:linear-gradient(180deg,rgba(224,95,208,.08),transparent)}
+  .ans .h{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.14em;display:flex;justify-content:space-between;gap:8px}
+  .ans .h b{color:var(--mag);font-weight:400}
+  .ans .t{font-size:13px;line-height:1.55;margin:5px 0 4px;color:#e8f0f8}
+  .ans .src{font-family:var(--mono);font-size:10px;color:var(--dim)}
+  /* 块正文抽屉 */
+  .drawer{position:absolute;left:0;right:0;bottom:0;height:54%;background:rgba(8,12,17,.985);border-top:1px solid var(--cyan);
+    display:none;flex-direction:column;z-index:5;box-shadow:0 -18px 40px rgba(0,0,0,.55)}
+  .drawer.on{display:flex}
+  .drawer .dh{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:10.5px;color:var(--dim);flex:0 0 auto}
+  .drawer .dh b{color:var(--txt);font-weight:500}
+  .drawer .dh .x{margin-left:auto;cursor:pointer;border:1px solid var(--line);padding:2px 8px;border-radius:2px}
+  .drawer .dh .x:hover{color:var(--cyan);border-color:var(--cyan)}
+  .drawer .db{padding:10px 16px 26px;overflow:auto;white-space:pre-wrap;font-size:12.5px;line-height:1.7;color:#cfdae5}
+  mark.k{background:rgba(240,169,46,.22);color:#ffd9a0;border-bottom:1px solid rgba(240,169,46,.5);padding:0 1px}
+  mark.a{background:rgba(224,95,208,.24);color:#ffd3f6;border-bottom:1px solid rgba(224,95,208,.65);padding:0 1px}
+  .ft{position:absolute;left:12px;top:7px;font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.06em;pointer-events:none}
+  .fr{position:absolute;right:12px;top:7px;font-family:var(--mono);font-size:10px;color:var(--dim);pointer-events:none}
+  .fr b{color:var(--cyan);font-weight:500}
+  .hint{font-family:var(--mono);font-size:9px;color:var(--dim);margin:0 0 5px 2px;letter-spacing:.04em}
+  .hint i{display:inline-block;width:6px;height:6px;background:var(--amber);margin:0 3px 0 0;vertical-align:middle}
+  .nd{cursor:pointer}
+  .nd:hover .t::after{content:'  ▸ 看正文';color:var(--cyan);font-size:9px}
 </style>
 </head>
 <body>
@@ -98,16 +122,22 @@
     <canvas id="arcs"></canvas>
     <div class="nodes" id="nodes"></div>
     <div class="empty" id="empty">输入问题后点「运行」</div>
+    <div class="drawer" id="drawer">
+      <div class="dh"><b id="dt"></b><span id="dm"></span><span class="x" id="dx">ESC 关闭</span></div>
+      <div class="db" id="db"></div>
+    </div>
   </section>
   <aside>
+    <div class="ans" id="ans"></div>
     <div class="stats" id="stats"></div>
-    <div class="table"><table id="tbl"><thead><tr><th>#</th><th>块</th><th>sv</th><th>sk</th><th>分</th><th>字</th></tr></thead><tbody></tbody></table></div>
+    <div class="table"><table id="tbl"><thead><tr><th>#</th><th>块</th><th>sv</th><th>sk</th><th>分</th><th>差</th><th>字</th></tr></thead><tbody></tbody></table></div>
   </aside>
 </main>
 
 <footer>
   <canvas id="dist"></canvas>
-  <div class="lg"><span><i style="background:#3ddc97"></i>全库分数分布</span><span><i style="background:#e05fd0"></i>Top-K</span><span><i style="background:#f0a92e"></i>词命中弧</span><span><i style="background:#38d3ef"></i>选中</span></div>
+  <div class="ft" id="ftitle">—</div>
+  <div class="fr" id="fsum"></div>
 </footer>
 
 <script>
@@ -139,12 +169,15 @@ async function run() {
 
 function render() {
   $('#empty').style.display = 'none';
+  closeDrawer();
   const terms = S.trace.terms;
   const maxIdf = Math.max(...terms.map((t) => t.idf), 0.0001);
   // 只保留在前 K 块里真实命中的词（其余词画不出弧，留着当噪声）
   const used = new Set();
   S.trace.hits.forEach((h) => h.hit.forEach((t) => used.add(t)));
-  tokensEl.innerHTML = '<div class="tl">问句词 · 按 IDF 降序</div>' + terms.map((t) => {
+  renderAnswer();
+  updateFooterText();
+  tokensEl.innerHTML = '<div class="tl">问句词 · 按 IDF 降序</div><div class="hint"><i></i>橙线 = 该词命中的块</div>' + terms.map((t) => {
     const on = used.has(t.t);
     const a = 0.35 + 0.65 * (t.idf / maxIdf);
     return `<div class="tk${on ? '' : ' off'}" data-term="${esc(t.t)}" style="border-left:2px solid rgba(240,169,46,${on ? a.toFixed(2) : 0.12});opacity:${on ? 1 : 0.42}">${esc(t.t)}<span class="w">${t.idf.toFixed(1)}</span></div>`;
@@ -167,10 +200,16 @@ function render() {
     <div class="st"><div class="k">拼给模型的字/token</div><div class="v">${S.top.reduce((a, h) => a + h.chars, 0)}<small> 字 / ${S.totalTokens} tok</small></div></div>`;
 
   const tb = $('#tbl tbody');
-  tb.innerHTML = S.top.map((h, i) => `<tr data-idx="${i}">
-      <td>${i + 1}</td><td class="n" title="${esc(h.title)}">${esc(h.title)}</td>
-      <td>${h.sv.toFixed(3)}</td><td>${h.sk.toFixed(3)}</td><td>${h.score.toFixed(4)}</td><td>${h.chars}</td>
-    </tr>`).join('');
+  tb.innerHTML = S.top.map((h, i) => {
+    const nx = S.top[i + 1];
+    const gap = nx ? h.score - nx.score : null;
+    const gapTxt = gap == null ? '—' : gap.toFixed(4);
+    return `<tr data-idx="${i}">
+      <td>${i + 1}</td><td class="n" title="点击看正文 · ${esc(h.title)}">${esc(h.title)}</td>
+      <td>${h.sv.toFixed(3)}</td><td>${h.sk.toFixed(3)}</td><td>${h.score.toFixed(4)}</td>
+      <td ${gap != null && gap < 0.005 ? 'style="color:#f0a92e" title="与下一名咬得很紧"' : ''}>${gapTxt}</td><td>${h.chars}</td>
+    </tr>`;
+  }).join('');
 
   bindHover();
   requestAnimationFrame(() => { measure(); drawArcs(); drawDist(); });
@@ -184,10 +223,12 @@ function bindHover() {
   nodesEl.querySelectorAll('.nd').forEach((el) => {
     el.addEventListener('mouseenter', () => { hlIdx = +el.dataset.idx; hlTerm = null; sync(); });
     el.addEventListener('mouseleave', () => { hlIdx = null; sync(); });
+    el.addEventListener('click', () => openChunk(+el.dataset.idx));
   });
   $('#tbl').querySelectorAll('tbody tr').forEach((el) => {
     el.addEventListener('mouseenter', () => { hlIdx = +el.dataset.idx; hlTerm = null; sync(); });
     el.addEventListener('mouseleave', () => { hlIdx = null; sync(); });
+    el.addEventListener('click', () => openChunk(+el.dataset.idx));
   });
 }
 
@@ -263,36 +304,109 @@ function drawDist() {
   const { ctx, w, h } = fit(distCv);
   const scores = S.trace.scores;
   const mn = Math.min(...scores), mx = Math.max(...scores);
-  const N = 26, bins = new Array(N).fill(0);
-  scores.forEach((s) => { const k = Math.min(N - 1, Math.floor((s - mn) / (mx - mn || 1) * N)); bins[k]++; });
-  const top = Math.max(...bins, 1);
-  const padL = 46, padR = 16, padT = 14, padB = 26;
-  const bw = (w - padL - padR) / N;
+  const span = (mx - mn) || 1;
+  const N = 30, bins = new Array(N).fill(0);
+  scores.forEach((s) => { bins[Math.min(N - 1, Math.floor((s - mn) / span * N))]++; });
+  const peak = Math.max(...bins, 1);
+  const padL = 54, padR = 14, padT = 30, padB = 20;
+  const base = h - padB, bw = (w - padL - padR) / N;
+  const X = (v) => padL + ((v - mn) / span) * (w - padL - padR);
+  // Top-K 只画一条底纹带：K 条竖线挤在一起反而看不懂
+  const kMin = Math.min(...S.top.map((t) => t.score));
+  ctx.fillStyle = 'rgba(224,95,208,.12)';
+  ctx.fillRect(X(kMin), padT - 4, Math.max(2, X(mx) - X(kMin)), base - padT + 4);
   bins.forEach((c, i) => {
-    const bh = (h - padT - padB) * (c / top);
-    const x = padL + i * bw;
-    ctx.fillStyle = 'rgba(61,220,151,.55)';
-    ctx.fillRect(x + 1, h - padB - bh, bw - 2, bh);
+    const bh = (base - padT) * (c / peak);
+    ctx.fillStyle = 'rgba(61,220,151,.5)';
+    ctx.fillRect(padL + i * bw + 0.5, base - bh, Math.max(1, bw - 1.5), bh);
   });
-  // Top-K 标记
-  const topSet = S.top.map((t) => t.score);
-  topSet.forEach((s, i) => {
-    const k = Math.min(N - 1, Math.floor((s - mn) / (mx - mn || 1) * N));
-    const x = padL + k * bw + bw / 2;
-    ctx.strokeStyle = i === 0 ? '#e05fd0' : 'rgba(224,95,208,.5)';
-    ctx.lineWidth = i === 0 ? 1.6 : 1;
-    ctx.beginPath(); ctx.moveTo(x, padT - 4); ctx.lineTo(x, h - padB); ctx.stroke();
-  });
+  ctx.fillStyle = 'rgba(224,95,208,.8)';
+  ctx.font = '9px "Cascadia Mono",Consolas,monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('Top-K 区间', X(mx) - 4, padT + 4);
   ctx.fillStyle = '#5f7488';
   ctx.font = '10px "Cascadia Mono",Consolas,monospace';
-  ctx.fillText(mn.toFixed(2), 8, h - padB + 4);
-  ctx.textAlign = 'right';
-  ctx.fillText(mx.toFixed(2), w - padR, h - padB + 4);
   ctx.textAlign = 'left';
-  ctx.fillText('块数分布 / ' + S.poolSize + ' 块', padL, padT - 4);
+  ctx.fillText('块数 ' + peak, 6, padT + 4);
+  ctx.fillText(mn.toFixed(2), 6, base + 4);
+  ctx.textAlign = 'right';
+  ctx.fillText(mx.toFixed(2), w - 6, base + 4);
+  ctx.strokeStyle = '#16222e';
+  ctx.beginPath(); ctx.moveTo(padL, base + 0.5); ctx.lineTo(w - padR, base + 0.5); ctx.stroke();
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// 最终输出卡：抽取式答案 + 来源块
+function renderAnswer() {
+  const a = S.answer || {};
+  if (!a.text) { $('#ans').innerHTML = '<div class="h"><span>最终输出</span></div><div class="t">本题未产出答案</div>'; return; }
+  const terms = S.trace.terms.map((t) => t.t);
+  $('#ans').innerHTML = `<div class="h"><span>最终输出 · 抽取式 · ${esc(a.mode || S.mode)}</span><b>${a.fallback ? '拒答' : '命中'}</b></div>
+    <div class="t">${hlText(a.text, terms)}</div>
+    <div class="src">来源 #${a.rank || 1} · ${esc(a.title || '')}</div>`;
+}
+
+// 底部结论行：分位数 + 第1/2名落差（比一堆竖线有用）
+function updateFooterText() {
+  const sc = S.trace.scores, n = sc.length;
+  const sorted = [...sc].sort((a, b) => a - b);
+  const med = sorted[Math.floor(n / 2)];
+  const t1 = S.top[0].score;
+  const pct = Math.round((sc.filter((s) => s < t1).length / n) * 100);
+  const gap = S.top[1] ? t1 - S.top[1].score : null;
+  $('#ftitle').textContent = `全库 ${S.poolSize} 块综合分分布 · 柱高 = 该分数区间的块数`;
+  $('#fsum').innerHTML = `中位 <b>${med.toFixed(3)}</b> · Top1 <b>${t1.toFixed(4)}</b> 高于 ${pct}% 的块` + (gap == null ? '' : ` · 与第2名差 <b>${gap.toFixed(4)}</b>`);
+}
+
+function hlText(text, terms) {
+  const t = String(text || ''), rs = [];
+  [...new Set(terms)].sort((x, y) => y.length - x.length).forEach((k) => {
+    if (!k) return;
+    let from = 0;
+    for (;;) { const at = t.indexOf(k, from); if (at < 0) break; rs.push({ s: at, e: at + k.length, cls: 'k' }); from = at + k.length; }
+  });
+  return paint(t, rs);
+}
+
+// 按区间上色：重叠的关键词区间丢掉，答案区间优先
+function paint(text, ranges) {
+  ranges.sort((a, b) => a.s - b.s || b.e - a.e);
+  let out = '', pos = 0;
+  for (const r of ranges) {
+    if (r.s < pos) continue;
+    out += esc(text.slice(pos, r.s)) + `<mark class="${r.cls}">${esc(text.slice(r.s, r.e))}</mark>`;
+    pos = r.e;
+  }
+  return out + esc(text.slice(pos));
+}
+
+function markChunk(text, terms, ansText) {
+  const t = String(text || ''), kr = [];
+  [...new Set(terms)].sort((x, y) => y.length - x.length).forEach((k) => {
+    if (!k) return;
+    let from = 0;
+    for (;;) { const at = t.indexOf(k, from); if (at < 0) break; kr.push({ s: at, e: at + k.length, cls: 'k' }); from = at + k.length; }
+  });
+  const ar = [];
+  if (ansText) { const at = t.indexOf(ansText); if (at >= 0) ar.push({ s: at, e: at + ansText.length, cls: 'a' }); }
+  return paint(t, kr.filter((r) => !ar.some((a) => r.s < a.e && r.e > a.s)).concat(ar));
+}
+
+function openChunk(i) {
+  const h = S.top[i]; if (!h) return;
+  const a = S.answer || {};
+  $('#dt').textContent = `#${i + 1} ${h.title}`;
+  $('#dm').textContent = `sv ${h.sv.toFixed(3)} · sk ${h.sk.toFixed(3)} · 分 ${h.score.toFixed(4)} · ${h.chars} 字 · ${S.trace.hits[i].hit.length} 词命中`;
+  $('#db').innerHTML = markChunk(h.full, S.trace.hits[i].hit, a.text || '');
+  $('#db').scrollTop = 0;
+  $('#drawer').classList.add('on');
+  nodesEl.querySelectorAll('.nd').forEach((el) => el.classList.toggle('on', +el.dataset.idx === i));
+}
+function closeDrawer() { $('#drawer').classList.remove('on'); }
+
+$('#dx').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
 run();
 </script>
