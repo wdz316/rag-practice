@@ -14,26 +14,31 @@
   *{box-sizing:border-box}
   html,body{height:100%}
   body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans);
-    display:grid;grid-template-rows:58px 1fr 118px;overflow:hidden;
+    display:grid;grid-template-rows:58px 1fr auto;overflow:hidden;
     background-image:linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
     background-size:56px 56px;}
-  header{display:flex;align-items:center;gap:18px;padding:0 18px;border-bottom:1px solid var(--line);background:#0B0D10}
+  header{display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:#0B0D10}
   .brand{font-family:var(--mono);font-size:13px;letter-spacing:.18em;color:var(--cyan);white-space:nowrap}
   .brand .sub{color:var(--dim);letter-spacing:.06em;font-size:10.5px;font-weight:400}
-  .ctl{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
-  #q{flex:1;min-width:220px;background:#0C0E12;border:1px solid rgba(255,255,255,.09);color:var(--txt);
-    padding:8px 11px;border-radius:7px;font:13px/1.4 var(--sans);outline:none;transition:border-color .25s cubic-bezier(.32,.72,0,1),box-shadow .25s cubic-bezier(.32,.72,0,1)}
+  .ctl{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+  #q{flex:1;min-width:180px;background:#0C0E12;border:1px solid rgba(255,255,255,.09);color:var(--txt);
+    padding:7px 11px;border-radius:7px;font:12.5px/1.4 var(--sans);outline:none;transition:border-color .25s cubic-bezier(.32,.72,0,1),box-shadow .25s cubic-bezier(.32,.72,0,1)}
   #q:focus{border-color:rgba(168,199,250,.55);box-shadow:0 0 0 3px rgba(168,199,250,.12)}
-  select,input[type=number]{background:#0C0E12;border:1px solid rgba(255,255,255,.09);color:var(--txt);padding:7px 8px;border-radius:7px;font-family:var(--mono);font-size:11.5px}
-  label{color:var(--dim);font-family:var(--mono);font-size:10.5px;display:flex;align-items:center;gap:6px;white-space:nowrap}
-  input[type=range]{width:88px;accent-color:#A8C7FA}
-  #av{color:var(--cyan);width:28px;display:inline-block}
+  select,input[type=number]{background:#0C0E12;border:1px solid rgba(255,255,255,.09);color:var(--txt);padding:6px 7px;border-radius:7px;font-family:var(--mono);font-size:11px}
+  label{color:var(--dim);font-family:var(--mono);font-size:10.5px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+  label.chk input{accent-color:#A8C7FA}
+  input[type=range]{width:76px;accent-color:#A8C7FA}
+  #av{color:var(--cyan);width:26px;display:inline-block}
   #run{background:linear-gradient(180deg,rgba(168,199,250,.16),rgba(168,199,250,.07));border:1px solid rgba(168,199,250,.45);color:#D6E4FF;padding:7px 18px;
     border-radius:999px;font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;cursor:pointer;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.12);transition:transform .2s cubic-bezier(.32,.72,0,1),background .2s cubic-bezier(.32,.72,0,1)}
   #run:hover{background:linear-gradient(180deg,rgba(168,199,250,.26),rgba(168,199,250,.12))}
   #run:active{transform:scale(.98)}
   #run:disabled{opacity:.5;cursor:default}
+  #tg{background:transparent;border:1px solid var(--line);color:var(--dim);padding:6px 11px;border-radius:999px;
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;cursor:pointer;white-space:nowrap}
+  #tg:hover{border-color:rgba(168,199,250,.45);color:#D6E4FF}
+  #tg.on{border-color:rgba(168,199,250,.45);color:#D6E4FF;background:rgba(168,199,250,.08)}
   main{display:grid;grid-template-columns:1fr 400px;min-height:0}
   .stage{position:relative;overflow:hidden;border-right:1px solid var(--line)}
   #arcs{position:absolute;inset:0;width:100%;height:100%}
@@ -76,7 +81,9 @@
   tr.src td{background:rgba(201,167,255,.07)}
   tr.src td:first-child{box-shadow:inset 2px 0 0 rgba(201,167,255,.7)}
   tr.gold td{color:var(--mag)}
-  footer{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 400px;background:#0B0D10}
+  footer{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 400px;background:#0B0D10;min-height:112px;max-height:210px}
+  #kbar{overflow:hidden}
+  #kbar.two{column-count:2;column-gap:16px}
   .dist{position:relative;min-width:0}
   #dist{width:100%;height:100%;display:block}
   .kbox{border-left:1px solid var(--line);padding:8px 12px;min-width:0}
@@ -96,7 +103,7 @@
   .ans .t{font-size:13px;line-height:1.55;margin:5px 0 4px;color:#e8f0f8}
   .ans .src{font-family:var(--mono);font-size:10px;color:var(--dim)}
   /* 块正文抽屉 */
-  .drawer{position:absolute;left:0;right:0;bottom:0;height:54%;background:rgba(8,9,11,.985);border-top:1px solid rgba(168,199,250,.5);
+  .drawer{position:absolute;left:0;right:0;bottom:0;height:auto;max-height:54%;background:rgba(8,9,11,.985);border-top:1px solid rgba(168,199,250,.5);
     display:none;flex-direction:column;z-index:5;box-shadow:0 -18px 40px rgba(0,0,0,.55)}
   .drawer.on{display:flex}
   .drawer .dh{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:10.5px;color:var(--dim);flex:0 0 auto}
@@ -113,6 +120,15 @@
   .hint i{display:inline-block;width:6px;height:6px;background:var(--amber);margin:0 3px 0 0;vertical-align:middle}
   .nd{cursor:pointer}
   .nd:hover .t::after{content:'  ▸ 看正文';color:var(--cyan);font-size:9px}
+  /* 收起连线：只看块与结论，把版面让给参数和表格 */
+  .stage.slim{grid-template-columns:minmax(150px,190px) minmax(0,1fr)}
+  .stage.slim #arcs{display:none}
+  /* 标准答案对照 */
+  .ans .gold{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:5px;
+    border-top:1px dashed rgba(255,255,255,.08);padding-top:5px}
+  .ans .gold b{color:#E9EBEF;font-weight:500}
+  .ans .gold .ok{color:#8FD9A8;border:1px solid rgba(143,217,168,.35);padding:0 6px;border-radius:999px;font-size:9.5px}
+  .ans .gold .no{color:#F0A6A6;border:1px solid rgba(240,166,166,.35);padding:0 6px;border-radius:999px;font-size:9.5px}
 </style>
 </head>
 <body>
@@ -129,7 +145,10 @@
       <option value="child">child 父子块</option>
     </select>
     <label>α <input id="alpha" type="range" min="0.3" max="0.7" step="0.05" value="0.5"><b id="av">0.50</b></label>
-    <label>TopK <input id="k" type="number" min="3" max="8" value="5"></label>
+    <label>TopK <input id="k" type="number" min="3" max="10" value="5"></label>
+    <label>模式 <select id="mode"><option value="sentence" selected>句级</option><option value="line">行级</option><option value="chunk">整块</option></select></label>
+    <label class="chk"><input id="rerank" type="checkbox">复排</label>
+    <button id="tg" title="收起连线区，把版面让给参数和表格">连线</button>
     <button id="run">运行</button>
   </div>
 </header>
@@ -169,16 +188,24 @@ const $ = (s) => document.querySelector(s);
 const stage = $('#stage'), tokensEl = $('#tokens'), nodesEl = $('#nodes');
 const arcsCv = $('#arcs'), distCv = $('#dist');
 let S = null;           // /api/trace 返回
+let GOLD = [];          // 题库（含标准答案），用于"检索结果 vs 期望结果"对照
 let hlTerm = null, hlIdx = null;
 let geo = [];           // 已测好的锚点
 
 $('#alpha').addEventListener('input', () => { $('#av').textContent = (+$('#alpha').value).toFixed(2); });
 $('#run').addEventListener('click', run);
+$('#tg').addEventListener('click', () => {
+  const slim = stage.classList.toggle('slim');
+  $('#tg').classList.toggle('on', slim);
+  requestAnimationFrame(() => { measure(); drawArcs(); drawDist(); });
+});
+fetch('/api/golden').then((r) => r.json()).then((d) => { GOLD = d.items || []; }).catch(() => {});
 $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
 window.addEventListener('resize', () => { measure(); drawArcs(); drawDist(); });
 
 async function run() {
-  const body = { query: $('#q').value.trim(), pool: 'moutai', method: $('#method').value, alpha: +$('#alpha').value, topK: +$('#k').value };
+  const body = { query: $('#q').value.trim(), pool: 'moutai', method: $('#method').value, alpha: +$('#alpha').value, topK: +$('#k').value,
+    mode: $('#mode').value, rerank: $('#rerank').checked };
   if (!body.query) return;
   const btn = $('#run'); btn.disabled = true; btn.textContent = '…';
   try {
@@ -201,7 +228,7 @@ function render() {
   S.trace.hits.forEach((h) => h.hit.forEach((t) => used.add(t)));
   renderAnswer();
   updateFooterText();
-  tokensEl.innerHTML = '<div class="tl">问句词 · 按 IDF 降序</div><div class="hint"><i></i>橙线 = 该词命中的块</div>' + terms.map((t) => {
+  tokensEl.innerHTML = '<div class="tl">问句词 · 按 IDF 降序</div><div class="hint"><i></i>橙线 = 该词命中的块</div><div class="hint">卡片底部条 = 该块在 Top-K 内的相对分数</div>' + terms.map((t) => {
     const on = used.has(t.t);
     const a = 0.35 + 0.65 * (t.idf / maxIdf);
     return `<div class="tk${on ? '' : ' off'}" data-term="${esc(t.t)}" style="border-left:2px solid rgba(224,180,122,${on ? a.toFixed(2) : 0.12});opacity:${on ? 1 : 0.42}">${esc(t.t)}<span class="w">${t.idf.toFixed(1)}</span></div>`;
@@ -317,16 +344,7 @@ function drawArcs() {
       ctx.stroke();
     }
   }
-  // 节点侧：向量分用短竖条表示（整体相似度，不做逐词解释）
-  for (const nd of geo.nodes) {
-    const h = S.top[nd.i];
-    const bh = 46;
-    const x = nd.x - 8;
-    ctx.fillStyle = 'rgba(168,199,250,.16)';
-    ctx.fillRect(x, nd.y - bh / 2, 3, bh);
-    ctx.fillStyle = '#A8C7FA';
-    ctx.fillRect(x, nd.y + bh / 2 - bh * h.sv, 3, bh * h.sv);
-  }
+  // 节点侧不再画竖条：sv（向量分）已经在卡片上以数字给出，再画一根固定高度的条只会让人猜它是什么。
 }
 
 function drawDist() {
@@ -363,9 +381,22 @@ function renderAnswer() {
   const a = S.answer || {};
   if (!a.text) { $('#ans').innerHTML = '<div class="h"><span>最终输出</span></div><div class="t">本题未产出答案</div>'; return; }
   const terms = S.trace.terms.map((t) => t.t);
+  // 标准答案对照：只有题库里的题才有，用来一眼看出"检索结果 vs 期望结果"是否一致
+  const normQ = (s) => String(s || '').replace(/\s+/g, '').replace(/[？?。.]$/, '');
+  const g = GOLD.find((x) => normQ(x.q) === normQ(S.query));
+  let gold = '';
+  if (g) {
+    if (g.reject) {
+      gold = `<div class="gold">标准答案 <b>（本题应拒答）</b><span class="${a.fallback ? 'ok' : 'no'}">${a.fallback ? '✓ 正确拒答' : '✗ 不该答'}</span></div>`;
+    } else {
+      const want = (g.gold || []).join(' / ');
+      const hit = (g.gold || []).some((v) => String(a.text).includes(v));
+      gold = `<div class="gold">标准答案 <b>${esc(want)}</b><span class="${hit ? 'ok' : 'no'}">${hit ? '✓ 一致' : '✗ 不一致'}</span></div>`;
+    }
+  }
   $('#ans').innerHTML = `<div class="h"><span>最终输出 · 抽取式 · ${esc(a.mode || S.mode)}</span><b>${a.fallback ? '拒答' : '命中'}</b></div>
     <div class="t">${hlText(a.text, terms)}</div>
-    <div class="src">来源 #${a.rank || 1} · ${esc(a.title || '')}</div>`;
+    <div class="src">来源 #${a.rank || 1} · ${esc(a.title || '')}</div>${gold}`;
 }
 
 // 底部结论行 + Top-K 相对落差条（比一条底纹带直观：条越长=与第一名越接近）
@@ -382,6 +413,7 @@ function updateFooterText() {
   const hi = S.top[0].score, lo = Math.min(...S.top.map((h) => h.score));
   const span = (hi - lo) || 1;
   $('#kht').textContent = `Top-${S.top.length} 相对落差`;
+  $('#kbar').className = S.top.length > 6 ? 'two' : '';
   $('#kbar').innerHTML = S.top.map((h, i) => {
     const w = 6 + 94 * ((h.score - lo) / span);
     return `<div class="krow"><span>#${i + 1}</span><span class="kb"><i style="width:${w.toFixed(1)}%"></i></span><span class="kv">${h.score.toFixed(4)}</span></div>`;

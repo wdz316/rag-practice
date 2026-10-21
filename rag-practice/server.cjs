@@ -238,6 +238,73 @@ const HIST = path.join(ROOT, 'experiments.jsonl');
 // 检索核心：算 top-K + 最终回答。抽成函数，供 /api/search 与 /api/eval 复用（eval 不写历史）
 // 从已召回的 top-K 里抽出最终答案（纯计算，不碰模型）。
 // 单独拆出来，是为了让评测台能"检索一次、三种答案模式各抽一次"——检索(含重排)最贵，模式只影响抽取，不该重复跑。
+// 报表口径（合并 / 母公司）只看块内文字会误判：表头「母公司现金流量表」经常落在上一块里，
+// 于是母公司表的数据行（净利润 36.8B）被当成合并口径（92.5B）答出去。
+// 做法：沿同一份文档的相邻块往回最多 3 块，取**最近一个**「××报表」标题——它就代表这块所在的章节。
+const REPORT_TITLE = /(合并|母公司)[^\n]{0,12}?(现金流量表|利润表|资产负债表|所有者权益变动表)/g;
+function scopeOf(P, ci) {
+  if (ci == null) return null;
+  for (let j = ci; j >= 0 && j >= ci - 3; j--) {
+    const c = P.chunks[j]; if (!c) break;
+    const s = String(c.context || '');
+    let last = null, m;
+    REPORT_TITLE.lastIndex = 0;
+    while ((m = REPORT_TITLE.exec(s))) last = m[0];
+    if (last) return last.includes('母公司') ? 'parent' : 'consol';
+  }
+  return null;
+}
+function inParentScope(h, P) {
+  const s = String(h.full || '');
+  if (s.includes('母公司')) return true;
+  return scopeOf(P, h.ci) === 'parent';
+}
+// 切块会把一个数拦腰切断（"…净额 92,463," 后面就没字了）。**不拼隔壁块**：父子块按 200 字切片，
+// 边界处原文已经丢了，隔壁块开头往往是另一行的数（实测拼出 "92,463,5,412,761.18"），硬拼等于造数。
+// 做法：候选阶段优先挑"数字完整"的那条；实在只剩截断的，就把残数字去掉并标省略号，让读者知道这里缺。
+function isTruncatedNum(text) {
+  const t = String(text).trimEnd();
+  if (!/[0-9,]$/.test(t)) return false;
+  if (/,$/.test(t)) return true; // 以逗号结尾：千分位被切断（"92,463,"）
+  if (/\d{1,3}(?:,\d{3})*$/.test(t)) return false; // 末组是完整三位（"92,463"）
+  return /,\d{1,2}$/.test(t); // "…,69" 这种不足三位的末组
+}
+function cleanTail(text) {
+  const t = String(text).trimEnd();
+  if (!isTruncatedNum(t)) return t;
+  return t.replace(/[0-9][0-9,]*$/, '').trimEnd() + ' …';
+}
+// 有一种截断是可证的：残片 "92,463," 是全库某处 "92,463,692,168.43" 的前缀。
+// 拿"指标名（去空白后）+ 残片"回全库找同一行，找到就把整行数字接上——有前缀相符的证据，不是拼凑。
+// 找不到（或残片太短）就退回 cleanTail，把残数去掉并标省略号。
+function repairTruncated(text, P) {
+  const t = String(text).trimEnd();
+  if (!isTruncatedNum(t)) return t;
+  const m = t.match(/([0-9][0-9,]*)$/);
+  if (!m || m[1].length < 6) return cleanTail(t);
+  const frag = m[1];
+  const head = t.slice(0, m.index);
+  const headNorm = head.replace(/\s+/g, '');
+  if (headNorm.length < 6) return cleanTail(t);
+  const headTail = headNorm.slice(-10);
+  for (const c of P.chunks) {
+    const s = String(c.context || '');
+    let from = 0;
+    while (true) {
+      const at = s.indexOf(frag, from);
+      if (at < 0) break;
+      const before = s.slice(Math.max(0, at - 40), at).replace(/\s+/g, '');
+      if (before.endsWith(headTail)) {
+        const le = s.indexOf('\n', at);
+        const row = (le < 0 ? s.slice(at) : s.slice(at, le)).trim().slice(0, 120);
+        if (row.length > frag.length) return head.trimEnd() + ' ' + row;
+      }
+      from = at + 1;
+    }
+  }
+  return cleanTail(t);
+}
+
 function extractFromTop(top, query, P, mode) {
   const idf = idfOf(P);
   const qTerms = [...termsOf(query, P.lang)].filter((t) => idf.has(t));
@@ -273,7 +340,7 @@ function extractFromTop(top, query, P, mode) {
   // 口径过滤（Q03）：问题没点名"母公司"时，母公司报表块不作为答案来源（默认要合并口径）。
   // 与年份过滤同构：只有当存在"非母公司"块时才排除；全是母公司块就退回全部（不乱杀）。
   const noParent = !/母公司/.test(String(query));
-  const anyConsol = top.some((h) => !h.full.includes('母公司'));
+  const anyConsol = top.some((h) => !inParentScope(h, P));
   // 问"增长/百分比"时（Q08）：答案段里必须有「问句里的词紧跟数字」的标签+数值对。
   // 否则表头段（标签一堆、数值在别的行）会因为标签覆盖高而赢——Q08 的 MR78 段即如此
   // （"分地区 营业收入 营业成本 … 国内 165,423,308,808.24"，数据行是国内不是营业收入）。
@@ -292,22 +359,23 @@ function extractFromTop(top, query, P, mode) {
   const cands = [];
   top.forEach((h, i) => {
     if (qYears.length && anyMatch && mism[i]) return; // 整块年份对不上 → 该块不作为答案来源
-    if (noParent && anyConsol && h.full.includes('母公司')) return; // 母公司报表块不参与（默认合并口径）
+    if (noParent && anyConsol && inParentScope(h, P)) return; // 母公司报表块不参与（默认合并口径）
     for (const seg of splitSegments(h.full, answerMode)) {
       if (junkSeg(seg)) continue;
       const sc = segScore(seg, qTerms, denom, idf, P.lang, query) / (1 + RANK_PEN * i);
-      cands.push({ sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1 });
+      cands.push({ sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1, ci: h.ci });
     }
   });
   const metricCands = metricQ ? cands.filter((c) => String(c.text).includes(metricQ)) : [];
-  const metricNumCands = metricCands.filter((c) => STRONG_NUM.test(c.text));
+  const metricNumCands = metricCands.filter((c) => STRONG_NUM.test(c.text) && !isTruncatedNum(c.text));
   const base = metricNumCands.length ? metricNumCands : (metricCands.length ? metricCands : cands);
   const pairCands = asksPct && qBig.length ? base.filter((c) => hasPair(c.text)) : [];
   const pool = pairCands.length ? pairCands : base;
   pool.sort((a, b) => b.sc - a.sc);
-  const best = pool[0] || null;
-  if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1 }; }
-  return { title: best.title, source: best.source, text: best.text, via: best.via, rank: best.rank, mode: answerMode };
+  let best = pool[0] || null;
+  if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1, ci: c.ci }; }
+  const text = answerMode === 'chunk' ? best.text : repairTruncated(best.text, P);
+  return { title: best.title, source: best.source, text, via: best.via, rank: best.rank, mode: answerMode };
 }
 
 // 归因规则链：把"答案错了"这个症状，追到"是哪一步出的问题"，并给一句能照做的建议。
@@ -452,7 +520,7 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
     let eff = yearsOf(shown.context);
     if (!eff.size && P.docYear) eff = new Set([P.docYear]);
     const yearTerm = (qYears.length && eff.size && ![...eff].some((y) => qYears.includes(y))) ? -YEAR_PENALTY : 0;
-    const parentTerm = (noParentQ && hasConsolChunk && String(shown.context).includes('母公司')) ? -PARENT_PENALTY : 0;
+    const parentTerm = (noParentQ && hasConsolChunk && (String(shown.context).includes('母公司') || scopeOf(P, i) === 'parent')) ? -PARENT_PENALTY : 0;
     const pctTerm = ((askPctQ || askValueQ) && hasMetricLine(shown.context)) ? FORM_BOOST : 0;
     const metricTerm = (metricName && String(shown.context).includes(metricName)) ? METRIC_BOOST : 0;
     return {
@@ -463,6 +531,7 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
       snippet: shown.context.slice(0, 400),
       full: shown.context,
       via: shown.via,
+      ci: i,
       source: c.source || shown.title,
     };
   }).sort((a, b) => b.score - a.score);
