@@ -284,6 +284,11 @@ function extractFromTop(top, query, P, mode) {
     const s = String(seg).replace(/[\s|｜:：,，]+/g, '');
     return qBig.some((t) => new RegExp(t + '\\d').test(s));
   };
+  // 指标全名优先（Q03）：问句点了完整指标名时，答案段必须含它。
+  // 「经营活动产生的现金流量净额」和「投资活动产生的现金流量净额」只差两个字，其余 bigram 全同，
+  // 覆盖率几乎打平；于是排第 2 的块里只要有一行"投资活动…"，就会把投资额当经营额答出去。
+  // 三层回落（含指标+数值 → 含指标 → 全部候选），任何一层为空都不硬杀。
+  const metricQ = METRICS.find((x) => String(query).includes(x)) || null;
   const cands = [];
   top.forEach((h, i) => {
     if (qYears.length && anyMatch && mism[i]) return; // 整块年份对不上 → 该块不作为答案来源
@@ -294,8 +299,11 @@ function extractFromTop(top, query, P, mode) {
       cands.push({ sc, text: seg, title: h.title, source: h.source, via: h.via, rank: i + 1 });
     }
   });
-  const pairCands = asksPct && qBig.length ? cands.filter((c) => hasPair(c.text)) : [];
-  const pool = pairCands.length ? pairCands : cands;
+  const metricCands = metricQ ? cands.filter((c) => String(c.text).includes(metricQ)) : [];
+  const metricNumCands = metricCands.filter((c) => STRONG_NUM.test(c.text));
+  const base = metricNumCands.length ? metricNumCands : (metricCands.length ? metricCands : cands);
+  const pairCands = asksPct && qBig.length ? base.filter((c) => hasPair(c.text)) : [];
+  const pool = pairCands.length ? pairCands : base;
   pool.sort((a, b) => b.sc - a.sc);
   const best = pool[0] || null;
   if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1 }; }
@@ -427,6 +435,10 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
   })();
   const hasMetricLine = (seg) => String(seg).split(/\n+/).some((ln) => /\d/.test(ln) && qPhrases.some((t) => ln.includes(t)));
   const PARENT_PENALTY = 0.1, FORM_BOOST = 0.1;
+  // 指标全名加权（Q03）：「经营活动产生的现金流量净额」与「投资活动…」只差两个字，向量分几乎打平
+  // （0.9524 vs 0.9471），不加这一项 Top1 会落到不含"经营"的整表块。加 0.1 让"排序"和"抽取"用同一口径。
+  const METRIC_BOOST = Number(process.env.METRIC_BOOST ?? 0.1);
+  const metricName = METRICS.find((x) => String(query).includes(x)) || null;
   const k = Math.max(1, Math.min(20, topK));
   const all = P.chunks.map((c, i) => {
     // 父子块：检索命中的是子块，展示与计费按父段（检得准、给得全）
@@ -442,9 +454,10 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
     const yearTerm = (qYears.length && eff.size && ![...eff].some((y) => qYears.includes(y))) ? -YEAR_PENALTY : 0;
     const parentTerm = (noParentQ && hasConsolChunk && String(shown.context).includes('母公司')) ? -PARENT_PENALTY : 0;
     const pctTerm = ((askPctQ || askValueQ) && hasMetricLine(shown.context)) ? FORM_BOOST : 0;
+    const metricTerm = (metricName && String(shown.context).includes(metricName)) ? METRIC_BOOST : 0;
     return {
       title: fullTitle.length > 40 ? fullTitle.slice(0, 40) + '…' : fullTitle,
-      score: +(alpha * nv[i] + (1 - alpha) * nk[i] + yearTerm + parentTerm + pctTerm).toFixed(4),
+      score: +(alpha * nv[i] + (1 - alpha) * nk[i] + yearTerm + parentTerm + pctTerm + metricTerm).toFixed(4),
       sv: +vs[i].toFixed(4), sk: +ks[i].toFixed(4),
       chars, tokens: estTokens(shown.context, P.lang),
       snippet: shown.context.slice(0, 400),
