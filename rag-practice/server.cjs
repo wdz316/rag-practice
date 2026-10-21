@@ -378,7 +378,7 @@ function decideAnswer({ query, P, top, mode }) {
   return extractFromTop(top, query, P, mode);
 }
 
-async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line', rerank = false, explain = false, gold = null }) {
+async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosine', pool = 'trial', method = 'para', mode = 'line', rerank = false, explain = false, trace = false, gold = null }) {
   if (!POOLS[pool]) throw new Error('未知库');
   const P = getPool(pool, POOLS[pool].methods ? method : undefined);
   const t0 = Date.now();
@@ -482,6 +482,22 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
   const answerMode = ['chunk', 'line', 'sentence'].includes(mode) ? mode : 'line';
   const answer = decideAnswer({ query, P, top, mode: answerMode });
   const out = { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode, rerank: reranked, fallback: !!answer.fallback, fallbackReason: answer.reason || null };
+  // 可视化页（viz.html）：额外吐回「问句词 → 命中块」的真实命中关系 + 全库分数分布。
+  // 只给关键词腿的逐词归因——向量分是整段语义相似度，没有逐词解释，硬拆就是编数据。
+  if (trace) {
+    const terms = [...new Set(qTerms)].filter((t) => t.length >= 2)
+      .map((t) => ({ t, idf: +idf.get(t).toFixed(3) }))
+      .sort((a, b) => b.idf - a.idf).slice(0, 30);
+    out.trace = {
+      terms,
+      scores: all.map((h) => +h.score.toFixed(4)),
+      hits: top.map((h) => {
+        const ct = termsOf(h.full, P.lang);
+        return { title: h.title, hit: qTerms.filter((t) => t.length >= 2 && ct.has(t)).sort((a, b) => idf.get(b) - idf.get(a)) };
+      }),
+      lengths: top.map((h) => h.chars),
+    };
+  }
   // 分步演示：额外吐回每一步的中间量（全榜排名、正确块名次、重排前后顺序、拼给模型的原文），供前端逐步展示。
   if (explain) {
     const nm = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
@@ -628,6 +644,21 @@ const server = http.createServer(async (req, res) => {
       const ranked0 = out.explain.retrieve.ranked[0];
       out.diagnosis = diagnose({ reject, gold, goldRank: out.explain.goldRank, goldRankAfter: out.explain.goldRankAfter, topK: out.topK, reranked: out.rerank, ansOk, ansLen: nm(answerText).length, bestSv: +bestSv.toFixed(4), top1IsGold: ranked0 ? ranked0.isGold : null, fallback: !!out.answer.fallback, reason: out.answer.reason || '' });
       out.qid = qid; out.reject = reject; out.ansOk = ansOk; out.bestSv = +bestSv.toFixed(4); out.answerLen = nm(answerText).length;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out));
+      return;
+    }
+    // 可视化页：问句词 → 命中块的真实关键词命中 + 全库分数分布（不写历史）
+    if (req.method === 'POST' && url.pathname === '/api/trace') {
+      let body = '';
+      for await (const ch of req) body += ch;
+      const p = JSON.parse(body || '{}');
+      const pool = p.pool || 'moutai';
+      if (!POOLS[pool]) throw new Error('未知库');
+      const query = String(p.query || '').trim();
+      if (!query) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '缺少问题' })); return; }
+      const method = POOLS[pool].methods ? (p.method || 'recur') : undefined;
+      const out = await computeSearch({ query, topK: p.topK || 5, alpha: p.alpha != null ? +p.alpha : 0.5, metric: p.metric || 'cosine', pool, method, mode: p.mode || 'sentence', trace: true });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out));
       return;
@@ -803,7 +834,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ ok: true, id, name, files: files.length, chunks: chunks.length }));
       return;
     }
-    const allow = new Set(['rag-dash.html', 'chart.min.js']);
+    const allow = new Set(['rag-dash.html', 'viz.html', 'chart.min.js']);
     const name = decodeURIComponent(url.pathname.replace(/^\//, '')) || 'rag-dash.html';
     if (!allow.has(name)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] || 'text/plain', 'Cache-Control': 'no-store' });

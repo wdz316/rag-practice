@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG TRACE · 问句词 → 命中块</title>
+<style>
+  :root{
+    --bg:#070b0f; --panel:#0b1117; --line:#16222e; --txt:#c7d5e2; --dim:#5f7488;
+    --cyan:#38d3ef; --amber:#f0a92e; --mag:#e05fd0; --green:#3ddc97;
+    --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+    display:grid;grid-template-rows:58px 1fr 104px;overflow:hidden;
+    background-image:linear-gradient(rgba(56,211,239,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(56,211,239,.03) 1px,transparent 1px);
+    background-size:48px 48px;}
+  header{display:flex;align-items:center;gap:18px;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(7,11,15,.9)}
+  .brand{font-family:var(--mono);font-size:14px;letter-spacing:.14em;color:var(--cyan);white-space:nowrap}
+  .brand .sub{color:var(--dim);letter-spacing:.06em;font-size:11px}
+  .ctl{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+  #q{flex:1;min-width:220px;background:#0a1016;border:1px solid var(--line);color:var(--txt);
+    padding:8px 10px;border-radius:3px;font:13px/1.4 inherit;outline:none}
+  #q:focus{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(56,211,239,.25)}
+  select,input[type=number]{background:#0a1016;border:1px solid var(--line);color:var(--txt);padding:7px 8px;border-radius:3px;font-family:var(--mono);font-size:12px}
+  label{color:var(--dim);font-family:var(--mono);font-size:11px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  input[type=range]{width:88px;accent-color:#38d3ef}
+  #av{color:var(--cyan);width:28px;display:inline-block}
+  #run{background:rgba(56,211,239,.1);border:1px solid var(--cyan);color:var(--cyan);padding:7px 16px;
+    border-radius:3px;font-family:var(--mono);font-size:12px;letter-spacing:.08em;cursor:pointer}
+  #run:hover{background:rgba(56,211,239,.2)}
+  #run:disabled{opacity:.5;cursor:default}
+  main{display:grid;grid-template-columns:1fr 400px;min-height:0}
+  .stage{position:relative;overflow:hidden;border-right:1px solid var(--line)}
+  #arcs{position:absolute;inset:0;width:100%;height:100%}
+  .tokens{position:absolute;left:14px;top:14px;bottom:14px;width:212px;overflow:auto;z-index:2;
+    display:flex;flex-direction:column;gap:4px;padding-right:4px}
+  .tk{font-family:var(--mono);font-size:11px;padding:3px 7px;border:1px solid transparent;border-radius:2px;
+    color:var(--txt);cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(11,17,23,.75)}
+  .tk:hover,.tk.on{border-color:var(--cyan);background:rgba(56,211,239,.12)}
+  .tk .w{color:var(--dim);font-size:9px;margin-left:5px}
+  .tl{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.16em;margin:0 0 4px 2px}
+  .nodes{position:absolute;right:14px;top:14px;bottom:14px;width:300px;z-index:2;
+    display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+  .nd{border:1px solid var(--line);background:rgba(11,17,23,.92);border-radius:3px;padding:7px 9px;cursor:default}
+  .nd:hover,.nd.on{border-color:var(--cyan);background:rgba(56,211,239,.08)}
+  .nd .r{font-family:var(--mono);font-size:10px;color:var(--dim)}
+  .nd .t{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:1px 0 3px}
+  .nd .m{font-family:var(--mono);font-size:10px;color:var(--dim);display:flex;gap:8px}
+  .nd .m b{color:var(--txt);font-weight:600}
+  .nd .bar{height:2px;background:#12202b;margin-top:5px;position:relative}
+  .nd .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--green)}
+  aside{display:flex;flex-direction:column;min-height:0;background:rgba(9,14,19,.6)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+  .st{background:#0a1016;padding:8px 10px}
+  .st .k{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.12em}
+  .st .v{font-family:var(--mono);font-size:17px;color:var(--cyan);margin-top:2px}
+  .st .v small{font-size:10px;color:var(--dim)}
+  .table{overflow:auto;flex:1}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:10.5px}
+  th{position:sticky;top:0;background:#0a1016;color:var(--dim);font-weight:400;text-align:right;
+    padding:6px 8px;border-bottom:1px solid var(--line);letter-spacing:.06em}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:5px 8px;border-bottom:1px solid rgba(22,34,46,.6);text-align:right;color:var(--txt)}
+  td.n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;text-align:left}
+  tr:hover td{background:rgba(56,211,239,.06)}
+  tr.gold td{color:var(--mag)}
+  footer{border-top:1px solid var(--line);position:relative;background:rgba(7,11,15,.92)}
+  #dist{width:100%;height:100%;display:block}
+  .lg{position:absolute;right:12px;top:8px;font-family:var(--mono);font-size:10px;color:var(--dim);display:flex;gap:14px}
+  .lg i{display:inline-block;width:8px;height:8px;margin-right:5px;vertical-align:middle}
+  .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-family:var(--mono);font-size:12px;letter-spacing:.1em}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">RAG TRACE <span class="sub">// 每个词，一条证据</span></div>
+  <div class="ctl">
+    <input id="q" value="2024年经营活动产生的现金流量净额是多少" spellcheck="false">
+    <select id="method">
+      <option value="recur" selected>recur 递归</option>
+      <option value="fixed500">fixed500 定长</option>
+      <option value="para">para 段落</option>
+      <option value="punct">punct 标点</option>
+      <option value="struct">struct 结构</option>
+      <option value="child">child 父子块</option>
+    </select>
+    <label>α <input id="alpha" type="range" min="0.3" max="0.7" step="0.05" value="0.5"><b id="av">0.50</b></label>
+    <label>TopK <input id="k" type="number" min="3" max="8" value="5"></label>
+    <button id="run">运行</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage" id="stage">
+    <div class="tokens" id="tokens"></div>
+    <canvas id="arcs"></canvas>
+    <div class="nodes" id="nodes"></div>
+    <div class="empty" id="empty">输入问题后点「运行」</div>
+  </section>
+  <aside>
+    <div class="stats" id="stats"></div>
+    <div class="table"><table id="tbl"><thead><tr><th>#</th><th>块</th><th>sv</th><th>sk</th><th>分</th><th>字</th></tr></thead><tbody></tbody></table></div>
+  </aside>
+</main>
+
+<footer>
+  <canvas id="dist"></canvas>
+  <div class="lg"><span><i style="background:#3ddc97"></i>全库分数分布</span><span><i style="background:#e05fd0"></i>Top-K</span><span><i style="background:#f0a92e"></i>词命中弧</span><span><i style="background:#38d3ef"></i>选中</span></div>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const stage = $('#stage'), tokensEl = $('#tokens'), nodesEl = $('#nodes');
+const arcsCv = $('#arcs'), distCv = $('#dist');
+let S = null;           // /api/trace 返回
+let hlTerm = null, hlIdx = null;
+let geo = [];           // 已测好的锚点
+
+$('#alpha').addEventListener('input', () => { $('#av').textContent = (+$('#alpha').value).toFixed(2); });
+$('#run').addEventListener('click', run);
+$('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+window.addEventListener('resize', () => { measure(); drawArcs(); drawDist(); });
+
+async function run() {
+  const body = { query: $('#q').value.trim(), pool: 'moutai', method: $('#method').value, alpha: +$('#alpha').value, topK: +$('#k').value };
+  if (!body.query) return;
+  const btn = $('#run'); btn.disabled = true; btn.textContent = '…';
+  try {
+    const r = await fetch('/api/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    S = d; hlTerm = null; hlIdx = null;
+    render();
+  } catch (e) { alert('失败：' + e.message); }
+  finally { btn.disabled = false; btn.textContent = '运行'; }
+}
+
+function render() {
+  $('#empty').style.display = 'none';
+  const terms = S.trace.terms;
+  const maxIdf = Math.max(...terms.map((t) => t.idf), 0.0001);
+  // 只保留在前 K 块里真实命中的词（其余词画不出弧，留着当噪声）
+  const used = new Set();
+  S.trace.hits.forEach((h) => h.hit.forEach((t) => used.add(t)));
+  tokensEl.innerHTML = '<div class="tl">问句词 · 按 IDF 降序</div>' + terms.map((t) => {
+    const on = used.has(t.t);
+    const a = 0.35 + 0.65 * (t.idf / maxIdf);
+    return `<div class="tk${on ? '' : ' off'}" data-term="${esc(t.t)}" style="border-left:2px solid rgba(240,169,46,${on ? a.toFixed(2) : 0.12});opacity:${on ? 1 : 0.42}">${esc(t.t)}<span class="w">${t.idf.toFixed(1)}</span></div>`;
+  }).join('');
+
+  nodesEl.innerHTML = S.top.map((h, i) => {
+    const hitN = S.trace.hits[i] ? S.trace.hits[i].hit.length : 0;
+    return `<div class="nd" data-idx="${i}">
+      <div class="r">#${i + 1} · ${hitN} 词命中 · ${S.trace.lengths[i]} 字</div>
+      <div class="t" title="${esc(h.title)}">${esc(h.title)}</div>
+      <div class="m">sv <b>${h.sv.toFixed(3)}</b> · sk <b>${h.sk.toFixed(3)}</b> · 分 <b>${h.score.toFixed(4)}</b></div>
+      <div class="bar"><i style="width:${Math.max(2, Math.min(100, h.score * 100))}%"></i></div>
+    </div>`;
+  }).join('');
+
+  $('#stats').innerHTML = `
+    <div class="st"><div class="k">库内块数</div><div class="v">${S.poolSize}<small> 块</small></div></div>
+    <div class="st"><div class="k">耗时</div><div class="v">${S.ms}<small> ms</small></div></div>
+    <div class="st"><div class="k">Top1 综合分</div><div class="v">${S.top[0].score.toFixed(4)}</div></div>
+    <div class="st"><div class="k">拼给模型的字/token</div><div class="v">${S.top.reduce((a, h) => a + h.chars, 0)}<small> 字 / ${S.totalTokens} tok</small></div></div>`;
+
+  const tb = $('#tbl tbody');
+  tb.innerHTML = S.top.map((h, i) => `<tr data-idx="${i}">
+      <td>${i + 1}</td><td class="n" title="${esc(h.title)}">${esc(h.title)}</td>
+      <td>${h.sv.toFixed(3)}</td><td>${h.sk.toFixed(3)}</td><td>${h.score.toFixed(4)}</td><td>${h.chars}</td>
+    </tr>`).join('');
+
+  bindHover();
+  requestAnimationFrame(() => { measure(); drawArcs(); drawDist(); });
+}
+
+function bindHover() {
+  tokensEl.querySelectorAll('.tk').forEach((el) => {
+    el.addEventListener('mouseenter', () => { hlTerm = el.dataset.term; hlIdx = null; sync(); });
+    el.addEventListener('mouseleave', () => { hlTerm = null; sync(); });
+  });
+  nodesEl.querySelectorAll('.nd').forEach((el) => {
+    el.addEventListener('mouseenter', () => { hlIdx = +el.dataset.idx; hlTerm = null; sync(); });
+    el.addEventListener('mouseleave', () => { hlIdx = null; sync(); });
+  });
+  $('#tbl').querySelectorAll('tbody tr').forEach((el) => {
+    el.addEventListener('mouseenter', () => { hlIdx = +el.dataset.idx; hlTerm = null; sync(); });
+    el.addEventListener('mouseleave', () => { hlIdx = null; sync(); });
+  });
+}
+
+function sync() {
+  tokensEl.querySelectorAll('.tk').forEach((el) => el.classList.toggle('on', el.dataset.term === hlTerm));
+  nodesEl.querySelectorAll('.nd').forEach((el) => el.classList.toggle('on', +el.dataset.idx === hlIdx));
+  drawArcs();
+}
+
+function measure() {
+  const sr = stage.getBoundingClientRect();
+  const chips = [...tokensEl.querySelectorAll('.tk')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return { t: el.dataset.term, x: r.right - sr.left, y: r.top - sr.top + r.height / 2 };
+  });
+  const nodes = [...nodesEl.querySelectorAll('.nd')].map((el, i) => {
+    const r = el.getBoundingClientRect();
+    return { i, x: r.left - sr.left, y: r.top - sr.top + r.height / 2 };
+  });
+  geo = { chips, nodes };
+}
+
+function fit(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  return { ctx, w: r.width, h: r.height };
+}
+
+function drawArcs() {
+  if (!S || !geo.chips) return;
+  const { ctx } = fit(arcsCv);
+  const hits = S.trace.hits;
+  const maxIdf = Math.max(...S.trace.terms.map((t) => t.idf), 0.0001);
+  const idfOf = {};
+  S.trace.terms.forEach((t) => { idfOf[t.t] = t.idf; });
+
+  for (const chip of geo.chips) {
+    for (let i = 0; i < hits.length; i++) {
+      if (!hits[i].hit.includes(chip.t)) continue;
+      const nd = geo.nodes.find((n) => n.i === i);
+      if (!nd) continue;
+      const hot = hlTerm === chip.t || hlIdx === i;
+      const w = 0.5 + 1.9 * (idfOf[chip.t] / maxIdf);
+      ctx.strokeStyle = hot ? 'rgba(56,211,239,.95)' : `rgba(240,169,46,${(0.12 + 0.45 * (idfOf[chip.t] / maxIdf)).toFixed(2)})`;
+      ctx.lineWidth = hot ? 2 : w;
+      const mx = chip.x + (nd.x - chip.x) * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(chip.x, chip.y);
+      ctx.bezierCurveTo(mx, chip.y, nd.x - (nd.x - chip.x) * 0.25, nd.y, nd.x, nd.y);
+      ctx.stroke();
+    }
+  }
+  // 节点侧：向量分用短竖条表示（整体相似度，不做逐词解释）
+  for (const nd of geo.nodes) {
+    const h = S.top[nd.i];
+    const bh = 46;
+    const x = nd.x - 8;
+    ctx.fillStyle = 'rgba(61,220,151,.18)';
+    ctx.fillRect(x, nd.y - bh / 2, 3, bh);
+    ctx.fillStyle = '#3ddc97';
+    ctx.fillRect(x, nd.y + bh / 2 - bh * h.sv, 3, bh * h.sv);
+  }
+}
+
+function drawDist() {
+  if (!S) return;
+  const { ctx, w, h } = fit(distCv);
+  const scores = S.trace.scores;
+  const mn = Math.min(...scores), mx = Math.max(...scores);
+  const N = 26, bins = new Array(N).fill(0);
+  scores.forEach((s) => { const k = Math.min(N - 1, Math.floor((s - mn) / (mx - mn || 1) * N)); bins[k]++; });
+  const top = Math.max(...bins, 1);
+  const padL = 46, padR = 16, padT = 14, padB = 26;
+  const bw = (w - padL - padR) / N;
+  bins.forEach((c, i) => {
+    const bh = (h - padT - padB) * (c / top);
+    const x = padL + i * bw;
+    ctx.fillStyle = 'rgba(61,220,151,.55)';
+    ctx.fillRect(x + 1, h - padB - bh, bw - 2, bh);
+  });
+  // Top-K 标记
+  const topSet = S.top.map((t) => t.score);
+  topSet.forEach((s, i) => {
+    const k = Math.min(N - 1, Math.floor((s - mn) / (mx - mn || 1) * N));
+    const x = padL + k * bw + bw / 2;
+    ctx.strokeStyle = i === 0 ? '#e05fd0' : 'rgba(224,95,208,.5)';
+    ctx.lineWidth = i === 0 ? 1.6 : 1;
+    ctx.beginPath(); ctx.moveTo(x, padT - 4); ctx.lineTo(x, h - padB); ctx.stroke();
+  });
+  ctx.fillStyle = '#5f7488';
+  ctx.font = '10px "Cascadia Mono",Consolas,monospace';
+  ctx.fillText(mn.toFixed(2), 8, h - padB + 4);
+  ctx.textAlign = 'right';
+  ctx.fillText(mx.toFixed(2), w - padR, h - padB + 4);
+  ctx.textAlign = 'left';
+  ctx.fillText('块数分布 / ' + S.poolSize + ' 块', padL, padT - 4);
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+run();
+</script>
+</body>
+</html>
