@@ -401,6 +401,32 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
     return arr.map((v) => (mx === mn ? 0 : (v - mn) / (mx - mn)));
   };
   const nk = norm(ks), nv = norm(vs);
+  // 意图项（排序层）：让"召回排序"和"抽取"用同一套问句意图，否则会出现
+  // "答案抽对了、但正确块排第 3"的 hit@1 假失败（Q03/Q08）。
+  // 与抽取层的硬过滤不同，这里只做软加减分，永远不会把某个块排除掉（fail-open）。
+  // ① 口径：问句没点名"母公司"，且库里确实存在非母公司块 → 含"母公司"的块降权（默认合并口径）。
+  const noParentQ = !/母公司/.test(String(query));
+  const hasConsolChunk = P.chunks.some((c) => !String(c.context).includes('母公司'));
+  // ② 答案形态（行级）：问"增长/百分之"（Q08）或问"多少"（Q03/Q09）时，
+  //    要求「问句片段与数字出现在同一行」才加权——即"指标名 + 数值"的数据行。
+  //    为什么不用 bigram 直接贴数字：Q09 问"利润总额"，"未分配利润 115,219..." 会被
+  //    "利润"误命中，把别的指标当成答案行。行级 + 3 字以上片段可排除这种蹭分。
+  //    为什么要行级：Q03 的 MR66 整段是"××变动原因说明"，复述了指标名却一个数字都没有。
+  const askPctQ = /(增长|百分之|百分比|增减|同比|涨幅|跌幅)/.test(String(query));
+  const askValueQ = /(多少|金额|数额|几何)/.test(String(query));
+  const qPhrases = (() => {
+    const base = String(query).replace(/\s+/g, '');
+    const set = new Set();
+    for (let n = 3; n <= 8; n++) {
+      for (let i = 0; i + n <= base.length; i++) {
+        const s = base.slice(i, i + n);
+        if (!/\d/.test(s)) set.add(s);
+      }
+    }
+    return [...set];
+  })();
+  const hasMetricLine = (seg) => String(seg).split(/\n+/).some((ln) => /\d/.test(ln) && qPhrases.some((t) => ln.includes(t)));
+  const PARENT_PENALTY = 0.1, FORM_BOOST = 0.1;
   const k = Math.max(1, Math.min(20, topK));
   const all = P.chunks.map((c, i) => {
     // 父子块：检索命中的是子块，展示与计费按父段（检得准、给得全）
@@ -414,9 +440,11 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
     let eff = yearsOf(shown.context);
     if (!eff.size && P.docYear) eff = new Set([P.docYear]);
     const yearTerm = (qYears.length && eff.size && ![...eff].some((y) => qYears.includes(y))) ? -YEAR_PENALTY : 0;
+    const parentTerm = (noParentQ && hasConsolChunk && String(shown.context).includes('母公司')) ? -PARENT_PENALTY : 0;
+    const pctTerm = ((askPctQ || askValueQ) && hasMetricLine(shown.context)) ? FORM_BOOST : 0;
     return {
       title: fullTitle.length > 40 ? fullTitle.slice(0, 40) + '…' : fullTitle,
-      score: +(alpha * nv[i] + (1 - alpha) * nk[i] + yearTerm).toFixed(4),
+      score: +(alpha * nv[i] + (1 - alpha) * nk[i] + yearTerm + parentTerm + pctTerm).toFixed(4),
       sv: +vs[i].toFixed(4), sk: +ks[i].toFixed(4),
       chars, tokens: estTokens(shown.context, P.lang),
       snippet: shown.context.slice(0, 400),
