@@ -11,3 +11,4 @@ pdf-practice/_bak_titles/
 pdf-practice/_titled/
 pdf-practice/rebuild_v2_clean.cjs
 rag-practice/eval/runs/
+rag-practice/experiments.jsonl

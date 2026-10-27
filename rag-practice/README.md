@@ -8,6 +8,7 @@
 cd rag-practice
 npm install        # 首次需要，安装 @xenova/transformers
 node server.cjs    # 启动服务
+npm test           # 验证门禁（语法 + 单测 + Q01 口径回归 + recur 15 题回归 + 红线）
 ```
 
 浏览器打开 **http://localhost:8080/rag-dash.html**（评测面板）
@@ -39,7 +40,9 @@ rag-practice/
 ├── package.json
 ├── eval/
 │   ├── golden_moutai.json  # 茅台 15 道评测题
-│   └── run_eval.cjs        # 评测脚本
+│   └── run_eval.cjs        # 评测脚本（网格：切法 × alpha × 模式）
+├── verify/
+│   └── run.cjs             # 验证门禁（npm test / --all 跑六切法）
 ├── tatqa/              # 英文财报表文池
 └── custom_pools.json   # 自定义池注册表
 ```
@@ -47,7 +50,10 @@ rag-practice/
 ## 评测
 
 ```bash
-node eval/run_eval.cjs --methods recur --alphas 0.5 --modes sentence
+node server.cjs &
+node eval/run_eval.cjs --methods recur --alphas 0.5 --modes sentence   # 单切法
+node eval/run_eval.cjs --alphas 0.5 --modes sentence --topK 5          # 六切法全量
+node verify/run.cjs --all                                              # 同上，但带通过/失败断言
 ```
 
 指标：Hit@1 / Hit@K / MRR / 答对率 / 无答案识别率。
@@ -66,7 +72,9 @@ node eval/run_eval.cjs --methods recur --alphas 0.5 --modes sentence
   （「经营活动产生的现金流量净额」和「投资活动产生的现金流量净额」只差两个字，其余 bigram 全同，
   覆盖率分不开；不锁指标名，排第 2 的块就会把投资额当经营额答出来）
 - **口径外溢兜底**：表头「母公司现金流量表」常落在上一块，只看块内文字会把母公司表的数据行（36.8B）
-  当成合并口径（92.5B）答出去；沿相邻块往回最多 3 块找**最近一个**「××报表」标题来判断章节归属
+  当成合并口径（92.5B）答出去；沿相邻块往回最多 3 块找**最近一个**「××报表」标题来判断章节归属。
+  标题只认行首（可带缩进）——审计意见里那句「包括…合并及母公司资产负债表、合并及母公司利润表…」
+  是叙述性罗列，不是章节标题；把它当标题会把紧跟着的答案块误判成母公司章节（Q01 曾因此改答子公司表）
 - **数字截断**：切块会把数字拦腰切断（`… 92,463,`）。候选阶段先挑"数字完整"的那条；
   只剩残片时，回全库按「指标名 + 残片前缀」找同一行补齐，找不到就去掉残数并标 `…`（不拼隔壁块——
   隔壁块开头往往是另一行的数，硬拼等于造数）
@@ -78,11 +86,13 @@ node eval/run_eval.cjs --methods recur --alphas 0.5 --modes sentence
   （数据行 `经营活动产生的现金流量净额 92,463,692,168.43` 优于紧跟其后的
   `××变动原因说明` 文字段——后者复述了指标名，但整段没有数字）
 - **指标全名加权**：含问句指标全名的块 +0.1（`METRIC_BOOST` 可调，设 0 即关闭）。
-  A/B（sentence、α=0.5）：para 69→85、punct 77→92、child 54→62，六种切法无一变差。
+  关掉它（sentence、α=0.5）Hit@1 会掉：para 11→9、punct 12→10、child 8→7，其余切法不变；
+  答对率不变——它只管"正确块排第几"，不改抽取规则。
   说明：综合分是"混合分 + 加成"，因此可能略大于 1（如 1.0471），不是百分比。
 
 ## 评测结果
 
 recur（递归切分）在 15 题茅台年报题库上：**Hit@1 100%、Hit@K 100%、MRR 1.000、
-答对率 100%、无答案识别 2/2**。六种切法的前后对照见 [EVAL.md](EVAL.md)，
+答对率 100%、无答案识别 2/2**（α=0.5、sentence、topK=5）。这一栏已固化进 `npm test`，
+掉了就过不了门禁。六种切法的实测数字、逐题归因与已知边界见 [EVAL.md](EVAL.md)，
 逐步演示见 [DEMO.md](DEMO.md)。

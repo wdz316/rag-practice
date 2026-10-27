@@ -39,7 +39,7 @@ const POOLS = {
   },
   moutai: {
     name: 'moutai·茅台年报', lang: 'zh', model: 'Xenova/bge-small-zh-v1.5',
-    chunkRule: '7切分方法可切（正文）+ 269张表共享',
+    chunkRule: '6切分方法可切（正文）+ 269张表共享',
     years: [2022, 2023, 2024], // 2024年报：只有2022–2024全年数，无2025全年数
     docYear: 2024, // 报告期年份：无年份的块默认按此年记（供年份感知降权用，见 computeSearch）
     entity: ['茅台', '贵州茅台', '茅台酒'], // 本库主体。问句在年份前点名了别的公司时，要实体+指标同块共现证据，否则兜底（见 noAnswerGate）
@@ -241,7 +241,9 @@ const HIST = path.join(ROOT, 'experiments.jsonl');
 // 报表口径（合并 / 母公司）只看块内文字会误判：表头「母公司现金流量表」经常落在上一块里，
 // 于是母公司表的数据行（净利润 36.8B）被当成合并口径（92.5B）答出去。
 // 做法：沿同一份文档的相邻块往回最多 3 块，取**最近一个**「××报表」标题——它就代表这块所在的章节。
-const REPORT_TITLE = /(合并|母公司)[^\n]{0,12}?(现金流量表|利润表|资产负债表|所有者权益变动表)/g;
+// 只认行首（可带缩进）的标题，不认叙述句里的罗列：审计意见里那句「包括…合并及母公司资产负债表、
+// 合并及母公司利润表…」会把整块误判成母公司章节（Q01 就这么被踢出抽取，改答子公司表）。
+const REPORT_TITLE = /^[ \t　]*(合并|母公司)[^\n]{0,12}?(现金流量表|利润表|资产负债表|所有者权益变动表)/gm;
 function scopeOf(P, ci) {
   if (ci == null) return null;
   for (let j = ci; j >= 0 && j >= ci - 3; j--) {
@@ -266,8 +268,9 @@ function isTruncatedNum(text) {
   const t = String(text).trimEnd();
   if (!/[0-9,]$/.test(t)) return false;
   if (/,$/.test(t)) return true; // 以逗号结尾：千分位被切断（"92,463,"）
+  if (/,\d{1,2}$/.test(t)) return true; // "…,69" 这种不足三位的末组：切在千分位中间
   if (/\d{1,3}(?:,\d{3})*$/.test(t)) return false; // 末组是完整三位（"92,463"）
-  return /,\d{1,2}$/.test(t); // "…,69" 这种不足三位的末组
+  return false;
 }
 function cleanTail(text) {
   const t = String(text).trimEnd();
@@ -539,9 +542,9 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
   // 第二段重排（可选，默认关）：把 top-K 候选连同问题喂给交叉编码器，按新相关性分重排。
   // 只改顺序：score/sv/sk 仍是双塔分（跨轮可比），新增 rr = 重排分（当轮可比）。
   // 抽取阶段读的是这里的顺序，所以重排会直接影响最终答案取哪一行。
-  // 实测（茅台15题，recur/fixed500 × line/sentence，α0.5）：本语料上它不是灵丹——
-  // 修好2题(Q08/Q13)同时弄坏2题(Q11/Q12，弱交叉编码器"自信排错")，含答持平、MRR略升；
-  // 对较差切法(fixed500)反而更差。故默认关，作为"多一种排查方法"摆出来，不作为默认推荐。
+  // 实测（茅台15题，recur α=0.5 sentence）：Hit@1 13/13 → 9/13、MRR 1.000 → 0.833、
+  // 答对 15/15 → 14/15（Q09 被压到第 3 名并答错），交叉编码器"自信排错"。
+  // 故默认关，作为"多一种排查方法"摆出来，不作为默认推荐。
   let reranked = false, preRerank = null;
   if (rerank) {
     preRerank = top.map((h) => ({ title: h.title, score: h.score, sv: h.sv }));
@@ -926,4 +929,14 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ error: e.message }));
   }
 });
-server.listen(PORT, () => console.log('仪表盘 http://localhost:' + PORT + '/rag-dash.html'));
+if (require.main === module) {
+  server.listen(PORT, () => console.log('仪表盘 http://localhost:' + PORT + '/rag-dash.html'));
+}
+
+// 供测试直接调用（不启 HTTP 服务）：node verify/run.cjs
+module.exports = {
+  POOLS, METHODS, getPool, computeSearch, extractFromTop, decideAnswer,
+  splitSegments, segScore, termsOf, idfOf,
+  isTruncatedNum, cleanTail, repairTruncated,
+  scopeOf, inParentScope, noAnswerGate, foreignSubject,
+};

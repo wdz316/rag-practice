@@ -1,0 +1,225 @@
+#!/usr/bin/env node
+/* 验证门禁（交付前必跑）：node verify/run.cjs [--all]
+ *
+ *   ① 语法门禁   所有 .cjs/.js 过 node --check
+ *   ② 原语单测   抽取/口径/兜底等纯函数（不启服务、不碰模型）
+ *   ③ Q01 回归   审计意见那句"合并及母公司报表…"不得再把答案块判成母公司章节
+ *   ④ golden 回归 15 题按切法跑端到端（默认 recur；--all 跑全部 6 种）
+ *   ⑤ 红线断言   本地推理无外部 key、评测不写运行日志、六池向量与块数一致、6 种切法
+ *
+ * 失败任一条 → exit 1。评测数字有变化时，同步改本文件底部的 FLOOR 与 EVAL.md（不许只改文档不改断言）。
+ */
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const ALL = process.argv.includes('--all');
+const S = require(path.join(ROOT, 'server.cjs'));
+
+let pass = 0;
+const fails = [];
+function check(name, fn) {
+  try { fn(); pass++; console.log('  ok   ' + name); }
+  catch (e) { fails.push(name); console.log('  FAIL ' + name + '\n         ' + e.message); }
+}
+const eq = (a, b, msg) => { if (a !== b) throw new Error(`${msg}（期望 ${JSON.stringify(b)}，实际 ${JSON.stringify(a)}）`); };
+const ok = (v, msg) => { if (!v) throw new Error(msg); };
+
+// ───────────────────────── ① 语法门禁 ─────────────────────────
+console.log('\n① 语法门禁 node --check');
+const SKIP = new Set(['node_modules', 'chart.min.js', '.git']);
+function walk(dir, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP.has(e.name)) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p, out);
+    else if (/\.(c|m)?js$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+const jsFiles = walk(ROOT);
+check(`${jsFiles.length} 个 JS 文件语法`, () => {
+  for (const f of jsFiles) execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
+});
+
+// ───────────────────────── ② 原语单测 ─────────────────────────
+console.log('\n② 原语单测');
+
+check('splitSegments(line) 去空行、去首尾空白', () => {
+  eq(JSON.stringify(S.splitSegments('a\n  b \n\n c', 'line')), JSON.stringify(['a', 'b', 'c']), '行切分');
+});
+check('splitSegments(sentence) 叙述句按行切、表格折行并回整行', () => {
+  const s = S.splitSegments('甲乙，丙。丁', 'sentence');
+  eq(JSON.stringify(s), JSON.stringify(['甲乙，丙。', '丁']), '叙述句');
+  const t = S.splitSegments('项目 | 2024年 | 2023年\n一、营业总收入 | 174,144,069,958.25 | 150,560,330,316.45', 'sentence');
+  eq(t.length, 1, '表格折行应并成一段');
+  ok(t[0].includes('项目') && t[0].includes('174,144,069,958.25'), '合并后应同时含标签与数值');
+});
+check('isTruncatedNum / cleanTail 识别被切断的数字', () => {
+  ok(S.isTruncatedNum('净额 92,463,'), '"92,463," 是截断');
+  ok(S.isTruncatedNum('净额 92,46'), '"92,46" 是截断');
+  ok(!S.isTruncatedNum('净额 92,463'), '"92,463" 是完整三位组');
+  ok(!S.isTruncatedNum('营业收入'), '无数字不算截断');
+  eq(S.cleanTail('净额 92,463,'), '净额 …', '截断尾巴清理');
+});
+check('repairTruncated 有全库前缀证据才补全（不拼隔壁块）', () => {
+  const P = { chunks: [{ context: '经营活动产生的现金流量净额 92,463,692,168.43' }] };
+  const fixed = S.repairTruncated('经营活动产生的现金流量净额 92,463,', P);
+  ok(fixed.includes('92,463,692,168.43'), '证据命中应补全整行数字，实际：' + fixed);
+  const P2 = { chunks: [{ context: '毫不相干的 11,111,222,333.44' }] };
+  ok(!S.repairTruncated('经营活动产生的现金流量净额 92,463,', P2).includes('92,463,692'), '无证据不得编数');
+});
+check('scopeOf 只认行首报表标题，不认叙述句里的罗列', () => {
+  const parentPool = { chunks: [{ context: '母公司资产负债表\n项目 2024年' }, { context: '货币资金 46,635,793,479.39' }] };
+  eq(S.scopeOf(parentPool, 1), 'parent', '上一块的母公司表头应决定本章节口径');
+  const consolPool = { chunks: [{ context: '合并资产负债表\n项目 2024年' }, { context: '货币资金 46,635,793,479.39' }] };
+  eq(S.scopeOf(consolPool, 1), 'consol', '合并表头 → 合并口径');
+  const narrative = { chunks: [
+    { context: '（一）审计意见 包括公司合并及母公司资产负债表、合并及母公司利润表、合并及母公司所有者权益变动表和附注' },
+    { context: '我们相信，获取的审计证据充分适当。2024年度营业收入为人民币 17,089,915.23 万元。' },
+  ] };
+  eq(S.scopeOf(narrative, 1), null, '叙述句不是章节标题，不得判成母公司口径');
+  ok(!S.inParentScope({ full: narrative.chunks[1].context, ci: 1 }, narrative), '该块应留在抽取范围内');
+});
+check('inParentScope 块内出现"母公司"即算母公司口径', () => {
+  ok(S.inParentScope({ full: '母公司利润表 营业收入 94,526,736,836.41', ci: null }, { chunks: [] }), '含母公司字样');
+});
+check('segScore 数值行 > 纯表头行；问句没问比率时"占比"降分', () => {
+  const P = { lang: 'zh', chunks: [
+    { context: '营业收入 170,899,152,276.34 147,693,604,994.14' },
+    { context: '2024年 2023年 本期比上年同期增减' },
+    { context: '营业收入占比 15.71' },
+  ] };
+  const idf = S.idfOf(P);
+  const q = '2024年营业收入是多少？';
+  const qTerms = [...S.termsOf(q, 'zh')].filter((t) => idf.has(t));
+  const denom = qTerms.reduce((a, t) => a + idf.get(t), 0);
+  const num = S.segScore('营业收入 170,899,152,276.34 147,693,604,994.14', qTerms, denom, idf, 'zh', q);
+  const head = S.segScore('2024年 2023年 本期比上年同期增减', qTerms, denom, idf, 'zh', q);
+  const ratio = S.segScore('营业收入占比 15.71', qTerms, denom, idf, 'zh', q);
+  ok(num > head, `数值行(${num.toFixed(3)}) 应高于表头(${head.toFixed(3)})`);
+  ok(num > ratio, `数值行(${num.toFixed(3)}) 应高于占比行(${ratio.toFixed(3)})`);
+});
+check('termsOf / idfOf：中文切单字+双字，IDF 结果缓存', () => {
+  const t = S.termsOf('营业收入', 'zh');
+  for (const x of ['营', '营业', '业收', '收入']) ok(t.has(x), '缺少 term ' + x);
+  const en = S.termsOf('Revenue 2024', 'en');
+  ok(en.has('revenue') && en.has('2024'), '英文按词切');
+  const P = { lang: 'zh', chunks: [{ context: '营业收入' }, { context: '净利润' }] };
+  ok(S.idfOf(P) === S.idfOf(P), 'IDF 应缓存');
+});
+check('noAnswerGate：年份越界 / 低置信 / 非本库主体 三条规则', () => {
+  const P = S.POOLS.moutai;
+  ok(S.noAnswerGate('2026年贵州茅台的营业收入是多少？', P, 0.9, []), '2026 越界应拦');
+  eq(S.noAnswerGate('2024年贵州茅台的营业收入是多少？', P, 0.9, []), null, '2024 在库内应放行');
+  ok(S.noAnswerGate('2024年贵州茅台的营业收入是多少？', P, 0.3, []), '低置信应拦');
+  eq(S.foreignSubject('苹果公司2024财年的营业收入是多少？', P), '苹果公司', '外库主体识别');
+  eq(S.foreignSubject('2023年的营业收入是多少？', P), null, '没点名主体应放行');
+  ok(S.noAnswerGate('苹果公司2024财年的营业收入是多少？', P, 0.9, []), '实体+指标 0 共现应拦');
+});
+
+// ───────────────────────── ③ Q01 口径回归 ─────────────────────────
+console.log('\n③ Q01 回归（审计意见叙述句不得误判母公司章节）');
+const recur = S.getPool('moutai', 'recur');
+
+check('recur：审计意见块与其后答案块都按合并口径抽取', () => {
+  const narr = recur.chunks.findIndex((c) => String(c.context).includes('合并及母公司资产负债表'));
+  ok(narr >= 0, '找不到审计意见块');
+  const next = narr + 1;
+  ok(String(recur.chunks[next].context).includes('17,089,915.23'), '答案块应紧跟在审计意见块之后，实际：' + String(recur.chunks[next].context).slice(0, 60));
+  eq(S.scopeOf(recur, narr), null, '审计意见块本身没有报表标题（叙述句不算）');
+  // 回归证据：旧写法（不锚行首）会把这句罗列当成母公司章节标题——就是 Q01 被踢出抽取的原因
+  const LOOSE = /(合并|母公司)[^\n]{0,12}?(现金流量表|利润表|资产负债表|所有者权益变动表)/;
+  ok(LOOSE.test(String(recur.chunks[narr].context)), '旧写法在这句上应命中（否则这条回归已失效）');
+  ok(!S.inParentScope({ full: recur.chunks[next].context, ci: next }, recur), '答案块不得被判成母公司口径');
+});
+
+(async () => {
+  const q01 = await S.computeSearch({ query: '2024年贵州茅台的营业收入是多少？', pool: 'moutai', method: 'recur', topK: 5, alpha: 0.5, mode: 'sentence' });
+  check('Q01 答案取合并口径（不得答子公司表）', () => {
+    const a = q01.answer.text;
+    ok(/17,089,915\.23|170,899,152,276\.34/.test(a), '答案里没有合并营业收入，实际：' + a.slice(0, 80));
+    ok(!a.includes('子公司全称'), '答案取到了子公司表');
+    eq(q01.answer.rank, 1, '正确答案块应排第 1');
+  });
+
+  // ───────────────────── ④ golden 回归 ─────────────────────
+  const golden = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'eval', 'golden_moutai.json'), 'utf8'));
+  const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
+  const METHODS = ALL ? ['fixed500', 'para', 'recur', 'punct', 'struct', 'child'] : ['recur'];
+  // 各切法答对下限（= 当前实测值，只许涨不许跌；改数字必须连 EVAL.md 一起改）
+  const FLOOR = { fixed500: 13, para: 12, recur: 15, punct: 11, struct: 13, child: 13 };
+
+  console.log(`\n④ golden 回归（${METHODS.length} 切法 × α=0.5 × sentence，共 ${METHODS.length * golden.items.length} 次检索）`);
+  const summary = {};
+  for (const method of METHODS) {
+    const rows = [];
+    for (const it of golden.items) {
+      const r = await S.computeSearch({ query: it.q, pool: 'moutai', method, topK: 5, alpha: 0.5, mode: 'sentence' });
+      const texts = r.top.map((h) => norm(h.full));
+      let hitRank = 0, ansOk = false;
+      if (it.reject) ansOk = !!r.fallback;
+      else {
+        const gs = it.gold.map(norm);
+        const ri = texts.findIndex((t) => gs.some((g) => t.includes(g)));
+        hitRank = ri >= 0 ? ri + 1 : 0;
+        ansOk = gs.some((g) => norm(r.answer.text).includes(g));
+      }
+      rows.push({ id: it.id, reject: !!it.reject, hitRank, ansOk, ans: String(r.answer.text).replace(/\s+/g, ' ').slice(0, 70) });
+    }
+    const ansRows = rows.filter((r) => !r.reject);
+    const hit1 = ansRows.filter((r) => r.hitRank === 1).length;
+    const hitK = ansRows.filter((r) => r.hitRank >= 1).length;
+    const mrr = ansRows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / ansRows.length;
+    const ansAcc = rows.filter((r) => r.ansOk).length;
+    summary[method] = { hit1, hitK, nAns: ansRows.length, mrr: +mrr.toFixed(3), ansAcc };
+    check(`${method.padEnd(8)} 答对 ${ansAcc}/15 ≥ ${FLOOR[method]}・Hit@1 ${hit1}/${ansRows.length}・MRR ${mrr.toFixed(3)}`, () => {
+      ok(ansAcc >= FLOOR[method], `答对率回退：${ansAcc} < ${FLOOR[method]}`);
+      if (method === 'recur') {
+        eq(hit1, ansRows.length, 'recur 正确块必须全排第 1');
+        eq(hitK, ansRows.length, 'recur 正确块必须在 Top-5');
+        eq(+mrr.toFixed(3), 1, 'recur MRR 必须为 1.000');
+      }
+      const miss = rows.filter((r) => !r.ansOk);
+      if (miss.length) console.log('         未答对：' + miss.map((r) => `${r.id}${r.reject ? '[应拒答]' : ''}`).join(' ') + `（Top1 命中 ${miss.map((r) => r.hitRank).join('/')}）`);
+    });
+  }
+
+  // ───────────────────── ⑤ 红线断言 ─────────────────────
+  console.log('\n⑤ 红线断言');
+  const src = fs.readFileSync(path.join(ROOT, 'server.cjs'), 'utf8');
+  check('仅本地推理：无外部模型/API key', () => {
+    ok(!/api\.openai\.com|api\.anthropic\.com|OPENAI_API_KEY|ANTHROPIC_API_KEY/.test(src), '出现外部模型调用');
+  });
+  check('检索函数不落盘：实验日志只在 /api/search 写一次', () => {
+    eq((src.match(/appendFileSync\(HIST/g) || []).length, 1, 'appendFileSync(HIST) 出现次数');
+  });
+  check('require 不自动监听端口（测试可直接引用）', () => {
+    ok(/if \(require\.main === module\)/.test(src), '缺少 require.main 守卫');
+  });
+  check('六种切法齐全 + 池声明一致', () => {
+    eq(Object.keys(S.METHODS).length, 6, 'METHODS 数量');
+    ok(S.POOLS.moutai.chunkRule.includes('6切分方法'), 'moutai.chunkRule 仍写着非 6 种切法');
+  });
+  check('六个池：向量数与块数一致', () => {
+    for (const m of ['fixed500', 'para', 'recur', 'punct', 'struct', 'child']) {
+      const P = S.getPool('moutai', m);
+      eq(P.vecs.length, P.chunks.length, m + ' 向量/块数');
+      ok(P.chunks.length > 100, m + ' 块数异常');
+    }
+  });
+  check('题库结构：15 题 / 13 有答案 / 2 拒答 / id 唯一', () => {
+    eq(golden.items.length, 15, '题数');
+    eq(golden.items.filter((x) => x.reject).length, 2, '拒答题数');
+    eq(golden.items.filter((x) => !x.reject && Array.isArray(x.gold) && x.gold.length).length, 13, '有答案题数');
+    eq(new Set(golden.items.map((x) => x.id)).size, 15, 'id 唯一');
+  });
+
+  // ───────────────────── 汇总 ─────────────────────
+  console.log(`\n通过 ${pass} 项，失败 ${fails.length} 项`);
+  if (fails.length) { console.log('失败项：\n - ' + fails.join('\n - ')); process.exit(1); }
+  const rows = Object.entries(summary).map(([m, s]) => `${m.padEnd(9)} Hit@1 ${s.hit1}/${s.nAns}  MRR ${s.mrr.toFixed(3)}  答对 ${s.ansAcc}/15`).join('\n');
+  console.log('\n实测：\n' + rows + (ALL ? '' : '\n（只跑了 recur；全量请加 --all）'));
+  console.log('\n验证全部通过 ✅');
+})();
