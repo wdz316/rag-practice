@@ -919,7 +919,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ ok: true, id, name, files: files.length, chunks: chunks.length }));
       return;
     }
-    const allow = new Set(['rag-dash.html', 'viz.html', 'chart.min.js']);
+    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chart.min.js']);
     const name = decodeURIComponent(url.pathname.replace(/^\//, '')) || 'rag-dash.html';
     if (!allow.has(name)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] || 'text/plain', 'Cache-Control': 'no-store' });

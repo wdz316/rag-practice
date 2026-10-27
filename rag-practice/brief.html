@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG 落地样板 · 一页说明</title>
+<style>
+  :root{
+    --paper:#FBFAF8; --ink:#15181A; --body:#3A3F39; --mute:#686D66;
+    --line:#D9D6CC; --wash:#F1EFE7; --red:#B3272D;
+    --mono:Consolas,"SF Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:#E9E7E1; color:var(--ink);
+    font:12px/1.62 "Microsoft YaHei","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
+  }
+  .sheet{
+    position:relative; width:210mm; min-height:297mm; margin:24px auto;
+    background:var(--paper); padding:13mm 14mm 10mm;
+    display:flex; flex-direction:column;
+  }
+  @media screen{ .sheet{box-shadow:0 10px 44px rgba(0,0,0,.16)} }
+
+  .meta{
+    display:flex; justify-content:space-between; align-items:baseline; gap:12px;
+    font:10px/1.4 var(--mono); letter-spacing:.04em; color:var(--mute);
+    padding-bottom:6px; border-bottom:1px solid var(--ink);
+  }
+  .meta .right{display:flex; align-items:baseline; gap:10px}
+  .printlink{
+    border:0; background:none; padding:0; cursor:pointer;
+    font:10px var(--mono); letter-spacing:.04em; color:var(--mute);
+    border-bottom:1px dotted var(--line);
+  }
+  .printlink:hover{color:var(--red); border-color:var(--red)}
+
+  header{padding-top:14px; position:relative}
+  h1{
+    margin:0 0 9px; max-width:146mm;
+    font-size:32px; line-height:1.34; font-weight:700; letter-spacing:-.4px;
+  }
+  .dek{margin:0; max-width:150mm; font-size:12.8px; color:var(--body)}
+  .seal{
+    position:absolute; top:12px; right:0; width:82px; height:82px;
+    display:grid; place-items:center; gap:0; text-align:center;
+    color:var(--red); border:2.5px solid var(--red); outline:1px solid var(--red); outline-offset:3px;
+    transform:rotate(-5deg); font-family:var(--mono); line-height:1.15;
+  }
+  .seal b{display:block; font-size:17px; letter-spacing:-.5px}
+  .seal span{display:block; font-size:10px; letter-spacing:.16em; margin-top:2px}
+
+  .kpi{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:0;
+    margin:15px 0 0; padding:9px 0 8px;
+    border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+  }
+  .kpi div{padding:0 12px; border-left:1px solid var(--line)}
+  .kpi div:first-child{padding-left:0; border-left:0}
+  .kpi b{display:block; font:700 24px/1.15 var(--mono); letter-spacing:-.5px}
+  .kpi small{display:block; margin-top:3px; font-size:10.5px; color:var(--mute); line-height:1.45}
+
+  .flow{
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+    margin:11px 0 0; font-size:11px; color:var(--body);
+  }
+  .flow .lb{font-size:10.5px; color:var(--mute); margin-right:2px}
+  .flow em{font-style:normal; color:var(--mute); font-family:var(--mono); font-size:10.5px}
+  .flow .arr{color:var(--red); font-family:var(--mono)}
+
+  section{padding-top:10px; margin-top:12px; border-top:2px solid var(--ink)}
+  h2{margin:0 0 7px; font-size:12px; font-weight:700; letter-spacing:.02em}
+
+  table{width:100%; border-collapse:collapse; font-size:11.3px}
+  thead th{
+    padding:0 7px 4px; text-align:left; font-weight:400; font-size:10px;
+    color:var(--mute); border-bottom:1px solid var(--line);
+  }
+  thead th:last-child{text-align:right}
+  tbody td{padding:5.5px 7px; vertical-align:top; border-bottom:1px solid #ECE9E1; color:var(--body)}
+  tbody td:first-child{color:var(--ink); font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  td.num{font-family:var(--mono); white-space:nowrap; color:var(--ink); text-align:right}
+  .cols{display:grid; gap:16px; margin-top:12px}
+  .cols.a{grid-template-columns:1.08fr .92fr}
+  .cols.b{grid-template-columns:1fr 1fr}
+  .cols > section{margin-top:0}
+
+  .bar{display:grid; grid-template-columns:58px 1fr 34px; align-items:center; gap:8px; margin-bottom:8px}
+  .bar span{font-size:10.5px; color:var(--body)}
+  .bar .track{height:10px; background:var(--wash)}
+  .bar .fill{height:100%; background:#8E938B}
+  .bar .fill.hot{background:var(--red)}
+  .bar b{font:700 10.5px var(--mono); text-align:right}
+  .note{margin:7px 0 0; font-size:10.5px; color:var(--mute)}
+  .analysis{margin:8px 0 0; font-size:10.8px; line-height:1.62; color:var(--body)}
+  .verdict{
+    display:flex; gap:10px; align-items:baseline;
+    margin-top:12px; padding-top:9px; border-top:2px solid var(--ink);
+  }
+  .verdict b{
+    flex:0 0 auto; font:700 10px var(--mono); letter-spacing:.14em;
+    color:var(--red); padding-top:1px;
+  }
+  .verdict p{margin:0; font-size:11.8px; line-height:1.6; color:var(--body)}
+
+  .screens{margin:0; padding:0; list-style:none}
+  .screens li{padding-bottom:6px; margin-bottom:6px; border-bottom:1px dashed var(--line)}
+  .screens li:last-child{border-bottom:0; padding-bottom:0; margin-bottom:0}
+  .screens b{font-size:11px}
+  .screens p{margin:1px 0 2px; font-size:10.5px; color:var(--body); line-height:1.5}
+  .screens a{font:10px var(--mono); color:var(--mute); text-decoration:none; border-bottom:1px solid var(--line)}
+  .screens a:hover{color:var(--red); border-color:var(--red)}
+
+  .limits ul,.next ol{margin:0; padding-left:15px; font-size:10.8px; color:var(--body)}
+  .limits li,.next li{margin-bottom:3px; line-height:1.55}
+  .limits li::marker{color:var(--mute)}
+  .next li::marker{color:var(--red); font-family:var(--mono)}
+
+  footer{
+    margin-top:auto; padding-top:7px; border-top:1px solid var(--line);
+    display:flex; justify-content:space-between; gap:14px;
+    font:9.5px/1.5 var(--mono); color:var(--mute);
+  }
+  footer span{display:block}
+  footer b{font-weight:400; color:var(--ink)}
+
+  .no-print{display:inline}
+  :focus-visible{outline:2px solid var(--red); outline-offset:3px}
+
+  @media print{
+    @page{size:A4; margin:0}
+    body{background:#fff}
+    .sheet{
+      width:210mm; min-height:297mm; margin:0; padding:13mm 14mm 10mm;
+      box-shadow:none; page-break-after:avoid;
+    }
+    .no-print{display:none}
+    a{text-decoration:none}
+  }
+</style>
+</head>
+<body>
+
+<article class="sheet">
+
+  <div class="meta">
+    <span>RAG 落地样板 · 执行摘要</span>
+    <span class="right">
+      <span>2026 年 10 月 · 内部</span>
+      <button class="printlink no-print" onclick="window.print()">打印 / 存 PDF</button>
+    </span>
+  </div>
+
+  <header>
+    <h1>27 万字的年报，<br>现在能像查账一样追问</h1>
+    <p class="dek">答案不是模型编的，是从原文里检索、按合并口径核对后摘出来的。每条都能点回原块，看到它出自哪一行数字。</p>
+    <div class="seal" aria-label="15 题全部答对"><b>15/15</b><span>答对</span></div>
+  </header>
+
+  <div class="kpi">
+    <div><b>727</b><small>块（458 正文 + 269 张表）</small></div>
+    <div><b>6</b><small>种切法（同一份文档可对比）</small></div>
+    <div><b>15/15</b><small>答对（13 有答案 + 2 应拒答）</small></div>
+    <div><b>0 元</b><small>API 费用（全程本地推理）</small></div>
+  </div>
+
+  <div class="flow">
+    <span class="lb">一条回答怎么来的</span>
+    <span>检索</span><em>向量 0.5 + 关键词 0.5</em><span class="arr">›</span>
+    <span>约束</span><em>年份 / 合并口径 / 主体</em><span class="arr">›</span>
+    <span>抽取</span><em>原文整段，不改写</em><span class="arr">›</span>
+    <span>交付</span><em>出处 + 分数</em>
+  </div>
+
+  <section>
+    <h2>三个原来会答错的场景</h2>
+    <table>
+      <thead>
+        <tr><th>问法</th><th>原来的坑</th><th>现在的做法</th><th>现在答出</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>2024 年营业收入</td>
+          <td>抽到子公司表：销售公司口径</td>
+          <td>先判「合并 / 母公司」章节，母公司报表不参与抽取</td>
+          <td class="num">1,708.99 亿元</td>
+        </tr>
+        <tr>
+          <td>2023 年营业收入</td>
+          <td>拿 2024 年的数字作答</td>
+          <td>整块年份对不上，就不参与答案抽取</td>
+          <td class="num">1,476.94 亿元</td>
+        </tr>
+        <tr>
+          <td>2026 年 / 苹果公司</td>
+          <td>硬编一个看上去合理的答案</td>
+          <td>年份越界、主体不对 → 明确说「没有」</td>
+          <td class="num">2/2 正确拒答</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="cols a">
+    <section>
+      <h2>六种切法，同一套 15 题</h2>
+      <div class="bar"><span>fixed500</span><div class="track"><div class="fill" style="width:87%"></div></div><b>87%</b></div>
+      <div class="bar"><span>para</span><div class="track"><div class="fill" style="width:80%"></div></div><b>80%</b></div>
+      <div class="bar"><span>recur</span><div class="track"><div class="fill hot" style="width:100%"></div></div><b>100%</b></div>
+      <div class="bar"><span>punct</span><div class="track"><div class="fill" style="width:73%"></div></div><b>73%</b></div>
+      <div class="bar"><span>struct</span><div class="track"><div class="fill" style="width:87%"></div></div><b>87%</b></div>
+      <div class="bar"><span>child</span><div class="track"><div class="fill" style="width:87%"></div></div><b>87%</b></div>
+      <p class="note">条形 = 答对率（15 题全算）。默认使用 recur；其余五种是对照组。</p>
+      <p class="analysis">同一份文档、同一套问题，只换切法，答对率就从 73% 到 100%——差距不在模型，而在块切得对不对。recur 按「段落 → 句子 → 分号」逐级拆，表格和它的标签留在一起；punct 按句号硬断，常把「标签行」和「数值行」拆进两块，答案就抽错行。</p>
+    </section>
+
+    <section>
+      <h2>现场能看的三块屏</h2>
+      <ul class="screens">
+        <li>
+          <b>调试面板</b>
+          <p>切法、TopK、alpha 一屏可调；「分步演示」能停在每一步看中间结果。</p>
+          <a href="http://localhost:8080/rag-dash.html" target="_blank" rel="noopener">localhost:8080/rag-dash.html</a>
+        </li>
+        <li>
+          <b>追踪页</b>
+          <p>问句里的词连到命中块，点开就是那块原文；底部是全库 727 块的分数分布。</p>
+          <a href="http://localhost:8080/viz.html" target="_blank" rel="noopener">localhost:8080/viz.html</a>
+        </li>
+        <li>
+          <b>评测台</b>
+          <p>15 题一键重跑，Hit@1 / MRR / 答对率自动记账，不用手工记分。</p>
+          <a href="http://localhost:8080/rag-dash.html#s4" target="_blank" rel="noopener">rag-dash.html#s4</a>
+        </li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="cols b">
+    <section class="limits">
+      <h2>已知边界</h2>
+      <ul>
+        <li>只有默认切法（recur）做到 15/15，其余 73–87%——切块质量决定上限。</li>
+        <li>规则贴着年报版式（「母公司」「本期比上年同期增减」），换合同或制度要重新校准。</li>
+        <li>题库 15 题，单题权重约 6.7 个百分点；小数点后的差异先别当结论。</li>
+      </ul>
+    </section>
+
+    <section class="next">
+      <h2>建议的下一步</h2>
+      <ol>
+        <li>题库扩到 50–100 题，按业务真实问法出题——现有 15 题只够验证链路。</li>
+        <li>加一层「改写」：把表格行改成一句人话，引用不丢，可接本地小模型。</li>
+        <li>换一类文档试跑（合同 / 制度），把年份与口径规则参数化，形成可复制流程。</li>
+      </ol>
+    </section>
+  </div>
+
+  <div class="verdict">
+    <b>结论</b>
+    <p>这套链路已经能跑通「问数 → 核对 → 留痕」。建议挑一类高频文档（合同或制度）做 4 周试点，用 50 题验收后再决定是否扩大；独立部署，不改动现有流程。</p>
+  </div>
+
+  <footer>
+    <span>本机复现：<b>cd rag-practice &amp;&amp; node server.cjs</b></span>
+    <span>自检：<b>npm test</b>（25 项断言，含 15 题 × 6 切法回归）</span>
+    <span>代码：<b>github.com/wdz316/rag-practice</b></span>
+  </footer>
+
+</article>
+
+</body>
+</html>

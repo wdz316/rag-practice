@@ -202,6 +202,11 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     eq(Object.keys(S.METHODS).length, 6, 'METHODS 数量');
     ok(S.POOLS.moutai.chunkRule.includes('6切分方法'), 'moutai.chunkRule 仍写着非 6 种切法');
   });
+  check('三个页面都在静态白名单内（仪表盘 / 追踪页 / 一页说明）', () => {
+    for (const page of ['rag-dash.html', 'viz.html', 'brief.html']) {
+      ok(new RegExp(`'${page.replace('.', '\\.')}'`).test(src), `${page} 不在 allow 白名单`);
+    }
+  });
   check('六个池：向量数与块数一致', () => {
     for (const m of ['fixed500', 'para', 'recur', 'punct', 'struct', 'child']) {
       const P = S.getPool('moutai', m);

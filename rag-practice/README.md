@@ -11,8 +11,9 @@ node server.cjs    # 启动服务
 npm test           # 验证门禁（语法 + 单测 + Q01 口径回归 + recur 15 题回归 + 红线）
 ```
 
-浏览器打开 **http://localhost:8080/rag-dash.html**（评测面板）
-或 **http://localhost:8080/viz.html**（召回可视化：问句词 → 命中块弧线、块正文抽屉、分数分布）
+浏览器打开 **http://localhost:8080/rag-dash.html**（评测面板）、
+**http://localhost:8080/viz.html**（召回可视化：问句词 → 命中块弧线、块正文抽屉、分数分布）、
+或 **http://localhost:8080/brief.html**（一页说明：可直接打印 / 存 PDF，A4 单页）
 
 ## 架构
 
@@ -36,6 +37,7 @@ rag-practice/
 ├── server.cjs          # 后端（API + 静态文件服务）
 ├── rag-dash.html       # 仪表盘前端
 ├── viz.html            # 块可视化（词→块弧线 / 正文抽屉 / 分数分布 / 答案来源标注）
+├── brief.html          # 一页说明（执行摘要，A4 单页，可直接打印/存 PDF）
 ├── chart.min.js        # 图表库
 ├── package.json
 ├── eval/
