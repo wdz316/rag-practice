@@ -199,8 +199,10 @@
       $('#chunkStats').textContent = '总块: ' + allChunks.length;
       renderTokens();
       renderText();
+      return allChunks;
     } catch(e) {
       $('#textContent').innerHTML = '<div class="empty">加载失败: ' + e.message + '</div>';
+      return [];
     }
   }
 
@@ -285,19 +287,13 @@
 
     col.innerHTML = html;
 
-    // 绑定点击事件
+    // 绑定点击事件：点击块显示块详情
     $$('.blk').forEach(el => {
       el.addEventListener('click', () => { highlightBlock(+el.dataset.idx); });
       el.addEventListener('mouseenter', () => { highlightBlock(+el.dataset.idx); });
     });
 
-    // 默认高亮第一个命中块
-    if (hitIndices.size > 0) {
-      const firstHit = [...hitIndices][0];
-      highlightBlock(firstHit);
-    }
-
-    // 滚动到第一个命中块
+    // 滚动到第一个命中块（不改变右侧面板，保持答案对比）
     const firstEl = $$('.blk.on')[0];
     if (firstEl) {
       setTimeout(() => {
@@ -306,6 +302,8 @@
         $('#textCol').scrollTop += rect.top - colRect.top - 80;
       }, 100);
     }
+
+    // 右侧面板保持答案对比，不自动切换为块详情
   }
 
   function highlightBlock(idx) {
@@ -392,16 +390,44 @@
   // 匹配标准答案
   function matchGolden(query) {
     if (!GOLD) return null;
-    const norm = (s) => String(s || '').replace(/\s+/g, '').replace(/[？?。.]$/, '');
+    const norm = (s) => String(s || '').replace(/\s+/g, '').replace(/[？?。.，,、]/g, '');
     const q = norm(query);
-    return GOLD.find(g => norm(g.q) === q) || null;
+    // 先尝试精确匹配（去标点后相等）
+    let g = GOLD.find(x => norm(x.q) === q);
+    if (g) return g;
+    // 再尝试包含匹配：题库问题包含用户输入，或用户输入包含题库问题
+    g = GOLD.find(x => {
+      const nq = norm(x.q);
+      return nq.includes(q) || q.includes(nq);
+    });
+    return g || null;
   }
 
   // 渲染答案对比卡
   function renderAnswer(g) {
     const panel = $('#panelBd');
     if (!g) {
-      panel.innerHTML = '<div class="note">未找到标准答案对比</div>';
+      panel.innerHTML = `
+        <div class="row"><span class="k">状态</span><span class="v" style="color:var(--dim)">暂无标准答案</span></div>
+        <div style="border-top:1px solid var(--line);padding-top:6px;margin-top:6px">
+          <span class="k">说明</span>
+          <div style="font-size:10px;color:var(--dim);line-height:1.6">该问题不在15道评测题库中，无法与标准答案对比。<br>可尝试：2024年营业收入、2024年净利润、2024年经营现金流净额等。</div>
+        </div>
+        <div style="border-top:1px solid var(--line);padding-top:6px;margin-top:6px">
+          <span class="k">系统回答</span>
+          <div class="answer-card">
+            <div class="head">
+              <span class="title">Top-${Math.min(5, (S.top||[]).length)} 块抽取</span>
+              <span class="badge bad">无标准答案</span>
+            </div>
+            <div class="body">
+              <span class="sys">${esc((S.answer && S.answer.text) || '无答案')}</span>
+              <div class="meta">来源块 #${(S.answer && S.answer.rank) || 1} · ${(S.answer && S.answer.source) || ''}</div>
+            </div>
+          </div>
+        </div>
+      `;
+      $('#panelHd').innerHTML = `<span class="tid">答案对比（无标准）</span><span class="close" title="关闭">✕</span>`;
       return;
     }
     const sysText = (S.answer && S.answer.text) || '无答案';
@@ -467,11 +493,16 @@
 
   $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#run').click(); });
 
-  $('#method').addEventListener('change', (e) => {
+  $('#method').addEventListener('change', async (e) => {
     loadPool(e.target.value);
     S = null;
     renderText();
-    $('#panelBd').innerHTML = '<div class="note">切换切法后请重新查询</div>';
+    const q = $('#q').value.trim();
+    if (q) {
+      $('#run').click(); // 自动运行当前问题
+    } else {
+      $('#panelBd').innerHTML = '<div class="note">切换切法后请重新查询</div>';
+    }
   });
 
   $('#toggleArcs').addEventListener('click', () => {
@@ -486,10 +517,20 @@
     }
   });
 
-  // Initialize
-  $('#q').value = '2024年营业收入是多少';
-  loadPool();
-  loadGolden();
+  // Initialize：先加载池和 golden 题库，都就绪后预填第一个问题并自动运行
+  let poolReady = false;
+  let goldenReady = false;
+  function tryAutoRun() {
+    if (!poolReady || !goldenReady) return;
+    if (GOLD && GOLD.length > 0) {
+      $('#q').value = GOLD[0].q;
+      $('#run').click();
+    } else {
+      $('#q').value = '2024年营业收入是多少';
+    }
+  }
+  loadPool().then(() => { poolReady = true; tryAutoRun(); });
+  loadGolden().then(() => { goldenReady = true; tryAutoRun(); });
 </script>
 </body>
 </html>

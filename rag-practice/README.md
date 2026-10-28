@@ -13,7 +13,8 @@ npm test           # 验证门禁（语法 + 单测 + Q01 口径回归 + recur 1
 
 浏览器打开 **http://localhost:8080/rag-dash.html**（评测面板）、
 **http://localhost:8080/viz.html**（召回可视化：问句词 → 命中块弧线、块正文抽屉、分数分布）、
-或 **http://localhost:8080/brief.html**（一页说明：可直接打印 / 存 PDF，A4 单页）
+**http://localhost:8080/brief.html**（一页说明：可直接打印 / 存 PDF，A4 单页）或
+**http://localhost:8080/chunks.html**（全文切分浏览：六切法对照、块边界/字数/标题全文展示、词→块窄缝连线）
 
 ## 架构
 
@@ -29,6 +30,7 @@ npm test           # 验证门禁（语法 + 单测 + Q01 口径回归 + recur 1
 | ④ 重排 | 可选 rerank 模型精排 |
 | ⑤ 组装 | 取 top-K 块，按年份/口径过滤后抽取答案段 |
 | ⑥ 答案 | 句级/行级/整块三种抽取模式 |
+| ⑦ 浏览 | chunks.html · 全文切分浏览页，六切法切换、块边界/字数/标题 inline、词→块窄缝连线 |
 
 ## 目录结构
 
@@ -38,6 +40,7 @@ rag-practice/
 ├── rag-dash.html       # 仪表盘前端
 ├── viz.html            # 块可视化（词→块弧线 / 正文抽屉 / 分数分布 / 答案来源标注）
 ├── brief.html          # 一页说明（执行摘要，A4 单页，可直接打印/存 PDF）
+├── chunks.html         # 全文切分浏览页（六切法对照、块边界/字数/标题全文展示、词→块窄缝连线）
 ├── chart.min.js        # 图表库
 ├── package.json
 ├── eval/
