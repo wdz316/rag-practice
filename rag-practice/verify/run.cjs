@@ -202,9 +202,34 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     eq(Object.keys(S.METHODS).length, 6, 'METHODS 数量');
     ok(S.POOLS.moutai.chunkRule.includes('6切分方法'), 'moutai.chunkRule 仍写着非 6 种切法');
   });
-  check('三个页面都在静态白名单内（仪表盘 / 追踪页 / 一页说明）', () => {
-    for (const page of ['rag-dash.html', 'viz.html', 'brief.html']) {
+  check('五个页面都在静态白名单内（仪表盘 / 追踪 / 一页说明 / 全文切分 / 方案工作台）', () => {
+    for (const page of ['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html']) {
       ok(new RegExp(`'${page.replace('.', '\\.')}'`).test(src), `${page} 不在 allow 白名单`);
+    }
+  });
+  check('方案工作台：四步结构 + 5 种可用路线 + 自定义评测集', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'planner.html'), 'utf8');
+    for (const id of ['step1', 'step2', 'step3', 'step4']) {
+      ok(html.includes(`id="${id}"`), `缺少 ${id}`);
+    }
+    ok(html.includes('识别后写 MD'), '缺少「识别后写 MD」路线');
+    ok((html.match(/status: 'ready'/g) || []).length >= 5, '可用路线少于 5 种');
+    ok(html.includes("status: 'planned'"), 'GraphRAG 路线图占位缺失');
+    ok(html.includes('localStorage'), '方案没有本地持久化');
+    ok(html.includes('/api/eval') && html.includes('/api/search'), '评测/检索接口未接入');
+    ok(html.includes('parseCustom') && html.includes('自定义'), '自定义评测集缺失');
+    ok(html.includes('new Chart'), '方案对比图表缺失');
+  });
+  check('planner.html 内联脚本语法', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'planner.html'), 'utf8');
+    const m = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    ok(m.length > 0, '没有内联脚本');
+    const tmp = path.join(require('os').tmpdir(), 'rag_planner_inline.js');
+    fs.writeFileSync(tmp, m[m.length - 1][1]);
+    try {
+      execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });
+    } finally {
+      try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
     }
   });
   check('六个池：向量数与块数一致', () => {

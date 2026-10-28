@@ -795,13 +795,13 @@ const server = http.createServer(async (req, res) => {
           for (const it of golden) {
             try {
               const r = await computeSearch({ query: it.q, topK, alpha, metric, pool, method, mode: modes[0], rerank });
-              perQ.push({ it, top: r.top, sv: Math.max(0, ...r.top.map((h) => h.sv)), err: null });
-            } catch (e) { perQ.push({ it, top: [], sv: 0, err: e.message }); }
+              perQ.push({ it, top: r.top, sv: Math.max(0, ...r.top.map((h) => h.sv)), ms: r.ms, err: null });
+            } catch (e) { perQ.push({ it, top: [], sv: 0, ms: 0, err: e.message }); }
             if (onStep) onStep();
             await new Promise((r) => setImmediate(r)); // 让出事件循环：否则同步计算把 /api/job 轮询全堵到评测结束，进度条不动
           }
           for (const mode of modes) {
-            const rows = perQ.map(({ it, top, sv, err }) => {
+            const rows = perQ.map(({ it, top, sv, err, ms }) => {
               let hitRank = 0, ansOk = false, ansLen = 0, said;
               try {
                 if (err) throw new Error(err);
@@ -813,7 +813,7 @@ const server = http.createServer(async (req, res) => {
                 if (it.reject) { ansOk = !!ans.fallback; hitRank = 0; } // 无答案题没有可命中的原文，不计入检索命中
                 else { const ri = texts.findIndex((t) => gs.some((g) => t.includes(g))); hitRank = ri >= 0 ? ri + 1 : 0; ansOk = !ans.fallback && gs.some((g) => nm(ans.text).includes(g)); }
               } catch (e) { said = 'ERR:' + e.message; }
-              return { id: it.id, q: it.q, hitRank, ansOk, ansLen, sv, said, reject: !!it.reject };
+              return { id: it.id, q: it.q, hitRank, ansOk, ansLen, sv, ms, said, reject: !!it.reject };
             });
             const n = rows.length, pct = (x) => Math.round((x / n) * 100);
             // 检索指标(Hit@1/Hit@K/MRR)只在「有标准答案」的题上算：无答案题没有可命中的原文，
@@ -828,6 +828,7 @@ const server = http.createServer(async (req, res) => {
               ansAcc: pct(rows.filter((r) => r.ansOk).length),
               shortAcc: pct(rows.filter((r) => r.ansOk && r.ansLen <= 150).length),
               avgLen: Math.round(rows.reduce((a, r) => a + r.ansLen, 0) / n),
+              avgMs: Math.round(rows.reduce((a, r) => a + (r.ms || 0), 0) / n),
               rows,
             });
           }
@@ -928,7 +929,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ ok: true, id, name, files: files.length, chunks: chunks.length }));
       return;
     }
-    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'chart.min.js']);
+    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html', 'chart.min.js']);
     const name = decodeURIComponent(url.pathname.replace(/^\//, '')) || 'rag-dash.html';
     if (!allow.has(name)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] || 'text/plain', 'Cache-Control': 'no-store' });

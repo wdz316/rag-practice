@@ -1,0 +1,1425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG 方案工作台 · 选型 / 参数 / 方案 / 对比</title>
+<script src="./chart.min.js"></script>
+<style>
+  :root{
+    --bg:#08090B; --panel:#0F1114; --panel2:#13161A; --panel3:#171B20;
+    --line:rgba(255,255,255,.075); --line2:rgba(255,255,255,.14);
+    --txt:#E9EBEF; --dim:#8B909A; --dim2:#7E8590;
+    --cyan:#A8C7FA; --amber:#E0B47A; --mag:#C9A7FF; --green:#7ED0A7; --red:#F08A8A;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+    --sans:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    --r:14px; --r-sm:9px; --r-xs:6px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 var(--sans);
+    background-image:radial-gradient(900px 500px at 12% -8%,rgba(168,199,250,.09),transparent 60%),
+                     radial-gradient(700px 460px at 92% 0%,rgba(201,167,255,.06),transparent 55%);
+    background-attachment:fixed}
+  a{color:var(--cyan);text-decoration:none}
+  button,input,select,textarea{font:inherit}
+  button{cursor:pointer}
+  .mono{font-family:var(--mono)}
+
+  /* ---------- top ---------- */
+  .top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:20px;
+    padding:10px 24px;border-bottom:1px solid var(--line);
+    background:rgba(8,9,11,.86);backdrop-filter:blur(12px);flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+    font:800 11px var(--mono);letter-spacing:.08em;color:#08090B;
+    background:linear-gradient(135deg,var(--cyan),var(--mag));flex:0 0 auto}
+  .brand b{display:block;font-size:13px;letter-spacing:.02em}
+  .brand small{display:block;font-size:10px;color:var(--dim);margin-top:1px}
+  .top nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+  .top nav a{font-size:12px;color:var(--dim);padding:6px 10px;border-radius:999px;border:1px solid transparent}
+  .top nav a:hover{color:var(--txt);background:rgba(255,255,255,.05)}
+  .top nav a.on{color:var(--cyan);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
+  .pool{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--dim);
+    padding:5px 10px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
+  .pool i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+
+  main{max-width:1240px;margin:0 auto;padding:26px 24px 90px}
+
+  /* ---------- hero ---------- */
+  .hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr);gap:34px;
+    align-items:end;padding:12px 0 30px}
+  .kicker{font:700 10px var(--mono);letter-spacing:.2em;color:var(--cyan);margin-bottom:12px}
+  .hero h1{font-size:clamp(26px,3.5vw,42px);line-height:1.12;letter-spacing:-.035em;margin:0 0 14px;font-weight:720}
+  .hero h1 em{font-style:normal;color:var(--cyan)}
+  .hero p{max-width:660px;margin:0;color:var(--dim);font-size:13.5px;line-height:1.75}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;border-top:1px solid var(--line);padding-top:16px}
+  .steps div{display:flex;flex-direction:column;gap:4px}
+  .steps b{font:700 11px var(--mono);color:var(--amber)}
+  .steps span{font-size:11px;color:var(--dim)}
+
+  /* ---------- section ---------- */
+  .sec{border:1px solid var(--line);border-radius:var(--r);background:linear-gradient(180deg,var(--panel),#0C0E11);
+    padding:22px 24px 24px;margin:0 0 18px;scroll-margin-top:78px}
+  .sec-head{display:flex;align-items:flex-start;gap:14px;padding-bottom:16px;margin-bottom:18px;
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .sec-head .num{font:700 11px var(--mono);color:var(--amber);border:1px solid rgba(224,180,122,.35);
+    background:rgba(224,180,122,.07);border-radius:6px;padding:4px 7px;margin-top:1px}
+  .sec-head h2{font-size:17px;margin:0;letter-spacing:-.01em}
+  .sec-head p{margin:3px 0 0;color:var(--dim);font-size:12px;max-width:760px}
+  .sec-head .side{margin-left:auto;font:10px var(--mono);color:var(--dim2);white-space:nowrap;padding-top:5px}
+
+  /* ---------- type cards ---------- */
+  .type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:10px}
+  .type-card{text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);
+    padding:15px 16px 14px;color:var(--txt);transition:border-color .16s,background .16s,transform .16s;
+    position:relative;overflow:hidden;min-height:172px;display:flex;flex-direction:column;gap:7px}
+  .type-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:transparent}
+  .type-card:hover{border-color:var(--line2);background:var(--panel3);transform:translateY(-1px)}
+  .type-card.sel{border-color:rgba(168,199,250,.55);background:rgba(168,199,250,.07)}
+  .type-card.sel::before{background:var(--cyan)}
+  .type-card.planned{opacity:.55;cursor:not-allowed}
+  .type-card.planned:hover{transform:none;border-color:var(--line);background:var(--panel2)}
+  .tc-top{display:flex;align-items:center;gap:8px}
+  .tc-icon{font:700 15px var(--mono);color:var(--cyan);width:26px;height:26px;border-radius:6px;
+    display:grid;place-items:center;background:rgba(168,199,250,.1);border:1px solid rgba(168,199,250,.2)}
+  .type-card:nth-child(2) .tc-icon{color:var(--amber);background:rgba(224,180,122,.1);border-color:rgba(224,180,122,.22)}
+  .type-card:nth-child(3) .tc-icon{color:var(--mag);background:rgba(201,167,255,.1);border-color:rgba(201,167,255,.22)}
+  .tc-status{margin-left:auto;font:9px var(--mono);padding:2px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--dim)}
+  .tc-status.ready{color:var(--green);border-color:rgba(126,208,167,.3);background:rgba(126,208,167,.07)}
+  .tc-status.plan{color:var(--amber);border-color:rgba(224,180,122,.3);background:rgba(224,180,122,.07)}
+  .tc-name{font-size:14px;font-weight:700;letter-spacing:-.01em;margin-top:4px}
+  .tc-en{font:9px var(--mono);color:var(--dim2);letter-spacing:.05em;text-transform:uppercase}
+  .tc-desc{font-size:11.5px;line-height:1.65;color:var(--dim);margin:2px 0 0}
+  .tc-fit{font-size:10.5px;color:var(--amber);margin-top:auto;padding-top:6px}
+  .tc-fit span{color:var(--dim2)}
+  .tc-tags{display:flex;gap:5px;flex-wrap:wrap}
+  .tc-tags span{font:9px var(--mono);color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+
+  /* ---------- form ---------- */
+  .cfg-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,.75fr);gap:26px;border:0;padding:0;margin:0;min-width:0}
+  .cfg-grid:disabled{opacity:.4}
+  .lock-note{display:none;align-items:center;gap:8px;color:var(--dim);font-size:12px;
+    border:1px dashed var(--line2);border-radius:var(--r-sm);padding:12px 14px;margin-bottom:12px}
+  .lock-note.show{display:flex}
+  .lock-note b{color:var(--amber);font-weight:600}
+  .type-banner{border:1px solid rgba(168,199,250,.18);background:rgba(168,199,250,.05);
+    border-radius:var(--r-sm);padding:12px 14px;margin:0 0 18px}
+  .type-banner .tb-name{font-size:13px;font-weight:700;color:var(--cyan);display:flex;align-items:center;gap:8px}
+  .type-banner p{margin:4px 0 0;font-size:11.5px;color:var(--dim);line-height:1.65}
+  .type-banner .tb-note{margin-top:6px;font-size:10.5px;color:var(--amber)}
+  .field{display:grid;grid-template-columns:96px minmax(0,1fr);gap:5px 16px;align-items:start;margin:0 0 16px}
+  .field>label,.field>.flabel{font-size:12px;font-weight:650;color:var(--dim);padding-top:8px}
+  .ctl{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+  select,input[type=text],textarea{background:#0B0D10;border:1px solid var(--line2);border-radius:var(--r-xs);
+    color:var(--txt);padding:8px 10px;outline:0;transition:border-color .15s}
+  select{min-width:240px;max-width:100%}
+  select:focus,input[type=text]:focus,textarea:focus{border-color:rgba(168,199,250,.55)}
+  select:disabled{color:var(--dim2);cursor:not-allowed}
+  input[type=range]{accent-color:var(--cyan);width:200px;max-width:100%}
+  output{font:700 12px var(--mono);color:var(--cyan);min-width:34px;text-align:right}
+  .scale{font:9px var(--mono);color:var(--dim2)}
+  .fhint{grid-column:2;margin:0;font-size:10.5px;color:var(--dim2);line-height:1.55}
+  .seg{border:1px solid var(--line2);background:#0B0D10;color:var(--dim);border-radius:999px;
+    padding:6px 12px;font-size:11.5px;transition:all .15s}
+  .seg:hover{color:var(--txt);border-color:var(--dim)}
+  .seg.on{color:#08090B;background:var(--cyan);border-color:var(--cyan);font-weight:700}
+  .check{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--dim);cursor:pointer;user-select:none}
+  .check input{accent-color:var(--cyan);margin:0}
+  .check.disabled{opacity:.55;cursor:not-allowed}
+
+  /* ---------- summary ---------- */
+  .summary{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);
+    padding:16px;align-self:start;position:sticky;top:82px}
+  .sum-head{font:700 10px var(--mono);letter-spacing:.14em;color:var(--amber);margin-bottom:12px}
+  .summary dl{margin:0 0 16px;display:grid;gap:7px}
+  .summary dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+  .summary dt{font-size:11px;color:var(--dim2)}
+  .summary dd{margin:0;font:11px var(--mono);color:var(--txt);text-align:right}
+  .sum-label{display:block;font-size:11px;color:var(--dim);margin:0 0 5px}
+  .summary input[type=text]{width:100%;margin-bottom:9px}
+  .btn{border:1px solid var(--line2);background:var(--panel3);color:var(--txt);border-radius:var(--r-xs);
+    padding:7px 11px;font-size:11.5px;transition:all .15s;white-space:nowrap}
+  .btn:hover{border-color:var(--dim);background:#1D2228}
+  .btn.primary{background:var(--cyan);border-color:var(--cyan);color:#08090B;font-weight:700}
+  .btn.primary:hover{background:#BFD5FC;border-color:#BFD5FC}
+  .btn.ghost{background:transparent}
+  .btn.danger:hover{color:var(--red);border-color:rgba(240,138,138,.5)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.wide{width:100%;padding:9px 12px}
+  .sum-note{margin:9px 0 0;font-size:10px;color:var(--dim2);line-height:1.55}
+
+  /* ---------- plans ---------- */
+  .plan-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .plan-toolbar .grow{margin-left:auto;display:flex;gap:6px}
+  .plan-count{font-size:11px;color:var(--dim)}
+  .plan-count b{color:var(--cyan);font-family:var(--mono)}
+  .plan-list{display:grid;gap:8px}
+  .plan-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;
+    border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:11px 13px}
+  .plan-row.sel{border-color:rgba(168,199,250,.32);background:rgba(168,199,250,.045)}
+  .plan-row input[type=checkbox]{accent-color:var(--cyan);width:15px;height:15px;margin:0}
+  .plan-name{font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .plan-meta{font:10px var(--mono);color:var(--dim2);margin-top:2px}
+  .plan-metrics{font-size:10.5px;color:var(--dim);margin-top:4px}
+  .plan-metrics b{color:var(--green);font-weight:650}
+  .plan-metrics .warn{color:var(--amber)}
+  .plan-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+  .plan-actions .btn{padding:5px 8px;font-size:10.5px}
+  .badge{font:9px var(--mono);padding:1px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--dim);white-space:nowrap}
+  .badge.demo{color:var(--mag);border-color:rgba(201,167,255,.3);background:rgba(201,167,255,.07)}
+  .badge.rec{color:var(--green);border-color:rgba(126,208,167,.3);background:rgba(126,208,167,.08)}
+  .badge.run{color:var(--amber);border-color:rgba(224,180,122,.3);background:rgba(224,180,122,.08)}
+  .badge.err{color:var(--red);border-color:rgba(240,138,138,.3);background:rgba(240,138,138,.08)}
+  .empty-plan{border:1px dashed var(--line2);border-radius:var(--r-sm);padding:26px;text-align:center;color:var(--dim);font-size:12px}
+  .empty-plan .btn{margin-top:10px}
+
+  /* ---------- eval ---------- */
+  .eval-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .eval-src{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .eval-src .lbl{font-size:11px;color:var(--dim2);margin-right:2px}
+  .eval-info{font-size:10.5px;color:var(--dim2)}
+  .eval-bar .run{margin-left:auto}
+  .custom-box{margin:0 0 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:12px}
+  .custom-box textarea{width:100%;min-height:110px;resize:vertical;font:11px/1.65 var(--mono);color:var(--txt)}
+  .custom-box .chint{margin:7px 0 0;font-size:10px;color:var(--dim2);line-height:1.6}
+  .golden-box{margin:0 0 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);
+    padding:10px 12px;max-height:200px;overflow:auto}
+  .golden-box .gq{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;font-size:10.5px;
+    padding:4px 0;border-bottom:1px dashed var(--line);align-items:baseline}
+  .golden-box .gq:last-child{border-bottom:0}
+  .golden-box .gid{font:9px var(--mono);color:var(--amber)}
+  .golden-box .gg{font:10px var(--mono);color:var(--green);text-align:right;max-width:340px;white-space:normal}
+  .progress-wrap{display:none;align-items:center;gap:10px;margin:0 0 14px}
+  .progress-wrap.show{display:flex}
+  .progress{height:6px;background:rgba(255,255,255,.07);border-radius:999px;overflow:hidden;flex:1;max-width:420px}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--mag));transition:width .25s}
+  .progress-txt{font:10px var(--mono);color:var(--dim)}
+  .hidden{display:none!important}
+
+  /* ---------- metrics ---------- */
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:0 0 16px}
+  .metric{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:11px 13px}
+  .metric .mk{font-size:10px;color:var(--dim2);font-weight:600}
+  .metric .mv{font:700 22px/1.2 var(--mono);letter-spacing:-.03em;color:var(--cyan);margin:3px 0 1px}
+  .metric .mp{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metric.amber .mv{color:var(--amber)}
+  .metric.mag .mv{color:var(--mag)}
+  .metric.green .mv{color:var(--green)}
+  .compare-note{font-size:11px;color:var(--dim);border-left:2px solid var(--amber);padding:4px 0 4px 10px;margin:0 0 16px}
+  .compare-note b{color:var(--txt)}
+
+  /* ---------- charts ---------- */
+  .charts{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr);gap:12px;margin:0 0 16px}
+  .chart-box{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:13px 14px}
+  .chart-box h3{font-size:11px;color:var(--dim);margin:0 0 10px;font-weight:650}
+  .chart-box h3 span{font:9px var(--mono);color:var(--dim2);font-weight:400;margin-left:6px}
+  .chart-canvas{position:relative;height:260px}
+  .chart-empty{height:260px;display:grid;place-items:center;color:var(--dim2);font-size:11px;text-align:center;padding:20px}
+
+  /* ---------- table ---------- */
+  .tblwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-sm)}
+  table{width:100%;border-collapse:collapse;font-size:11.5px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+  thead th{background:var(--panel2);color:var(--dim2);font:600 9.5px var(--mono);letter-spacing:.05em;position:sticky;top:0;z-index:1}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:rgba(255,255,255,.018)}
+  td.name{white-space:normal;max-width:230px;font-weight:600}
+  td.p{font-family:var(--mono);color:var(--dim)}
+  td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .t-ok{color:var(--green);font-weight:700}
+  .t-warn{color:var(--amber)}
+  .t-dim{color:var(--dim2)}
+  .t-fail{color:var(--red)}
+  .tbl-empty{display:none;border:1px dashed var(--line2);border-radius:var(--r-sm);padding:28px;text-align:center;color:var(--dim2);font-size:11.5px}
+  .tbl-empty.show{display:block}
+
+  footer{max-width:1240px;margin:0 auto;padding:0 24px 40px;color:var(--dim2);font-size:10px;line-height:1.7}
+  footer b{color:var(--dim)}
+
+  /* ---------- toast ---------- */
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:99;
+    background:#1B2026;border:1px solid var(--line2);color:var(--txt);border-radius:999px;
+    padding:8px 16px;font-size:12px;box-shadow:0 12px 36px rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100vw - 40px)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:980px){
+    .hero{grid-template-columns:1fr;gap:20px;align-items:start}
+    .steps{max-width:440px}
+    .cfg-grid{grid-template-columns:1fr}
+    .summary{position:static}
+    .charts{grid-template-columns:1fr}
+  }
+  @media (max-width:680px){
+    .top{padding:9px 14px;gap:10px}
+    .top nav{order:3;width:100%;margin-left:0;overflow:auto;flex-wrap:nowrap}
+    .pool{margin-left:auto}
+    main{padding:18px 12px 60px}
+    .sec{padding:16px 14px 18px}
+    .sec-head .side{display:none}
+    .type-grid{grid-template-columns:1fr}
+    .field{grid-template-columns:1fr;gap:5px}
+    .fhint{grid-column:1}
+    .field>label,.field>.flabel{padding-top:0}
+    .plan-row{grid-template-columns:24px minmax(0,1fr);gap:8px}
+    .plan-actions{grid-column:1/-1;justify-content:flex-start;padding-left:32px}
+    .eval-bar .run{margin-left:0;width:100%}
+    .metrics{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">RAG</div>
+    <div><b>方案工作台</b><small>选路线 · 调参数 · 存方案 · 横向对比</small></div>
+  </div>
+  <nav>
+    <a class="on" href="planner.html">方案设计</a>
+    <a href="chunks.html">全文切分</a>
+    <a href="viz.html">检索追踪</a>
+    <a href="brief.html">一页说明</a>
+  </nav>
+  <div class="pool"><i></i>茅台 2024 年报 · 本地推理</div>
+</header>
+
+<main>
+  <section class="hero">
+    <div>
+      <div class="kicker">RAG ARCHITECTURE PLANNER</div>
+      <h1>先选一条路线，再把它调成<em>可对比的方案</em></h1>
+      <p>不同类型的 RAG 不是同一组旋钮。这里把「文档怎么进、块怎么切、怎么召回、怎么作答」收成 5 种可用路线；每种路线只暴露相关参数，保存后在同一个评测集上横向比较。评测集可以换成你自己的题。</p>
+    </div>
+    <div class="steps">
+      <div><b>01</b><span>选类型</span></div>
+      <div><b>02</b><span>调参数</span></div>
+      <div><b>03</b><span>存方案</span></div>
+      <div><b>04</b><span>看对比</span></div>
+    </div>
+  </section>
+
+  <!-- 01 类型 -->
+  <section class="sec" id="step1">
+    <div class="sec-head">
+      <span class="num">01</span>
+      <div>
+        <h2>选择 RAG 类型</h2>
+        <p>路线决定「文档怎么进来、块怎么组织」。选中后，02 的参数面板只显示这条路线的关键旋钮。</p>
+      </div>
+      <span class="side">5 种已接入 · 1 种路线图</span>
+    </div>
+    <div class="type-grid" id="typeGrid"></div>
+  </section>
+
+  <!-- 02 参数 -->
+  <section class="sec" id="step2">
+    <div class="sec-head">
+      <span class="num">02</span>
+      <div>
+        <h2>参数设定</h2>
+        <p>同一套底层检索器，不同路线给出不同默认值。切法、融合权重、答案粒度都会影响最终得分。</p>
+      </div>
+      <span class="side" id="paramSide">未选择类型</span>
+    </div>
+    <div class="lock-note show" id="lockNote"><b>先选类型</b> 在 01 里点一张卡片，这里才会展开。</div>
+    <fieldset class="cfg-grid" id="cfgFieldset" disabled>
+      <div class="cfg-form">
+        <div class="type-banner" id="typeBanner"></div>
+
+        <div class="field">
+          <label for="method">切分方法</label>
+          <div class="ctl">
+            <select id="method"></select>
+          </div>
+          <p class="fhint" id="methodHint">决定块的大小与边界。</p>
+        </div>
+
+        <div class="field">
+          <label for="alpha">融合权重 α</label>
+          <div class="ctl">
+            <input id="alpha" type="range" min="0" max="1" step="0.05" value="0.5">
+            <output id="alphaVal">0.50</output>
+            <span class="scale">0 关键词</span><span class="scale">1 向量</span>
+          </div>
+          <p class="fhint" id="alphaHint">关键词与向量分数的配比；0.5 是常用折中。</p>
+        </div>
+
+        <div class="field">
+          <label for="topK">召回数量</label>
+          <div class="ctl">
+            <input id="topK" type="range" min="1" max="10" step="1" value="5">
+            <output id="topKVal">5</output>
+            <span class="scale">块</span>
+          </div>
+          <p class="fhint" id="topKHint">送给抽取器的候选块数量。越大越不容易漏，但上下文更长。</p>
+        </div>
+
+        <div class="field">
+          <span class="flabel">答案模式</span>
+          <div class="ctl" id="modeGroup"></div>
+          <p class="fhint" id="modeHint">决定从命中块里取整块、整行还是一句。</p>
+        </div>
+
+        <div class="field">
+          <span class="flabel">二段重排</span>
+          <div class="ctl">
+            <label class="check" id="rerankWrap"><input type="checkbox" id="rerank"> 启用交叉编码器重排</label>
+          </div>
+          <p class="fhint" id="rerankHint">默认关闭。开启后更慢，且在本项目的茅台评测里并不总是更好。</p>
+        </div>
+      </div>
+
+      <aside class="summary">
+        <div class="sum-head">CURRENT PLAN</div>
+        <dl id="cfgSummary"></dl>
+        <label class="sum-label" for="planName">方案名称</label>
+        <input id="planName" type="text" maxlength="40" placeholder="留空则自动命名" autocomplete="off">
+        <button class="btn primary wide" id="savePlan">保存为方案</button>
+        <p class="sum-note">保存后可在 03 勾选多个方案，到 04 用同一评测集跑分。方案存在本机浏览器。</p>
+      </aside>
+    </fieldset>
+  </section>
+
+  <!-- 03 方案库 -->
+  <section class="sec" id="step3">
+    <div class="sec-head">
+      <span class="num">03</span>
+      <div>
+        <h2>方案库</h2>
+        <p>每个方案 = 一种路线 + 一组参数。可以复制、载入再改、删除；勾选后进入 04 对比。</p>
+      </div>
+      <span class="side" id="planSide">0 个方案</span>
+    </div>
+    <div class="plan-toolbar">
+      <span class="plan-count">已保存 <b id="planCount">0</b> 个 · 已选 <b id="pickCount">0</b> 个</span>
+      <div class="grow">
+        <button class="btn ghost" id="selectAll">全选</button>
+        <button class="btn ghost" id="selectNone">全不选</button>
+      </div>
+    </div>
+    <div class="plan-list" id="planList"></div>
+  </section>
+
+  <!-- 04 对比 -->
+  <section class="sec" id="step4">
+    <div class="sec-head">
+      <span class="num">04</span>
+      <div>
+        <h2>方案对比</h2>
+        <p>勾选的方案在同一评测集上重跑。内置题库是 15 题；也可以切到自定义题，填你自己的问题和标准答案。</p>
+      </div>
+      <span class="side" id="cmpSide">等待评测</span>
+    </div>
+
+    <div class="eval-bar">
+      <div class="eval-src">
+        <span class="lbl">评测集</span>
+        <button class="seg on" data-src="builtin">内置题库</button>
+        <button class="seg" data-src="custom">自定义题</button>
+        <span class="eval-info" id="evalInfo">加载中…</span>
+        <button class="btn ghost" id="toggleGolden" type="button">查看题目</button>
+      </div>
+      <button class="btn primary run" id="runEval">运行评测（选中方案）</button>
+    </div>
+
+    <div class="golden-box hidden" id="goldenBox"></div>
+
+    <div class="custom-box hidden" id="customBox">
+      <textarea id="customText" spellcheck="false" placeholder="每行一题：问题 | 标准答案1;标准答案2&#10;无答案的题写：问题 | !拒答"></textarea>
+      <p class="chint">下面是 3 道示例，可直接改成你的题。每行一题，用 <b>|</b> 分隔问题和答案；多个可接受答案用 <b>;</b> 分隔；应拒答的题写 <b>!拒答</b>。内容只存在本机浏览器。</p>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress"><i id="progressBar"></i></div>
+      <span class="progress-txt" id="progressTxt">准备中…</span>
+    </div>
+
+    <div class="metrics" id="bestCards"></div>
+    <p class="compare-note" id="compareNote">勾选 03 里的方案，然后点「运行评测」。</p>
+
+    <div class="charts" id="charts">
+      <div class="chart-box">
+        <h3>质量指标 <span>答对率 / Hit@1 / MRR</span></h3>
+        <div class="chart-canvas"><canvas id="barChart"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <h3>答对率 × 平均答案字数 <span>左上更好</span></h3>
+        <div class="chart-canvas"><canvas id="scatterChart"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-empty" id="chartEmpty">评测后在这里显示两个对比图：质量指标柱状图，以及「答对率 × 平均答案字数」散点图。</div>
+
+    <div class="tblwrap">
+      <table id="cmpTable">
+        <thead>
+          <tr>
+            <th>方案</th><th>类型</th><th>参数</th><th>答对率</th><th>Hit@1</th><th>MRR</th><th>平均字数</th><th>单题耗时</th><th>状态</th>
+          </tr>
+        </thead>
+        <tbody id="cmpBody"></tbody>
+      </table>
+    </div>
+    <div class="tbl-empty" id="tblEmpty">还没有可对比的数据。先保存或勾选方案，再运行评测。</div>
+  </section>
+</main>
+
+<footer>
+  <b>说明：</b>本页只调用本地 <span class="mono">/api/eval</span> 与 <span class="mono">/api/search</span>，不上传文档或问题。方案与自定义题保存在浏览器 <span class="mono">localStorage</span>；换浏览器/清缓存会丢失。
+  评测指标口径与 <span class="mono">eval/run_eval.cjs</span> 一致：答对率含拒答题，Hit@1 / MRR 只在有标准答案的题上计算；单题耗时为服务端检索 + 抽取的计算时间。
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+  const METHODS = {
+    fixed500: { label: 'fixed500 · 定长 500 字', short: 'fixed500', desc: '按固定字数切，快，但可能从句中切断。适合做基线。' },
+    para:     { label: 'para · 自然段', short: 'para', desc: '按作者原有段落切，一段一块；段落很长时会超长。' },
+    recur:    { label: 'recur · 递归切分', short: 'recur', desc: '按段落 → 句子 → 分号逐级拆，尽量不断句。本项目默认。' },
+    punct:    { label: 'punct · 标点边界', short: 'punct', desc: '按句号断句，块长保持在 300–600 字；容易把标签行和数值行拆开。' },
+    struct:   { label: 'struct · 文档结构', short: 'struct', desc: '标题 + 段落成块，每块前面带章节标题，像每页盖公章。' },
+    child:    { label: 'child · 父子块', short: 'child', desc: '200 字子块负责检索，命中后返回所属父段；定位准、给料全。' }
+  };
+
+  const MODES = {
+    chunk:    { label: '整块', desc: '返回命中块全文。最稳，但答案最长。' },
+    line:     { label: '整行', desc: '在命中块里挑最像答案的一行，适合表格数字。' },
+    sentence: { label: '整句', desc: '挑最像答案的一句，长度和可读性折中。' }
+  };
+
+  const TYPES = [
+    {
+      id: 'classic', name: '传统向量 RAG', en: 'Vanilla Vector RAG', icon: '▤', status: 'ready',
+      desc: '定长切块 → 向量化 → Top-K 召回 → 抽取作答。最通用、最好解释的基线。',
+      fit: '通用问答 / 快速上线 / 需要可解释基线',
+      defaults: { method: 'fixed500', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+      note: '默认用 fixed500 作为「朴素基线」；把切法改成 recur 就能看到切分质量的影响。'
+    },
+    {
+      id: 'md', name: '识别后写 MD（结构化 RAG）', en: 'Parse → Markdown', icon: '⌗', status: 'ready',
+      desc: '把文档整理成带标题层级的 Markdown，再按章节/段落切块；块首保留标题，表格整表保留。',
+      fit: '年报 / 制度 / 手册等强结构长文档',
+      defaults: { method: 'struct', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+      lockMethod: 'struct',
+      note: '当前用 struct 切法模拟：标题 + 段落成块；上游 OCR / 版面还原尚未接入。'
+    },
+    {
+      id: 'parent', name: '父子块 RAG', en: 'Small-to-Big', icon: '⧉', status: 'ready',
+      desc: '用小而准的子块检索，命中后回溯所属整段作为上下文，兼顾定位准和给料全。',
+      fit: '答案需要上下文 / 长段落多的文档',
+      defaults: { method: 'child', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+      lockMethod: 'child',
+      note: '子块只用于检索；展示、计费与答案都按父段。'
+    },
+    {
+      id: 'hybrid', name: '混合检索 RAG', en: 'Hybrid BM25 + Vector', icon: '⇄', status: 'ready',
+      desc: '关键词 IDF 与向量语义分加权融合，α 控制两者配比；专有名词、数字、缩写更稳。',
+      fit: '财报数字 / 专有名词 / 缩写多的语料',
+      defaults: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+      note: 'α=0 纯关键词，α=1 纯向量。0.5 是通用基线；数字型问题可试 0.3。'
+    },
+    {
+      id: 'rerank', name: '二段重排 RAG', en: 'Retrieve → Cross-Encoder Rerank', icon: '⇅', status: 'ready',
+      desc: '先双塔召回 Top-K，再用交叉编码器逐条重排；精度上限更高，但更慢、也更贵。',
+      fit: '召回够但 Top1 不稳 / 可接受延迟',
+      defaults: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', rerank: true },
+      lockRerank: true,
+      note: '实测在茅台 15 题上重排会降 Hit@1（13→9），默认不作为推荐；留作对照方案。'
+    },
+    {
+      id: 'graph', name: 'GraphRAG / 图谱 RAG', en: 'Entity Graph + Community', icon: '◈', status: 'planned',
+      desc: '抽实体与关系建图，按社区摘要回答跨段、跨文档问题。',
+      fit: '多跳关系 / 跨文档归纳',
+      defaults: null,
+      note: '后端尚未接入：没有实体抽取与图索引，选中不会产生结果。'
+    }
+  ];
+
+  const LS_PLANS = 'rag_plans_v1';
+  const LS_CUSTOM = 'rag_custom_eval_v1';
+
+  const state = {
+    typeId: null,
+    params: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+    plans: [],
+    selected: new Set(),
+    source: 'builtin',
+    customText: '',
+    golden: [],
+    goldenOpen: false,
+    busy: false,
+    charts: { bar: null, scatter: null }
+  };
+
+  function typeById(id) { return TYPES.find((t) => t.id === id) || null; }
+  function fmtPct(v) { return v == null ? '—' : v + '%'; }
+  function fmtMrr(v) { return v == null ? '—' : Number(v).toFixed(3); }
+  function shortName(s, n) { s = String(s || ''); return s.length > (n || 12) ? s.slice(0, n || 12) + '…' : s; }
+  function norm(s) { return String(s == null ? '' : s).replace(/[\s,，]/g, ''); }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  /* ---------------- 类型 ---------------- */
+  function renderTypes() {
+    $('#typeGrid').innerHTML = TYPES.map((t) => {
+      const sel = state.typeId === t.id;
+      const planned = t.status === 'planned';
+      const tags = t.defaults
+        ? [METHODS[t.defaults.method].short, 'α ' + t.defaults.alpha.toFixed(2), MODES[t.defaults.mode].label, t.defaults.rerank ? 'rerank' : 'no rerank']
+        : ['未接入'];
+      return `
+        <button type="button" class="type-card${sel ? ' sel' : ''}${planned ? ' planned' : ''}"
+          data-type="${t.id}" aria-pressed="${sel ? 'true' : 'false'}" ${planned ? 'disabled' : ''}>
+          <div class="tc-top">
+            <span class="tc-icon">${t.icon}</span>
+            <span class="tc-status ${planned ? 'plan' : 'ready'}">${planned ? '路线图' : '可用'}</span>
+          </div>
+          <div class="tc-name">${esc(t.name)}</div>
+          <div class="tc-en">${esc(t.en)}</div>
+          <p class="tc-desc">${esc(t.desc)}</p>
+          <div class="tc-fit"><span>适用：</span>${esc(t.fit)}</div>
+          <div class="tc-tags">${tags.map((x) => `<span>${esc(x)}</span>`).join('')}</div>
+        </button>`;
+    }).join('');
+  }
+
+  function selectType(id) {
+    if (state.busy) { toast('评测进行中，先等它跑完'); return; }
+    if (state.typeId === id) return;
+    const t = typeById(id);
+    if (!t || t.status === 'planned') { toast('GraphRAG 尚未接入，先选一个可用路线'); return; }
+    state.typeId = id;
+    state.params = Object.assign({}, t.defaults);
+    if (t.lockMethod) state.params.method = t.lockMethod;
+    if (t.lockRerank) state.params.rerank = true;
+    renderTypes();
+    renderForm();
+    renderSummary();
+    $('#cfgFieldset').disabled = false;
+    $('#lockNote').classList.remove('show');
+    $('#paramSide').textContent = t.name;
+  }
+
+  /* ---------------- 参数表单 ---------------- */
+  function renderForm() {
+    const t = typeById(state.typeId);
+    if (!t) return;
+    const p = state.params;
+
+    $('#method').innerHTML = Object.entries(METHODS).map(([k, m]) =>
+      `<option value="${k}"${p.method === k ? ' selected' : ''}>${esc(m.label)}</option>`).join('');
+    $('#method').disabled = !!t.lockMethod;
+
+    $('#methodHint').textContent = METHODS[p.method].desc + (t.lockMethod ? '（该路线锁定此切法）' : '');
+
+    $('#alpha').value = String(p.alpha);
+    $('#alphaVal').textContent = p.alpha.toFixed(2);
+    $('#topK').value = String(p.topK);
+    $('#topKVal').textContent = String(p.topK);
+    $('#rerank').checked = !!p.rerank;
+    $('#rerank').disabled = !!t.lockRerank;
+    $('#rerankWrap').classList.toggle('disabled', !!t.lockRerank);
+
+    $('#modeGroup').innerHTML = Object.entries(MODES).map(([k, m]) =>
+      `<button type="button" class="seg${p.mode === k ? ' on' : ''}" data-mode="${k}" aria-pressed="${p.mode === k ? 'true' : 'false'}">${esc(m.label)}</button>`).join('');
+    $('#modeHint').textContent = MODES[p.mode].desc;
+
+    $('#alphaHint').textContent = p.alpha < 0.35
+      ? '偏关键词：数字、专有名词、缩写更容易精确命中。'
+      : p.alpha > 0.65
+        ? '偏向量：同义改写、口语化问法更容易召回，但数字可能被语义相近的块挤掉。'
+        : '关键词与向量各占一半：通用性最好，也是本项目的基线。';
+
+    $('#topKHint').textContent = p.topK <= 3
+      ? '只给 3 块：上下文最短，但正确块不在前三就答错。'
+      : p.topK >= 8
+        ? '给 8 块以上：召回更稳，但抽取器更容易被长上下文干扰。'
+        : '5 块：召回与上下文的常用折中。';
+
+    $('#rerankHint').textContent = t.lockRerank
+      ? '该路线固定开启重排；在本项目实测中它并不总是优于基线。'
+      : '默认关闭。开启后更慢，且在本项目的茅台评测里并不总是更好。';
+
+    $('#typeBanner').innerHTML = `
+      <div class="tb-name"><span>${t.icon}</span>${esc(t.name)}</div>
+      <p>${esc(t.desc)}</p>
+      <div class="tb-note">${esc(t.note || '')}</div>`;
+  }
+
+  function renderSummary() {
+    const t = typeById(state.typeId);
+    const p = state.params;
+    if (!t) { $('#cfgSummary').innerHTML = '<div><dt>状态</dt><dd>未选择</dd></div>'; return; }
+    const rows = [
+      ['路线', t.name],
+      ['切法', METHODS[p.method].short],
+      ['融合 α', p.alpha.toFixed(2)],
+      ['TopK', String(p.topK)],
+      ['答案模式', MODES[p.mode].label],
+      ['重排', p.rerank ? '开' : '关']
+    ];
+    $('#cfgSummary').innerHTML = rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+  }
+
+  function currentPlanName() {
+    const typed = $('#planName').value.trim();
+    if (typed) return typed;
+    const t = typeById(state.typeId);
+    if (!t) return '未命名方案';
+    return `${t.name} · ${METHODS[state.params.method].short}`;
+  }
+
+  /* ---------------- 方案存取 ---------------- */
+  function demoPlans() {
+    const now = Date.now();
+    return [
+      { id: 'demo_classic', name: '基线 · 传统向量 RAG', typeId: 'classic', demo: true, createdAt: now,
+        params: { method: 'fixed500', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false }, metrics: null },
+      { id: 'demo_md', name: '结构 · MD 识别', typeId: 'md', demo: true, createdAt: now + 1,
+        params: { method: 'struct', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false }, metrics: null },
+      { id: 'demo_hybrid', name: '混合 · recur α0.5', typeId: 'hybrid', demo: true, createdAt: now + 2,
+        params: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false }, metrics: null },
+      { id: 'demo_keyword', name: '关键词加强 · recur α0.3', typeId: 'hybrid', demo: true, createdAt: now + 3,
+        params: { method: 'recur', alpha: 0.3, topK: 5, mode: 'sentence', rerank: false }, metrics: null }
+    ];
+  }
+
+  function loadPlans() {
+    let raw = null;
+    try { raw = localStorage.getItem(LS_PLANS); } catch (e) { raw = null; }
+    if (raw === null) {
+      state.plans = demoPlans();
+      persistPlans();
+    } else {
+      try {
+        const arr = JSON.parse(raw);
+        state.plans = Array.isArray(arr)
+          ? arr.filter((p) => p && p.id && p.typeId && p.params && typeById(p.typeId))
+          : [];
+      } catch (e) { state.plans = []; }
+    }
+    state.plans.forEach((p) => {
+      if (!METHODS[p.params.method]) p.params.method = 'recur';
+      const a = Number(p.params.alpha);
+      p.params.alpha = Number.isFinite(a) ? clamp(a, 0, 1) : 0.5;
+      const k = Number(p.params.topK);
+      p.params.topK = Number.isFinite(k) ? clamp(Math.round(k), 1, 10) : 5;
+      if (!MODES[p.params.mode]) p.params.mode = 'sentence';
+      p.params.rerank = !!p.params.rerank;
+    });
+    state.plans.forEach((p) => state.selected.add(p.id));
+  }
+
+  function persistPlans() {
+    try {
+      const clean = state.plans.map((p) => {
+        const o = Object.assign({}, p);
+        delete o._evaluating;
+        return o;
+      });
+      localStorage.setItem(LS_PLANS, JSON.stringify(clean));
+    } catch (e) { /* 隐私模式下忽略 */ }
+  }
+
+  function loadCustomText() {
+    try {
+      const v = localStorage.getItem(LS_CUSTOM);
+      if (v) state.customText = v;
+    } catch (e) { /* ignore */ }
+    if (!state.customText) {
+      state.customText = [
+        '2024年贵州茅台的营业收入是多少？| 170,899,152,276.34; 17,089,915.23',
+        '2024年归属于上市公司股东的净利润是多少？| 86,228,146,421.62',
+        '2026年营业收入是多少？| !拒答'
+      ].join('\n');
+    }
+    $('#customText').value = state.customText;
+  }
+
+  function parseCustom(text) {
+    const lines = String(text || '').split(/\r?\n/);
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line || line.startsWith('#')) continue;
+      const sep = line.indexOf('|') >= 0 ? line.indexOf('|') : line.indexOf('｜');
+      if (sep < 0) throw new Error(`第 ${i + 1} 行缺少 | 分隔符`);
+      const q = line.slice(0, sep).trim();
+      const right = line.slice(sep + 1).trim();
+      if (!q) throw new Error(`第 ${i + 1} 行问题为空`);
+      if (!right) throw new Error(`第 ${i + 1} 行答案为空；无答案请写 !拒答`);
+      const reject = /^!?拒答$/.test(right) || right === '!';
+      const gold = reject ? [] : right.split(/[;；]/).map((x) => x.trim()).filter(Boolean);
+      if (!reject && !gold.length) throw new Error(`第 ${i + 1} 行没有有效答案`);
+      out.push({ q, gold, reject });
+    }
+    if (!out.length) throw new Error('自定义题是空的');
+    if (out.length > 50) throw new Error('一次最多 50 题');
+    return out;
+  }
+
+  /* ---------------- 渲染方案库 ---------------- */
+  function bestPlan() {
+    const ev = state.plans.filter((p) => p.metrics && state.selected.has(p.id));
+    if (!ev.length) return null;
+    return ev.slice().sort((a, b) =>
+      (b.metrics.ansAcc - a.metrics.ansAcc) ||
+      (b.metrics.hit1 - a.metrics.hit1) ||
+      (b.metrics.mrr - a.metrics.mrr) ||
+      (a.metrics.avgLen - b.metrics.avgLen)
+    )[0];
+  }
+
+  function renderPlans() {
+    const list = $('#planList');
+    $('#planCount').textContent = String(state.plans.length);
+    $('#pickCount').textContent = String(state.selected.size);
+    $('#planSide').textContent = `${state.plans.length} 个方案 · ${state.selected.size} 个已选`;
+
+    if (!state.plans.length) {
+      list.innerHTML = `<div class="empty-plan">还没有方案。回到 02 调一组参数并保存，或先载入三条示例路线。<br>
+        <button class="btn" data-act="seed" type="button">载入示例方案</button></div>`;
+      return;
+    }
+
+    const best = bestPlan();
+    list.innerHTML = state.plans.map((p) => {
+      const t = typeById(p.typeId);
+      const sel = state.selected.has(p.id);
+      const m = p.metrics;
+      const rec = best && best.id === p.id;
+      let status = '<span class="badge">待评测</span>';
+      if (p._evaluating) status = '<span class="badge run">评测中…</span>';
+      else if (p.evalError) status = `<span class="badge err" title="${esc(p.evalError)}">评测失败</span>`;
+      else if (m) status = `<span class="badge rec">已评测 · ${p.evalSource === 'custom' ? '自定义' : '内置'}</span>`;
+
+      const metricTxt = m
+        ? `<b>答对 ${m.ansAcc}%</b> · Hit@1 ${m.hit1}% · MRR ${Number(m.mrr).toFixed(3)} · 平均 ${m.avgLen} 字${m.fails && m.fails.length ? ` · <span class="warn">未答对 ${esc(m.fails.slice(0, 6).join(' '))}${m.fails.length > 6 ? '…' : ''}</span>` : ''}`
+        : '尚未评测；勾选后到 04 运行，或点本行「评测」。';
+
+      return `<div class="plan-row${sel ? ' sel' : ''}" data-id="${esc(p.id)}">
+        <input type="checkbox" data-pick="${esc(p.id)}" ${sel ? 'checked' : ''} aria-label="选择方案 ${esc(p.name)}">
+        <div>
+          <div class="plan-name">${esc(p.name)}
+            ${p.demo ? '<span class="badge demo">示例</span>' : ''}
+            ${rec ? '<span class="badge rec">当前推荐</span>' : ''}
+            ${status}
+          </div>
+          <div class="plan-meta">${esc(t ? t.name : p.typeId)} · ${esc(METHODS[p.params.method] ? METHODS[p.params.method].short : p.params.method)} · α ${Number(p.params.alpha).toFixed(2)} · TopK ${p.params.topK} · ${esc(MODES[p.params.mode] ? MODES[p.params.mode].label : p.params.mode)}${p.params.rerank ? ' · rerank' : ''}</div>
+          <div class="plan-metrics">${metricTxt}</div>
+        </div>
+        <div class="plan-actions">
+          <button class="btn" data-act="eval" data-id="${esc(p.id)}" type="button">评测</button>
+          <button class="btn" data-act="load" data-id="${esc(p.id)}" type="button">载入</button>
+          <button class="btn" data-act="dup" data-id="${esc(p.id)}" type="button">复制</button>
+          <button class="btn danger" data-act="del" data-id="${esc(p.id)}" type="button">删除</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function savePlan() {
+    if (state.busy) { toast('评测进行中，先等它跑完'); return; }
+    const t = typeById(state.typeId);
+    if (!t) { toast('先选择一种 RAG 类型'); return; }
+    const name = currentPlanName();
+    const plan = {
+      id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      name,
+      typeId: state.typeId,
+      params: Object.assign({}, state.params),
+      createdAt: Date.now(),
+      metrics: null,
+      evalSource: null,
+      demo: false
+    };
+    state.plans.push(plan);
+    state.selected.add(plan.id);
+    persistPlans();
+    $('#planName').value = '';
+    renderPlans();
+    renderCompare();
+    toast('已保存：' + name);
+    $('#step3').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------------- 评测 ---------------- */
+  function setProgress(pct, txt) {
+    $('#progressBar').style.width = clamp(pct, 0, 100).toFixed(1) + '%';
+    $('#progressTxt').textContent = txt;
+  }
+
+  function showProgress(show) {
+    $('#progressWrap').classList.toggle('show', !!show);
+    if (!show) setProgress(0, '准备中…');
+  }
+
+  async function evalBuiltin(plan, onProgress) {
+    const t0 = performance.now();
+    const res = await fetch('/api/eval', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pool: 'moutai',
+        methods: [plan.params.method],
+        alphas: [Number(plan.params.alpha)],
+        modes: [plan.params.mode],
+        topK: Number(plan.params.topK),
+        metric: 'cosine',
+        rerank: !!plan.params.rerank,
+        job: true
+      })
+    });
+    const d = await res.json();
+    if (!res.ok || d.error) throw new Error(d.error || ('评测接口 HTTP ' + res.status));
+
+    if (!d.job) {
+      if (!d.cells || !d.cells[0]) throw new Error('评测没有返回结果');
+      return mapCell(d.cells[0], performance.now() - t0);
+    }
+
+    while (true) {
+      await sleep(320);
+      const jr = await fetch('/api/job?id=' + encodeURIComponent(d.job));
+      const j = await jr.json();
+      if (!jr.ok || j.error) throw new Error(j.error || '评测任务失败');
+      onProgress(j.done || 0, j.total || 1);
+      if (j.status === 'error') throw new Error(j.error || '评测任务失败');
+      if (j.status === 'done') {
+        const cell = j.result && j.result.cells && j.result.cells[0];
+        if (!cell) throw new Error('评测任务完成但没有结果');
+        return mapCell(cell, performance.now() - t0);
+      }
+    }
+  }
+
+  function mapCell(cell, elapsed) {
+    return {
+      n: cell.n,
+      nAns: cell.nAns,
+      ansAcc: cell.ansAcc,
+      hit1: cell.hit1,
+      hitK: cell.hitK,
+      mrr: cell.mrr,
+      avgLen: cell.avgLen,
+      shortAcc: cell.shortAcc,
+      avgMs: cell.avgMs != null ? cell.avgMs : Math.round(elapsed / Math.max(1, cell.n)),
+      totalMs: Math.round(elapsed),
+      fails: (cell.rows || []).filter((r) => !r.ansOk).map((r) => r.id)
+    };
+  }
+
+  async function evalCustom(plan, questions, onProgress) {
+    const rows = [];
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i];
+      const res = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: q.q,
+          pool: 'moutai',
+          method: plan.params.method,
+          topK: Number(plan.params.topK),
+          alpha: Number(plan.params.alpha),
+          metric: 'cosine',
+          mode: plan.params.mode,
+          rerank: !!plan.params.rerank
+        })
+      });
+      const d = await res.json();
+      if (!res.ok || d.error) throw new Error(d.error || ('检索接口 HTTP ' + res.status));
+      const ansText = (d.answer && d.answer.text) || '';
+      const top = d.top || [];
+      const gs = q.gold.map(norm);
+      let hitRank = 0;
+      let ansOk = false;
+      if (q.reject) {
+        ansOk = !!d.fallback;
+      } else {
+        const ri = top.findIndex((h) => gs.some((g) => norm(h.full).includes(g)));
+        hitRank = ri >= 0 ? ri + 1 : 0;
+        ansOk = !d.fallback && gs.some((g) => norm(ansText).includes(g));
+      }
+      rows.push({
+        id: 'C' + String(i + 1).padStart(2, '0'),
+        q: q.q,
+        hitRank,
+        ansOk,
+        ansLen: norm(ansText).length,
+        ms: d.ms || 0,
+        reject: !!q.reject
+      });
+      onProgress(i + 1, questions.length);
+    }
+
+    const n = rows.length;
+    const ansRows = rows.filter((r) => !r.reject);
+    const nAns = ansRows.length;
+    const pct = (x, d) => (d ? Math.round((x / d) * 100) : 0);
+    return {
+      n,
+      nAns,
+      ansAcc: pct(rows.filter((r) => r.ansOk).length, n),
+      hit1: pct(ansRows.filter((r) => r.hitRank === 1).length, nAns),
+      hitK: pct(ansRows.filter((r) => r.hitRank >= 1).length, nAns),
+      mrr: +(ansRows.reduce((a, r) => a + (r.hitRank ? 1 / r.hitRank : 0), 0) / (nAns || 1)).toFixed(3),
+      avgLen: Math.round(rows.reduce((a, r) => a + r.ansLen, 0) / n),
+      shortAcc: pct(rows.filter((r) => r.ansOk && r.ansLen <= 150).length, n),
+      avgMs: Math.round(rows.reduce((a, r) => a + r.ms, 0) / n),
+      totalMs: rows.reduce((a, r) => a + r.ms, 0),
+      fails: rows.filter((r) => !r.ansOk).map((r) => r.id)
+    };
+  }
+
+  async function runEval(targetsArg) {
+    if (state.busy) { toast('评测正在进行，请稍候'); return; }
+    let targets = targetsArg || state.plans.filter((p) => state.selected.has(p.id));
+    if (!targets.length) { toast('先在 03 勾选要对比的方案'); return; }
+
+    let customQs = null;
+    if (state.source === 'custom') {
+      try { customQs = parseCustom($('#customText').value); }
+      catch (e) { toast('自定义题格式有误：' + e.message); return; }
+    }
+
+    targets.forEach((p) => state.selected.add(p.id));
+    state.busy = true;
+    $('#runEval').disabled = true;
+    $$('#planList button').forEach((b) => { b.disabled = true; });
+    showProgress(true);
+
+    let okCount = 0;
+    for (let i = 0; i < targets.length; i++) {
+      const p = targets[i];
+      p._evaluating = true;
+      delete p.evalError;
+      renderPlans();
+      setProgress((i / targets.length) * 100, `[${i + 1}/${targets.length}] ${p.name} · 准备中`);
+
+      try {
+        const onProgress = (done, total) => {
+          const frac = total ? done / total : 0;
+          const overall = ((i + frac) / targets.length) * 100;
+          setProgress(overall, `[${i + 1}/${targets.length}] ${shortName(p.name, 18)} · ${done}/${total} 题`);
+        };
+        const m = state.source === 'builtin'
+          ? await evalBuiltin(p, onProgress)
+          : await evalCustom(p, customQs, onProgress);
+        p.metrics = m;
+        p.evalSource = state.source;
+        p.evalAt = Date.now();
+        delete p.evalError;
+        okCount++;
+      } catch (e) {
+        p.metrics = null;
+        p.evalError = e.message || '未知错误';
+      }
+      delete p._evaluating;
+      persistPlans();
+      renderPlans();
+    }
+
+    setProgress(100, `完成 ${okCount}/${targets.length} 个方案`);
+    state.busy = false;
+    $('#runEval').disabled = false;
+    $$('#planList button').forEach((b) => { b.disabled = false; });
+    renderCompare();
+    renderPlans();
+    setTimeout(() => showProgress(false), 900);
+    toast(okCount === targets.length ? `评测完成：${okCount} 个方案` : `完成 ${okCount}/${targets.length}，有方案失败`);
+  }
+
+  /* ---------------- 对比 ---------------- */
+  function selectedPlans() {
+    return state.plans.filter((p) => state.selected.has(p.id));
+  }
+
+  function renderCompare() {
+    const sel = selectedPlans();
+    const ev = sel.filter((p) => p.metrics);
+    const best = bestPlan();
+
+    $('#cmpSide').textContent = ev.length ? `${ev.length} 个方案已评测` : '等待评测';
+
+    // 指标卡
+    const cards = [
+      { k: '最高答对率', v: '—', p: '暂无', cls: 'green', pick: (arr) => arr.slice().sort((a, b) => b.metrics.ansAcc - a.metrics.ansAcc)[0] },
+      { k: '最高 Hit@1', v: '—', p: '暂无', cls: 'amber', pick: (arr) => arr.slice().sort((a, b) => b.metrics.hit1 - a.metrics.hit1)[0] },
+      { k: '最高 MRR', v: '—', p: '暂无', cls: 'mag', pick: (arr) => arr.slice().sort((a, b) => b.metrics.mrr - a.metrics.mrr)[0] },
+      { k: '最短平均答案', v: '—', p: '暂无', cls: '', pick: (arr) => arr.slice().sort((a, b) => a.metrics.avgLen - b.metrics.avgLen)[0] }
+    ];
+    if (ev.length) {
+      const val = (c, p) => {
+        if (c.k === '最高答对率') return p.metrics.ansAcc + '%';
+        if (c.k === '最高 Hit@1') return p.metrics.hit1 + '%';
+        if (c.k === '最高 MRR') return Number(p.metrics.mrr).toFixed(3);
+        return p.metrics.avgLen + ' 字';
+      };
+      cards.forEach((c) => {
+        const p = c.pick(ev);
+        c.v = val(c, p);
+        c.p = p.name;
+      });
+    }
+    $('#bestCards').innerHTML = cards.map((c) => `
+      <div class="metric ${c.cls}">
+        <div class="mk">${esc(c.k)}</div>
+        <div class="mv">${esc(c.v)}</div>
+        <div class="mp" title="${esc(c.p)}">${esc(c.p)}</div>
+      </div>`).join('');
+
+    // 结论
+    if (ev.length) {
+      const sorted = ev.slice().sort((a, b) => b.metrics.ansAcc - a.metrics.ansAcc);
+      const top = sorted[0];
+      const low = sorted[sorted.length - 1];
+      const gap = top.metrics.ansAcc - low.metrics.ansAcc;
+      $('#compareNote').innerHTML = sorted.length > 1
+        ? (gap === 0
+          ? `当前 ${sorted.length} 个方案在这套题上打平（最高 <b>${top.metrics.ansAcc}%</b>）；换更难的题，或看平均字数 / 单题耗时区分。`
+          : `当前最高：<b>${esc(top.name)}</b>，答对率 <b>${top.metrics.ansAcc}%</b>、平均 ${top.metrics.avgLen} 字；与最低方案相差 <b>${gap}</b> 个百分点。`)
+        : `当前只评测了 <b>${esc(top.name)}</b>：答对率 <b>${top.metrics.ansAcc}%</b>、平均 ${top.metrics.avgLen} 字。再勾选一个方案即可横向比较。`;
+    } else {
+      $('#compareNote').textContent = sel.length
+        ? `已选 ${sel.length} 个方案，但都还没评测。点右上角「运行评测」。`
+        : '勾选 03 里的方案，然后点「运行评测」。';
+    }
+
+    // 表格
+    const rows = sel.slice().sort((a, b) => {
+      if (a.metrics && b.metrics) return b.metrics.ansAcc - a.metrics.ansAcc || b.metrics.hit1 - a.metrics.hit1;
+      if (a.metrics) return -1;
+      if (b.metrics) return 1;
+      return 0;
+    });
+    $('#cmpBody').innerHTML = rows.map((p) => {
+      const t = typeById(p.typeId);
+      const m = p.metrics;
+      const rec = best && best.id === p.id;
+      return `<tr>
+        <td class="name">${esc(p.name)}${rec ? ' <span class="badge rec">推荐</span>' : ''}</td>
+        <td class="p">${esc(t ? t.name : p.typeId)}</td>
+        <td class="p">${esc(METHODS[p.params.method] ? METHODS[p.params.method].short : p.params.method)} · α${Number(p.params.alpha).toFixed(2)} · K${p.params.topK} · ${esc(MODES[p.params.mode] ? MODES[p.params.mode].label : p.params.mode)}${p.params.rerank ? ' · rr' : ''}</td>
+        <td class="num ${m ? 't-ok' : 't-dim'}">${m ? m.ansAcc + '%' : '—'}</td>
+        <td class="num ${m ? '' : 't-dim'}">${m ? m.hit1 + '%' : '—'}</td>
+        <td class="num ${m ? '' : 't-dim'}">${m ? Number(m.mrr).toFixed(3) : '—'}</td>
+        <td class="num ${m ? '' : 't-dim'}">${m ? m.avgLen : '—'}</td>
+        <td class="num ${m ? '' : 't-dim'}">${m ? m.avgMs + ' ms' : '—'}</td>
+        <td>${m ? `<span class="t-ok">已评测</span><span class="t-dim"> · ${p.evalSource === 'custom' ? '自定义' : '内置'}</span>${m.fails && m.fails.length ? `<span class="t-dim"> · 未答对 ${esc(m.fails.slice(0, 4).join(' '))}${m.fails.length > 4 ? '…' : ''}</span>` : ''}` : (p.evalError ? `<span class="t-fail" title="${esc(p.evalError)}">失败</span>` : '<span class="t-dim">待评测</span>')}</td>
+      </tr>`;
+    }).join('');
+    $('#tblEmpty').classList.toggle('show', rows.length === 0);
+
+    $('#charts').classList.toggle('hidden', ev.length === 0);
+    $('#chartEmpty').classList.toggle('hidden', ev.length > 0);
+    renderCharts(ev);
+  }
+
+  function planColor(i) {
+    return ['#A8C7FA', '#E0B47A', '#C9A7FF', '#7ED0A7', '#F08A8A', '#8FD3E8'][i % 6];
+  }
+
+  function renderCharts(ev) {
+    if (state.charts.bar) { state.charts.bar.destroy(); state.charts.bar = null; }
+    if (state.charts.scatter) { state.charts.scatter.destroy(); state.charts.scatter = null; }
+    if (!ev.length) return;
+
+    if (typeof Chart === 'undefined') {
+      $('#chartEmpty').textContent = '图表库未加载：请确认 chart.min.js 可访问。';
+      $('#chartEmpty').classList.remove('hidden');
+      $('#charts').classList.add('hidden');
+      return;
+    }
+
+    const labels = ev.map((p) => shortName(p.name, 11));
+    const grid = { color: 'rgba(255,255,255,.06)' };
+    const tick = { color: '#8B909A', font: { size: 10 } };
+
+    state.charts.bar = new Chart($('#barChart'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: '答对率 %', data: ev.map((p) => p.metrics.ansAcc), backgroundColor: 'rgba(168,199,250,.78)', borderRadius: 4, maxBarThickness: 30 },
+          { label: 'Hit@1 %', data: ev.map((p) => p.metrics.hit1), backgroundColor: 'rgba(224,180,122,.78)', borderRadius: 4, maxBarThickness: 30 },
+          { label: 'MRR ×100', data: ev.map((p) => Math.round(p.metrics.mrr * 100)), backgroundColor: 'rgba(201,167,255,.72)', borderRadius: 4, maxBarThickness: 30 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+        scales: {
+          y: { beginAtZero: true, max: 100, grid, ticks: Object.assign({ callback: (v) => v + '%' }, tick) },
+          x: { grid: { display: false }, ticks: Object.assign({ maxRotation: 0, autoSkip: false }, tick) }
+        },
+        plugins: {
+          legend: { labels: { color: '#E9EBEF', boxWidth: 10, font: { size: 10 } } },
+          tooltip: {
+            backgroundColor: '#1B2026', borderColor: 'rgba(255,255,255,.14)', borderWidth: 1,
+            titleColor: '#E9EBEF', bodyColor: '#C9CDD4',
+            callbacks: { title: (items) => (items && items[0] ? ev[items[0].dataIndex].name : '') }
+          }
+        }
+      }
+    });
+
+    state.charts.scatter = new Chart($('#scatterChart'), {
+      type: 'scatter',
+      data: {
+        datasets: [{
+          label: '方案',
+          data: ev.map((p, i) => ({ x: p.metrics.avgLen, y: p.metrics.ansAcc, name: p.name, color: planColor(i) })),
+          pointBackgroundColor: (ctx) => (ctx.raw && ctx.raw.color) || '#A8C7FA',
+          pointBorderColor: 'rgba(8,9,11,.9)',
+          pointBorderWidth: 2,
+          pointRadius: 8,
+          pointHoverRadius: 11
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+        scales: {
+          x: { beginAtZero: true, grid, ticks: tick, title: { display: true, text: '平均答案字数', color: '#8B909A', font: { size: 10 } } },
+          y: { beginAtZero: true, max: 100, grid, ticks: Object.assign({ callback: (v) => v + '%' }, tick), title: { display: true, text: '答对率', color: '#8B909A', font: { size: 10 } } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#1B2026', borderColor: 'rgba(255,255,255,.14)', borderWidth: 1,
+            titleColor: '#E9EBEF', bodyColor: '#C9CDD4',
+            callbacks: {
+              label: (ctx) => {
+                const r = ctx.raw || {};
+                return `${r.name || '方案'}：答对 ${r.y}% · 平均 ${r.x} 字`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  /* ---------------- 评测集 UI ---------------- */
+  function updateEvalInfo() {
+    const builtin = state.source === 'builtin';
+    $$('.eval-src .seg').forEach((b) => b.classList.toggle('on', b.dataset.src === state.source));
+    $('#customBox').classList.toggle('hidden', builtin);
+    $('#goldenBox').classList.toggle('hidden', !builtin || !state.goldenOpen);
+    $('#toggleGolden').textContent = state.goldenOpen ? '收起题目' : '查看题目';
+    $('#toggleGolden').classList.toggle('hidden', !builtin);
+
+    if (builtin) {
+      const n = state.golden.length;
+      const rej = state.golden.filter((g) => g.reject).length;
+      $('#evalInfo').textContent = n
+        ? `${n} 题 · ${n - rej} 题有答案 · ${rej} 题应拒答`
+        : '尚未加载题库';
+      if (n) {
+        $('#goldenBox').innerHTML = state.golden.map((g) => `
+          <div class="gq">
+            <span class="gid">${esc(g.id)}</span>
+            <span>${esc(g.q)}</span>
+            <span class="gg">${g.reject ? '应拒答' : esc((g.gold || []).join(' / '))}</span>
+          </div>`).join('');
+      }
+    } else {
+      let n = 0;
+      let err = '';
+      try { n = parseCustom($('#customText').value).length; }
+      catch (e) { err = e.message; }
+      $('#evalInfo').textContent = err ? '格式待修正：' + err : `自定义 ${n} 题 · 存在本机`;
+    }
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  function bind() {
+    $('#typeGrid').addEventListener('click', (e) => {
+      const card = e.target.closest('.type-card');
+      if (!card || card.disabled) return;
+      selectType(card.dataset.type);
+    });
+
+    $('#method').addEventListener('change', (e) => {
+      state.params.method = e.target.value;
+      $('#methodHint').textContent = METHODS[state.params.method].desc;
+      renderSummary();
+    });
+
+    $('#alpha').addEventListener('input', (e) => {
+      state.params.alpha = Number(e.target.value);
+      $('#alphaVal').textContent = state.params.alpha.toFixed(2);
+      renderForm();
+      renderSummary();
+    });
+
+    $('#topK').addEventListener('input', (e) => {
+      state.params.topK = Number(e.target.value);
+      $('#topKVal').textContent = String(state.params.topK);
+      renderForm();
+      renderSummary();
+    });
+
+    $('#modeGroup').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-mode]');
+      if (!b) return;
+      state.params.mode = b.dataset.mode;
+      renderForm();
+      renderSummary();
+    });
+
+    $('#rerank').addEventListener('change', (e) => {
+      state.params.rerank = e.target.checked;
+      renderSummary();
+    });
+
+    $('#savePlan').addEventListener('click', savePlan);
+
+    $('#planList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === 'seed') {
+        if (state.plans.length) { toast('方案库不是空的'); return; }
+        state.plans = demoPlans();
+        state.plans.forEach((p) => state.selected.add(p.id));
+        persistPlans();
+        renderPlans();
+        renderCompare();
+        toast('已载入 4 条示例方案');
+        return;
+      }
+      if (state.busy) { toast('评测进行中，先等它跑完'); return; }
+      const p = state.plans.find((x) => x.id === btn.dataset.id);
+      if (!p) return;
+      if (act === 'eval') {
+        await runEval([p]);
+      } else if (act === 'load') {
+        selectType(p.typeId);
+        state.params = Object.assign({}, p.params);
+        renderForm();
+        renderSummary();
+        $('#planName').value = p.name;
+        $('#step2').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast('已载入到 02：' + p.name);
+      } else if (act === 'dup') {
+        const copy = Object.assign({}, p, {
+          id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          name: p.name + ' · 副本',
+          createdAt: Date.now(),
+          demo: false,
+          metrics: null,
+          evalSource: null,
+          evalAt: null,
+          evalError: null
+        });
+        state.plans.push(copy);
+        state.selected.add(copy.id);
+        persistPlans();
+        renderPlans();
+        renderCompare();
+        toast('已复制方案');
+      } else if (act === 'del') {
+        if (!confirm(`删除方案「${p.name}」？`)) return;
+        state.plans = state.plans.filter((x) => x.id !== p.id);
+        state.selected.delete(p.id);
+        persistPlans();
+        renderPlans();
+        renderCompare();
+        toast('已删除');
+      }
+    });
+
+    $('#planList').addEventListener('change', (e) => {
+      const cb = e.target.closest('input[data-pick]');
+      if (!cb) return;
+      if (state.busy) { toast('评测进行中，先等它跑完'); renderPlans(); return; }
+      const id = cb.dataset.pick;
+      if (cb.checked) state.selected.add(id); else state.selected.delete(id);
+      renderPlans();
+      renderCompare();
+    });
+
+    $('#selectAll').addEventListener('click', () => {
+      if (state.busy) { toast('评测进行中，先等它跑完'); return; }
+      state.plans.forEach((p) => state.selected.add(p.id));
+      renderPlans();
+      renderCompare();
+    });
+
+    $('#selectNone').addEventListener('click', () => {
+      if (state.busy) { toast('评测进行中，先等它跑完'); return; }
+      state.selected.clear();
+      renderPlans();
+      renderCompare();
+    });
+
+    $$('.eval-src .seg').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.source = b.dataset.src;
+        updateEvalInfo();
+        toast(state.source === 'custom' ? '已切到自定义题，点「运行评测」重跑' : '已切到内置题库，点「运行评测」重跑');
+      });
+    });
+
+    $('#customText').addEventListener('input', (e) => {
+      state.customText = e.target.value;
+      try { localStorage.setItem(LS_CUSTOM, state.customText); } catch (err) { /* ignore */ }
+      updateEvalInfo();
+    });
+
+    $('#runEval').addEventListener('click', () => runEval());
+
+    $('#toggleGolden').addEventListener('click', () => {
+      if (state.source !== 'builtin') return;
+      state.goldenOpen = !state.goldenOpen;
+      updateEvalInfo();
+    });
+  }
+
+  /* ---------------- init ---------------- */
+  function init() {
+    loadPlans();
+    loadCustomText();
+    bind();
+    renderTypes();
+    renderForm();
+    renderSummary();
+    renderPlans();
+    renderCompare();
+    updateEvalInfo();
+
+    fetch('/api/golden?pool=moutai')
+      .then((r) => r.json())
+      .then((d) => {
+        state.golden = d.items || [];
+        updateEvalInfo();
+      })
+      .catch(() => {
+        state.golden = [];
+        updateEvalInfo();
+      });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
