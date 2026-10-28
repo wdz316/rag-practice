@@ -629,6 +629,15 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify(Object.entries(POOLS).map(([id, p]) => ({ id, name: p.name, chunkRule: p.chunkRule, methods: p.methods === true ? METHODS : (p.methods || null) }))));
       return;
     }
+    if (url.pathname === '/api/pool-chunks' && req.method === 'GET') {
+      const pool = url.searchParams.get('pool');
+      const method = url.searchParams.get('method');
+      if (!POOLS[pool]) { res.writeHead(400); res.end(JSON.stringify({ error: '未知库: ' + pool })); return; }
+      const P = getPool(pool, POOLS[pool].methods ? (method || 'recur') : undefined);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ pool, method, chunks: P.chunks.map((c, i) => ({ i, id: c._id || `chunk_${i}`, title: c.title, chars: c.context ? c.context.length : 0, text: c.context, source: c.source })) }));
+      return;
+    }
     if (req.method === 'POST' && url.pathname === '/api/apply') {
       // 应用切分：向量就绪直接返回；缺失则起后台任务现切现算，前端轮询/api/job看进度条
       let body = '';
@@ -919,7 +928,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ ok: true, id, name, files: files.length, chunks: chunks.length }));
       return;
     }
-    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chart.min.js']);
+    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'chart.min.js']);
     const name = decodeURIComponent(url.pathname.replace(/^\//, '')) || 'rag-dash.html';
     if (!allow.has(name)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] || 'text/plain', 'Cache-Control': 'no-store' });
