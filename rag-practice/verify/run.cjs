@@ -202,8 +202,8 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     eq(Object.keys(S.METHODS).length, 6, 'METHODS 数量');
     ok(S.POOLS.moutai.chunkRule.includes('6切分方法'), 'moutai.chunkRule 仍写着非 6 种切法');
   });
-  check('五个页面都在静态白名单内（仪表盘 / 追踪 / 一页说明 / 全文切分 / 方案工作台）', () => {
-    for (const page of ['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html']) {
+  check('六个页面都在静态白名单内（仪表盘 / 追踪 / 一页说明 / 全文切分 / 方案工作台 / 方案全景）', () => {
+    for (const page of ['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html', 'solutions.html']) {
       ok(new RegExp(`'${page.replace('.', '\\.')}'`).test(src), `${page} 不在 allow 白名单`);
     }
   });
@@ -215,7 +215,8 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     ok(html.includes('识别后写 MD'), '缺少「识别后写 MD」路线');
     ok((html.match(/status: 'ready'/g) || []).length >= 5, '可用路线少于 5 种');
     ok(html.includes("status: 'planned'"), 'GraphRAG 路线图占位缺失');
-    ok((html.match(/status: 'planned'/g) || []).length >= 4, '路线图占位少于 4 种（查询改写 / 压缩 / Agentic）');
+    ok((html.match(/status: 'planned'/g) || []).length >= 4, '路线图占位少于 4 种（查询改写 / 压缩 / Agentic / Wiki）');
+    ok(html.includes('Wiki RAG'), '方案工作台缺少 Wiki RAG 路线图占位');
     ok(html.includes('id="metricGroup"') && html.includes('METRICS'), '相似度度量（cosine/euclid）未暴露');
     ok(html.includes('id="map"') && html.includes('关键参数起点'), '组合地图 / 参数字典缺失');
     ok(html.includes('RRF') && html.includes('MMR'), '组合地图缺少 RRF / MMR 等关键组合');
@@ -229,6 +230,28 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     const m = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     ok(m.length > 0, '没有内联脚本');
     const tmp = path.join(require('os').tmpdir(), 'rag_planner_inline.js');
+    fs.writeFileSync(tmp, m[m.length - 1][1]);
+    try {
+      execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });
+    } finally {
+      try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
+    }
+  });
+  check('方案全景：4 个选项卡 + 12 条路线 + Wiki RAG + 选型/诊断', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'solutions.html'), 'utf8');
+    for (const id of ['panorama', 'wizard', 'params', 'diagnose']) {
+      ok(html.includes(`id="panel-${id}"`) && html.includes(`data-tab="${id}"`), `缺少选项卡 ${id}`);
+    }
+    const cards = html.match(/id: '[a-z]+', group:/g) || [];
+    ok(cards.length >= 12, `方案数量不足：${cards.length}`);
+    ok(html.includes('Wiki RAG') && html.includes('Compile → Interlinked Wiki'), '缺少 Wiki RAG');
+    ok(html.includes("status: 'todo'") && html.includes("status: 'ready'"), '状态标注缺失');
+    ok(html.includes('conflictsFor') && html.includes('RULES'), '选型评分/冲突逻辑缺失');
+    ok(html.includes('SYMPTOMS') && html.includes('diagnose'), '问题诊断缺失');
+    ok(html.includes('localStorage'), '问卷答案没有本地持久化');
+    const m = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    ok(m.length > 0, '没有内联脚本');
+    const tmp = path.join(require('os').tmpdir(), 'rag_solutions_inline.js');
     fs.writeFileSync(tmp, m[m.length - 1][1]);
     try {
       execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });

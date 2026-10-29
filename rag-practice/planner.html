@@ -304,6 +304,7 @@
     <div><b>方案工作台</b><small>选路线 · 调参数 · 存方案 · 横向对比</small></div>
   </div>
   <nav>
+    <a href="solutions.html">方案全景</a>
     <a class="on" href="planner.html">方案设计</a>
     <a href="chunks.html">全文切分</a>
     <a href="viz.html">检索追踪</a>
@@ -335,7 +336,7 @@
         <h2>选择 RAG 类型</h2>
         <p>路线决定「文档怎么进来、块怎么组织」。选中后，02 的参数面板只显示这条路线的关键旋钮。</p>
       </div>
-      <span class="side">5 种已接入 · 4 种路线图</span>
+      <span class="side">5 种已接入 · 5 种路线图</span>
     </div>
     <div class="type-grid" id="typeGrid"></div>
   </section>
@@ -685,6 +686,13 @@
       fit: '多跳关系 / 跨文档归纳',
       defaults: null,
       note: '后端尚未接入：没有实体抽取与图索引，选中不会产生结果。'
+    },
+    {
+      id: 'wiki', name: 'Wiki RAG（LLM Wiki）', en: 'Compile → Interlinked Wiki', icon: '❏', status: 'planned',
+      desc: '入库时让模型把多份资料编译成互相链接的主题页（摘要 / 实体 / 概念 / 索引），查询时先读索引、再跳转页面，并保留出处。',
+      fit: '跨文档综述 / 概念解释 / 长期积累',
+      defaults: null,
+      note: '需后端新增 LLM 编译、Wiki 页面存储与 lint；和「识别后写 MD」不同，后者只是换格式，不跨文档合并。'
     },
     {
       id: 'query', name: '查询改写 RAG', en: 'Multi-Query / HyDE', icon: '↻', status: 'planned',

@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG 方案全景 · 选型 / 参数 / 诊断</title>
+<style>
+  :root{
+    --bg:#08090B; --panel:#0F1114; --panel2:#13161A; --panel3:#171B20;
+    --line:rgba(255,255,255,.075); --line2:rgba(255,255,255,.14);
+    --txt:#E9EBEF; --dim:#8B909A; --dim2:#7E8590;
+    --cyan:#A8C7FA; --amber:#E0B47A; --mag:#C9A7FF; --green:#7ED0A7; --red:#F08A8A;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+    --sans:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    --r:14px; --r-sm:9px; --r-xs:6px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 var(--sans);
+    background-image:radial-gradient(900px 500px at 12% -8%,rgba(168,199,250,.09),transparent 60%),
+                     radial-gradient(700px 460px at 92% 0%,rgba(201,167,255,.06),transparent 55%);
+    background-attachment:fixed}
+  a{color:var(--cyan);text-decoration:none}
+  button,input,select,textarea{font:inherit}
+  button{cursor:pointer}
+  .mono{font-family:var(--mono)}
+
+  /* top */
+  .top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:20px;
+    padding:10px 24px;border-bottom:1px solid var(--line);
+    background:rgba(8,9,11,.86);backdrop-filter:blur(12px);flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+    font:800 11px var(--mono);letter-spacing:.08em;color:#08090B;
+    background:linear-gradient(135deg,var(--cyan),var(--mag));flex:0 0 auto}
+  .brand b{display:block;font-size:13px;letter-spacing:.02em}
+  .brand small{display:block;font-size:10px;color:var(--dim);margin-top:1px}
+  .top nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+  .top nav a{font-size:12px;color:var(--dim);padding:6px 10px;border-radius:999px;border:1px solid transparent}
+  .top nav a:hover{color:var(--txt);background:rgba(255,255,255,.05)}
+  .top nav a.on{color:var(--cyan);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
+  .pool{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--dim);
+    padding:5px 10px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
+  .pool i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+
+  main{max-width:1240px;margin:0 auto;padding:26px 24px 90px}
+
+  /* hero */
+  .hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr);gap:34px;
+    align-items:end;padding:10px 0 24px}
+  .kicker{font:700 10px var(--mono);letter-spacing:.2em;color:var(--cyan);margin-bottom:12px}
+  .hero h1{font-size:clamp(26px,3.5vw,42px);line-height:1.12;letter-spacing:-.035em;margin:0 0 14px;font-weight:720}
+  .hero h1 em{font-style:normal;color:var(--cyan)}
+  .hero p{max-width:680px;margin:0;color:var(--dim);font-size:13.5px;line-height:1.75}
+  .hero-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .stat{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:11px 13px}
+  .stat b{display:block;font:700 21px/1.2 var(--mono);color:var(--cyan);letter-spacing:-.03em}
+  .stat span{display:block;font-size:10px;color:var(--dim2);margin-top:2px}
+  .stat:nth-child(2) b{color:var(--amber)}
+  .stat:nth-child(3) b{color:var(--mag)}
+  .stat:nth-child(4) b{color:var(--green)}
+
+  /* tabs */
+  .tabs{position:sticky;top:56px;z-index:40;display:flex;gap:4px;padding:6px;
+    border:1px solid var(--line);border-radius:999px;background:#0C0E11;
+    box-shadow:0 10px 24px rgba(0,0,0,.45);margin:0 0 18px;overflow:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--dim);
+    border-radius:999px;padding:7px 15px;font-size:12px;white-space:nowrap;transition:.15s}
+  .tab:hover{color:var(--txt);background:rgba(255,255,255,.04)}
+  .tab.on{color:#08090B;background:var(--cyan);border-color:var(--cyan);font-weight:650}
+  .tab b{font-family:var(--mono);font-size:10px;margin-right:5px;opacity:.72}
+
+  .panel{display:none}
+  .panel.on{display:block;animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+  .sec{border:1px solid var(--line);border-radius:var(--r);background:linear-gradient(180deg,var(--panel),#0C0E11);
+    padding:22px 24px 24px;margin:0 0 18px}
+  .sec-head{display:flex;align-items:flex-start;gap:14px;padding-bottom:15px;margin-bottom:18px;
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .sec-head .num{font:700 11px var(--mono);color:var(--amber);border:1px solid rgba(224,180,122,.35);
+    background:rgba(224,180,122,.07);border-radius:6px;padding:4px 7px;margin-top:1px}
+  .sec-head h2{font-size:17px;margin:0;letter-spacing:-.01em}
+  .sec-head p{margin:3px 0 0;color:var(--dim);font-size:12px;max-width:820px}
+  .sec-head .side{margin-left:auto;font:10px var(--mono);color:var(--dim2);white-space:nowrap;padding-top:5px}
+
+  /* callout */
+  .callout{border:1px solid rgba(201,167,255,.28);background:rgba(201,167,255,.06);
+    border-radius:var(--r-sm);padding:14px 16px;margin:0 0 20px}
+  .callout .ct{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--mag)}
+  .callout .ct .chip{font-weight:400}
+  .callout p{margin:7px 0 0;font-size:11.5px;color:var(--dim);line-height:1.75}
+  .callout p b{color:var(--txt)}
+
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10.5px;color:var(--dim2);margin:0 0 18px}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .dot{width:7px;height:7px;border-radius:50%}
+  .dot.g{background:var(--green)} .dot.c{background:var(--cyan)} .dot.a{background:var(--amber)}
+
+  /* solution groups */
+  .group{margin:0 0 24px}
+  .group:last-child{margin-bottom:0}
+  .group-head{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;flex-wrap:wrap}
+  .group-head h3{font-size:13.5px;margin:0;letter-spacing:-.01em}
+  .group-head p{margin:0;font-size:11px;color:var(--dim2)}
+  .sol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(292px,1fr));gap:10px}
+  .sol{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);
+    padding:14px 15px 13px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,background .15s}
+  .sol:hover{border-color:var(--line2);background:var(--panel3)}
+  .sol-top{display:flex;align-items:center;gap:8px}
+  .sol-icon{font:700 14px var(--mono);color:var(--cyan);width:26px;height:26px;border-radius:6px;
+    display:grid;place-items:center;background:rgba(168,199,250,.1);border:1px solid rgba(168,199,250,.2)}
+  .sol-top .chip{margin-left:auto}
+  .sol h3{font-size:14px;margin:0;letter-spacing:-.01em}
+  .sol-en{font:9px var(--mono);color:var(--dim2);letter-spacing:.05em;text-transform:uppercase;margin-top:-5px}
+  .sol-desc{font-size:11.5px;line-height:1.7;color:var(--dim);margin:0}
+  .flow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .flow span{font:9px var(--mono);color:var(--cyan);border:1px solid rgba(168,199,250,.22);
+    background:rgba(168,199,250,.06);border-radius:4px;padding:2px 5px}
+  .flow i{color:var(--dim2);font-style:normal;font-size:9px}
+  .goodbad{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px dashed var(--line);padding-top:8px}
+  .goodbad b{display:block;font-size:10px;margin-bottom:3px}
+  .goodbad .yes b{color:var(--green)} .goodbad .no b{color:var(--red)}
+  .goodbad ul{margin:0;padding-left:13px;color:var(--dim);font-size:10.5px;line-height:1.7}
+  .sol-meta{margin:0;display:grid;gap:4px;border-top:1px dashed var(--line);padding-top:8px}
+  .sol-meta div{display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px;font-size:10.5px}
+  .sol-meta dt{color:var(--dim2)}
+  .sol-meta dd{margin:0;color:var(--dim)}
+  .sol-meta dd.k{color:var(--amber);font-family:var(--mono);font-size:10px}
+  .sol-meta dd.demo{color:var(--dim2)}
+
+  .chip{display:inline-block;font:9px var(--mono);padding:2px 7px;border-radius:999px;
+    border:1px solid var(--line2);color:var(--dim);white-space:nowrap;vertical-align:middle}
+  .chip.ready{color:var(--green);border-color:rgba(126,208,167,.3);background:rgba(126,208,167,.07)}
+  .chip.tune{color:var(--cyan);border-color:rgba(168,199,250,.3);background:rgba(168,199,250,.07)}
+  .chip.todo{color:var(--amber);border-color:rgba(224,180,122,.3);background:rgba(224,180,122,.07)}
+  .chip.mag{color:var(--mag);border-color:rgba(201,167,255,.3);background:rgba(201,167,255,.07)}
+
+  /* wizard */
+  .wiz{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr);gap:18px;align-items:start}
+  .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .q{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:12px 13px}
+  .q.wide{grid-column:1/-1}
+  .q h3{font-size:11.5px;margin:0 0 3px;color:var(--txt)}
+  .q h3 span{font:9px var(--mono);color:var(--amber);margin-right:5px}
+  .q .qh{font-size:10px;color:var(--dim2);margin:0 0 9px;line-height:1.55}
+  .opts{display:flex;flex-wrap:wrap;gap:5px}
+  .opt{position:relative}
+  .opt input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+  .opt span{display:block;border:1px solid var(--line2);border-radius:999px;padding:5px 10px;
+    font-size:11px;color:var(--dim);cursor:pointer;transition:.14s;user-select:none}
+  .opt span:hover{border-color:var(--line2);color:var(--txt);background:rgba(255,255,255,.04)}
+  .opt input:checked+span{border-color:rgba(168,199,250,.55);background:rgba(168,199,250,.13);color:var(--txt)}
+  .opt input:focus-visible+span{outline:2px solid var(--cyan);outline-offset:1px}
+  .wiz-actions{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}
+  .btn{border:1px solid var(--line2);background:var(--panel2);color:var(--txt);
+    border-radius:var(--r-xs);padding:7px 13px;font-size:11.5px;transition:.15s}
+  .btn:hover{background:var(--panel3);border-color:rgba(255,255,255,.22)}
+  .btn.primary{background:var(--cyan);border-color:var(--cyan);color:#08090B;font-weight:650}
+  .btn.primary:hover{background:#BCD4FB}
+  .btn.ghost{background:transparent;color:var(--dim)}
+
+  .result{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);
+    padding:15px 16px;position:sticky;top:132px}
+  .result .rt{font:700 10px var(--mono);letter-spacing:.14em;color:var(--dim2);margin-bottom:10px}
+  .result .rt-note{float:right;font:400 9px var(--sans);letter-spacing:0;color:var(--dim2)}
+  .ph{color:var(--dim2);font-size:11.5px;line-height:1.75;border:1px dashed var(--line2);
+    border-radius:var(--r-sm);padding:18px;text-align:center}
+  .rec{padding:10px 0;border-bottom:1px solid var(--line)}
+  .rec:last-of-type{border-bottom:0}
+  .rec-top{display:flex;align-items:center;gap:7px;margin-bottom:5px;flex-wrap:wrap}
+  .rec-top .rank{font:700 10px var(--mono);color:#08090B;background:var(--cyan);
+    width:17px;height:17px;border-radius:50%;display:grid;place-items:center}
+  .rec-top b{font-size:12.5px}
+  .rec-top .score{margin-left:auto;font:700 10px var(--mono);color:var(--cyan)}
+  .bar{height:4px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin:0 0 7px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--mag));border-radius:999px}
+  .rec p{margin:0 0 5px;font-size:10.5px;color:var(--dim);line-height:1.65}
+  .whys{display:flex;flex-wrap:wrap;gap:4px}
+  .whys span{font-size:9.5px;color:var(--dim);border:1px dashed var(--line2);border-radius:4px;padding:1px 5px}
+  .rsub{font-size:10px;color:var(--amber);margin:10px 0 4px;font-weight:650}
+  .combos,.conflicts{font-size:10.5px;color:var(--dim);line-height:1.7;margin:0;padding-left:15px}
+  .conflicts li{color:var(--amber)}
+  .conflicts li b{color:var(--txt)}
+  .next{margin:0;padding-left:16px;font-size:10.5px;color:var(--dim);line-height:1.8}
+
+  /* params */
+  .tblwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-sm)}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{padding:8px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+  thead th{background:var(--panel2);color:var(--dim2);font:600 9.5px var(--mono);letter-spacing:.04em;position:sticky;top:0;z-index:1}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:rgba(255,255,255,.018)}
+  td.k{font-weight:650;color:var(--txt);position:sticky;left:0;background:var(--panel);z-index:2}
+  td.dim{color:var(--dim2)}
+  td.hi{color:var(--cyan);font-family:var(--mono);font-size:10px}
+  td.warn{color:var(--amber);font-family:var(--mono);font-size:10px}
+  .param-note{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0 0}
+  .pnote{border:1px solid var(--line);border-left:2px solid var(--amber);border-radius:var(--r-xs);
+    background:var(--panel2);padding:10px 12px;font-size:10.5px;color:var(--dim);line-height:1.7}
+  .pnote b{display:block;color:var(--txt);font-size:11px;margin-bottom:2px}
+
+  /* diagnose */
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+  .schip{border:1px solid var(--line2);background:var(--panel2);color:var(--dim);
+    border-radius:999px;padding:6px 12px;font-size:11.5px;transition:.15s}
+  .schip:hover{color:var(--txt);background:var(--panel3)}
+  .schip.on{border-color:rgba(224,180,122,.5);background:rgba(224,180,122,.1);color:var(--amber)}
+  .diag{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:16px 17px}
+  .diag-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px;
+    padding-bottom:11px;border-bottom:1px solid var(--line)}
+  .diag-head h3{margin:0;font-size:14px}
+  .diag-head .chip{margin-left:auto}
+  .diag-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .diag-grid h4{margin:0 0 6px;font-size:10px;font-family:var(--mono);letter-spacing:.08em;color:var(--dim2)}
+  .diag-grid ol{margin:0;padding-left:17px;font-size:11.5px;color:var(--dim);line-height:1.8}
+  .diag-grid ol b{color:var(--txt)}
+  .diag-foot{margin-top:13px;padding-top:11px;border-top:1px dashed var(--line);
+    font-size:10.5px;color:var(--dim);line-height:1.8}
+  .diag-foot b{color:var(--amber)}
+  .avoid{margin-top:9px;font-size:10.5px;color:var(--red);border-left:2px solid var(--red);padding-left:9px;line-height:1.7}
+  .flowline{font:10px var(--mono);color:var(--dim2);margin:0 0 14px;line-height:1.9}
+
+  footer{max-width:1240px;margin:0 auto;padding:0 24px 40px;color:var(--dim2);font-size:10px;line-height:1.7}
+  footer b{color:var(--dim)}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:99;
+    background:#1B2026;border:1px solid var(--line2);color:var(--txt);border-radius:999px;
+    padding:8px 16px;font-size:12px;box-shadow:0 12px 36px rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100vw - 40px)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:980px){
+    .hero{grid-template-columns:1fr;gap:20px;align-items:start}
+    .hero-stats{grid-template-columns:repeat(4,1fr)}
+    .wiz{grid-template-columns:1fr}
+    .result{position:static}
+    .diag-grid{grid-template-columns:1fr}
+  }
+  @media (max-width:680px){
+    .top{padding:9px 14px;gap:10px}
+    .top nav{order:3;width:100%;margin-left:0;overflow:auto;flex-wrap:nowrap}
+    .pool{margin-left:auto}
+    main{padding:18px 12px 60px}
+    .sec{padding:16px 14px 18px}
+    .sec-head .side{display:none}
+    .tabs{top:52px;border-radius:12px}
+    .hero-stats{grid-template-columns:repeat(2,1fr)}
+    .qgrid{grid-template-columns:1fr}
+    .sol-grid{grid-template-columns:1fr}
+    .goodbad{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">RAG</div>
+    <div><b>方案全景</b><small>市面路线 · 选型 · 参数 · 诊断</small></div>
+  </div>
+  <nav>
+    <a class="on" href="solutions.html">方案全景</a>
+    <a href="planner.html">方案设计</a>
+    <a href="chunks.html">全文切分</a>
+    <a href="viz.html">检索追踪</a>
+    <a href="brief.html">一页说明</a>
+  </nav>
+  <div class="pool"><i></i>茅台 2024 年报 · 本地样例</div>
+</header>
+
+<main>
+  <section class="hero">
+    <div>
+      <div class="kicker">RAG SOLUTION MAP</div>
+      <h1>市面上的 RAG 不止一种；<em>先把数据形态看清楚</em></h1>
+      <p>文档直查、向量检索、数据库查询、Wiki 编译、知识图谱，解决的是不同问题，也各有前置条件。这里用一张全景图、一份选型问卷、一张参数对照表和一套故障诊断，帮你判断「该用哪种、怎么组合、先调什么」。</p>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><b>12</b><span>种方案族</span></div>
+      <div class="stat"><b>4</b><span>类数据形态</span></div>
+      <div class="stat"><b>9</b><span>组关键参数</span></div>
+      <div class="stat"><b>8</b><span>类常见症状</span></div>
+    </div>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="方案视图">
+    <button class="tab on" role="tab" id="tab-panorama" aria-controls="panel-panorama" aria-selected="true" data-tab="panorama"><b>01</b>方案全景</button>
+    <button class="tab" role="tab" id="tab-wizard" aria-controls="panel-wizard" aria-selected="false" tabindex="-1" data-tab="wizard"><b>02</b>选型问卷</button>
+    <button class="tab" role="tab" id="tab-params" aria-controls="panel-params" aria-selected="false" tabindex="-1" data-tab="params"><b>03</b>参数对比</button>
+    <button class="tab" role="tab" id="tab-diagnose" aria-controls="panel-diagnose" aria-selected="false" tabindex="-1" data-tab="diagnose"><b>04</b>问题诊断</button>
+  </div>
+
+  <!-- 01 全景 -->
+  <section class="panel on" id="panel-panorama" role="tabpanel" aria-labelledby="tab-panorama">
+    <div class="sec">
+      <div class="sec-head">
+        <span class="num">01</span>
+        <div>
+          <h2>方案全景：一张图看清 12 条路线</h2>
+          <p>按「知识以什么形态被检索」分组。卡片上的状态只代表本 demo 的能力，不代表方案本身的优劣。</p>
+        </div>
+        <span class="side">5 条可跑 · 1 条参数可调 · 6 条需后端</span>
+      </div>
+
+      <div class="callout">
+        <div class="ct">新加入：Wiki RAG（LLM Wiki）<span class="chip mag">需后端</span></div>
+        <p><b>它不是「把文档转成 MD」。</b>MD 直查只是换格式、仍按原文检索；Wiki RAG 是在入库时让模型把多份资料<b>编译</b>成互相链接的主题页（摘要页 / 实体页 / 概念页 / 索引页），查询时先读索引、再跳转页面，并保留出处。</p>
+        <p>一句话区别：<b>RAG 每次重新找碎片，Wiki 把知识先编译好；GraphRAG 抽关系，Wiki 写页面。</b>它适合跨文档综述和长期积累，不适合精确数字与日更场景。</p>
+      </div>
+
+      <div class="legend">
+        <span><i class="dot g"></i>已接入：本 demo 能直接跑出分数</span>
+        <span><i class="dot c"></i>参数可调：能力已有，旋钮可对比</span>
+        <span><i class="dot a"></i>需后端：缺关键组件，先别在这里假装能跑</span>
+      </div>
+
+      <div id="solutionGroups"></div>
+    </div>
+  </section>
+
+  <!-- 02 选型问卷 -->
+  <section class="panel" id="panel-wizard" role="tabpanel" aria-labelledby="tab-wizard">
+    <div class="sec">
+      <div class="sec-head">
+        <span class="num">02</span>
+        <div>
+          <h2>选型问卷：6 个问题，给出一条起步路线</h2>
+          <p>没有「最好」的方案，只有「和你的数据、问题、约束匹配」的方案。答案只存在本机，不会上传。</p>
+        </div>
+        <span class="side" id="wizSide">未填写</span>
+      </div>
+
+      <div class="wiz">
+        <form id="wizForm" novalidate>
+          <div class="qgrid">
+            <div class="q wide">
+              <h3><span>Q1</span>数据主要是什么形态？<em style="color:var(--dim2);font-style:normal;font-weight:400">（可多选）</em></h3>
+              <p class="qh">选最接近的 1–3 项。混合形态很常见，后面会给组合建议。</p>
+              <div class="opts" data-name="data"></div>
+            </div>
+            <div class="q wide">
+              <h3><span>Q2</span>用户最常问什么？<em style="color:var(--dim2);font-style:normal;font-weight:400">（可多选）</em></h3>
+              <p class="qh">问题类型决定召回方式，比数据格式更关键。</p>
+              <div class="opts" data-name="query"></div>
+            </div>
+            <div class="q">
+              <h3><span>Q3</span>数据规模</h3>
+              <p class="qh">按可检索的块 / 页数量估算。</p>
+              <div class="opts" data-name="scale"></div>
+            </div>
+            <div class="q">
+              <h3><span>Q4</span>更新频率</h3>
+              <p class="qh">决定索引重建与编译成本。</p>
+              <div class="opts" data-name="update"></div>
+            </div>
+            <div class="q">
+              <h3><span>Q5</span>部署约束</h3>
+              <p class="qh">能不能调用外部大模型，会直接排除一些路线。</p>
+              <div class="opts" data-name="deploy"></div>
+            </div>
+            <div class="q">
+              <h3><span>Q6</span>最在意什么</h3>
+              <p class="qh">只能选一个：它会改变推荐排序。</p>
+              <div class="opts" data-name="priority"></div>
+            </div>
+          </div>
+          <div class="wiz-actions">
+            <button class="btn primary" type="submit">生成建议</button>
+            <button class="btn ghost" type="button" id="wizReset">清空重填</button>
+          </div>
+        </form>
+
+        <aside class="result" id="wizResult" aria-live="polite">
+          <div class="rt">RECOMMENDATION</div>
+          <div class="ph">填完左边 6 个问题，点「生成建议」。<br>会给出前 3 条路线、可组合项、冲突前置条件和下一步动作。</div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 参数 -->
+  <section class="panel" id="panel-params" role="tabpanel" aria-labelledby="tab-params">
+    <div class="sec">
+      <div class="sec-head">
+        <span class="num">03</span>
+        <div>
+          <h2>参数对比：同一组旋钮，在不同路线里的权重不同</h2>
+          <p>「—」表示这条路线通常不需要该参数；具体数值是调试起点，不是行业标准。</p>
+        </div>
+        <span class="side">8 条路线 × 9 组参数</span>
+      </div>
+      <p class="flowline">建议顺序：先把「知识单元」定对 → 再定候选 TopK → 调融合/重排 → 最后才调生成与拒答。</p>
+      <div class="tblwrap">
+        <table id="paramTable">
+          <thead id="paramHead"></thead>
+          <tbody id="paramBody"></tbody>
+        </table>
+      </div>
+      <div class="param-note">
+        <div class="pnote"><b>别同时改三个参数</b>一次只动一个，用同一套题复测。否则分数变了也说不清是谁的功劳。</div>
+        <div class="pnote"><b>先看 Hit@K，再看答对率</b>正确块没进候选，后面调生成都是徒劳；Hit@K 过了再查抽取。</div>
+        <div class="pnote"><b>15 题只能冒烟</b>错 1 题就是 7 个百分点。做选型至少 30–50 题，最好按数字 / 语义 / 跨段 / 拒答分层。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 诊断 -->
+  <section class="panel" id="panel-diagnose" role="tabpanel" aria-labelledby="tab-diagnose">
+    <div class="sec">
+      <div class="sec-head">
+        <span class="num">04</span>
+        <div>
+          <h2>问题诊断：先定位，再换方案</h2>
+          <p>点一个症状，看最可能的原因、先做的三步、相关参数，以及「先别急着做什么」。</p>
+        </div>
+        <span class="side">8 类症状</span>
+      </div>
+      <div class="chips" id="symptomChips"></div>
+      <div id="diagnosis"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <b>说明：</b>本页是选型与排障参考，不调用外部服务；问卷答案只存本机 <span class="mono">localStorage</span>。
+  卡片状态对应本项目 <span class="mono">rag-practice</span> 的真实能力：已接入路线可到 <a href="planner.html">方案设计</a> 跑分；标注「需后端」的路线只描述架构，不代表已经实现。
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const LS = 'rag_wizard_v1';
+
+  /* ---------------- 方案数据 ---------------- */
+  const STATUS = {
+    ready: { label: '已接入', cls: 'ready' },
+    tune: { label: '参数可调', cls: 'tune' },
+    todo: { label: '需后端', cls: 'todo' }
+  };
+
+  const GROUPS = {
+    doc: { title: '文档与语义检索', sub: '最常用的三条：结构直查、向量召回、父子块' },
+    numeric: { title: '数字与结构化数据', sub: '表格和数据库要的是「算得准」，不是「像不像」' },
+    enhance: { title: '检索增强组件', sub: '可以叠加在任何路线上的四个旋钮' },
+    knowledge: { title: '知识组织与关系', sub: '跨文档、多跳、长期积累时才值得上' },
+    orchestrate: { title: '编排', sub: '让系统自己决定查什么、查几次' }
+  };
+
+  const SOLUTIONS = [
+    {
+      id: 'md', group: 'doc', status: 'ready', icon: '⌗',
+      name: '文档 → Markdown 直查', en: 'Parse → Markdown',
+      desc: '把 PDF/Word 解析成带标题层级的 Markdown，按章节/段落切块，用关键词或全文检索定位条款。',
+      flow: ['版面解析', '写 MD', '按标题切', '关键词检索', '抽取回答'],
+      good: ['年报 / 制度 / 手册', '条款定位与引用', '结构稳定的长文档'],
+      bad: ['口语化语义问法', '同义词改写', '跨文档归纳'],
+      params: '标题层级 · 块 300–500 字 · 表格整表保留',
+      cost: '低 / 低', demo: 'struct 切法可模拟；OCR、版面还原未接入。'
+    },
+    {
+      id: 'vector', group: 'doc', status: 'ready', icon: '▤',
+      name: '向量 RAG', en: 'Dense Retrieval',
+      desc: '文本切块后向量化，用问题的向量找最近的块；擅长同义改写和语义相似。',
+      flow: ['切块', '向量化', 'TopK 召回', '抽取 / 生成'],
+      good: ['FAQ、口语化提问', '语义检索', '说法不固定的场景'],
+      bad: ['精确数字与专名', '严格条款引用', '超长文档全局问题'],
+      params: '向量模型 · 块大小 · TopK · 相似度度量',
+      cost: '低 / 低', demo: '已接入：bge-small-zh 512 维，全本地。'
+    },
+    {
+      id: 'parent', group: 'doc', status: 'ready', icon: '⧉',
+      name: '父子块 RAG', en: 'Small-to-Big',
+      desc: '用小而准的子块检索，命中后回溯所属父段作为上下文；定位准、给料全。',
+      flow: ['子块检索', '命中', '回溯父段', '作答'],
+      good: ['长段落', '答案需要上下文', '条款 + 解释'],
+      bad: ['父子边界难切', '存储与索引翻倍'],
+      params: '子块 200 字 · 父块 800–1200 字 · 回溯层数',
+      cost: '中 / 低', demo: '已接入 child 切法。'
+    },
+    {
+      id: 'table', group: 'numeric', status: 'tune', icon: '▦',
+      name: '表格感知 RAG', en: 'Table-aware Retrieval',
+      desc: '表格整表保留为块，抽取时按数字、单位、口径打分，优先整行；避免把相邻行的数字拼错。',
+      flow: ['表格识别', '整表 / 行块', '数字校验', '整行抽取'],
+      good: ['财报、报表', '同比环比、指标', '合并 / 母公司口径'],
+      bad: ['跨表计算', '复杂合并单元格', '需要聚合排序'],
+      params: '表格解析 · 整行模式 · 数字完整性 · 口径',
+      cost: '中 / 低', demo: '表格块 + 整行 + 数字校验已跑；复杂表头未还原。'
+    },
+    {
+      id: 'sql', group: 'numeric', status: 'todo', icon: '▣',
+      name: '数据库 RAG（Text-to-SQL）', en: 'NL → SQL',
+      desc: '把自然语言问题转成 SQL，在数据库/数仓里查询；聚合、排序、过滤都可精确执行。',
+      flow: ['Schema 描述', '生成 SQL', '校验 / 只读执行', '结果解释'],
+      good: ['业务库、指标平台', '统计与排行榜', '时间序列'],
+      bad: ['非结构化文本', '模糊语义', 'Schema 复杂或权限严'],
+      params: 'Schema 描述 · SQL 校验 · 只读权限 · 超时 · 行数上限',
+      cost: '中 / 中', demo: '需后端：当前只有文本块，没有数据库连接。'
+    },
+    {
+      id: 'hybrid', group: 'enhance', status: 'ready', icon: '⇄',
+      name: '混合检索 RAG', en: 'BM25 + Vector',
+      desc: '关键词 IDF 与向量分数加权融合，α 控制配比；数字、专名、缩写更稳。',
+      flow: ['关键词召回', '向量召回', '融合 / 去重', 'TopK'],
+      good: ['财报数字', '产品型号、错误码', '语义 + 精确混合'],
+      bad: ['两路都差时不会凭空变好'],
+      params: 'α 0.5 · 候选 TopK 20–50 · RRF k=60',
+      cost: '低 / 低', demo: '已接入 α 0–1；RRF 尚未接入。'
+    },
+    {
+      id: 'rerank', group: 'enhance', status: 'ready', icon: '⇅',
+      name: '二段重排 RAG', en: 'Retrieve → Rerank',
+      desc: '先召回较多候选，再用交叉编码器逐条精排；Top1 更稳，但更慢。',
+      flow: ['粗召回 20–50', '逐条重排', '截断 5–10', '作答'],
+      good: ['召回够但排序不稳', '可接受额外延迟'],
+      bad: ['实时性要求高', '候选本来就很少'],
+      params: '候选数 · 保留数 · 重排模型 · 超时',
+      cost: '中 / 中高', demo: '已接入开关；本项目实测会降 Hit@1，留作对照。'
+    },
+    {
+      id: 'query', group: 'enhance', status: 'todo', icon: '↻',
+      name: '查询改写 RAG', en: 'Multi-Query / HyDE',
+      desc: '先让模型把问题改写成 3–5 个变体，或生成假设答案再检索；缓解短查询、口语和同义词漏召回。',
+      flow: ['原问题', '改写 / 假设答案', '多路检索', 'RRF 融合'],
+      good: ['模糊短句', '多子问题', '召回不足'],
+      bad: ['问题本身很明确', '严格低延迟', '无 LLM 可用'],
+      params: '变体数 3–5 · 改写模型 · RRF k · 保留原问',
+      cost: '中高 / 中', demo: '需后端：没有 LLM 改写与多路召回。'
+    },
+    {
+      id: 'compress', group: 'enhance', status: 'todo', icon: '⊟',
+      name: '上下文压缩 RAG', en: 'Contextual Compression',
+      desc: '召回后只保留与问题相关的句子/字段，再送生成；降噪、省 token，也减少抓错证据。',
+      flow: ['召回', '抽句 / 摘要', '压缩上下文', '生成'],
+      good: ['块长、噪声多', '成本敏感', '上下文窗口紧张'],
+      bad: ['压缩会漏隐含条件', '多一次模型调用'],
+      params: '触发长度 · 保留句数 · 压缩模型',
+      cost: '中 / 中', demo: '需后端：当前抽取式作答，无独立压缩阶段。'
+    },
+    {
+      id: 'wiki', group: 'knowledge', status: 'todo', icon: '❏',
+      name: 'Wiki RAG（LLM Wiki）', en: 'Compile → Interlinked Wiki',
+      desc: '入库时让模型把资料编译成互相链接的 Markdown 页面（摘要 / 实体 / 概念 / 索引），查询时读索引再跳转页面。',
+      flow: ['原始资料', 'LLM 编译', '主题页 + 链接', '索引导航', '引用回答'],
+      good: ['跨文档综述', '概念解释', '长期积累的知识库'],
+      bad: ['精确数字（仍要回原文）', '日更 / 高频变更', '强审计与权限'],
+      params: '页面粒度 · 每页来源数 · 链接密度 · 编译模型 · lint 周期',
+      cost: '高 / 低（查询快）', demo: '需后端：没有 LLM 编译、页面存储与 lint。'
+    },
+    {
+      id: 'graph', group: 'knowledge', status: 'todo', icon: '◈',
+      name: 'GraphRAG', en: 'Entity Graph + Community',
+      desc: '抽实体与关系建图，按社区摘要回答跨段、跨文档、关系型问题。',
+      flow: ['实体抽取', '关系建图', '社区摘要', '图检索 + 生成'],
+      good: ['多跳关系', '股权 / 供应链', '跨文档归纳'],
+      bad: ['小数据量不划算', '频繁更新', '强时效'],
+      params: '实体 Schema · 社区粒度 · 摘要层级 · 更新策略',
+      cost: '高 / 中', demo: '需后端：没有实体抽取与图索引。'
+    },
+    {
+      id: 'agentic', group: 'orchestrate', status: 'todo', icon: '◎',
+      name: 'Agentic / 自反思 RAG', en: 'Router · Corrective · Self-RAG',
+      desc: '先判断要不要查、查哪个源；答完自检证据是否足够，不够就改写重查，最多 3–5 步。',
+      flow: ['路由', '检索', '自检', '改写重查', '作答'],
+      good: ['多跳问题', '多工具 / 多索引', '可接受更高延迟'],
+      bad: ['简单问答', '低延迟', '成本敏感'],
+      params: '最大步数 3–5 · 停止条件 · 重试次数 · 成本上限',
+      cost: '高 / 高', demo: '需后端：当前是单次检索的固定流水线。'
+    }
+  ];
+
+  const byId = (id) => SOLUTIONS.find((s) => s.id === id);
+
+  function renderPanorama() {
+    $('#solutionGroups').innerHTML = Object.entries(GROUPS).map(([g, meta]) => {
+      const list = SOLUTIONS.filter((s) => s.group === g);
+      return `<div class="group">
+        <div class="group-head"><h3>${esc(meta.title)}</h3><p>${esc(meta.sub)}</p></div>
+        <div class="sol-grid">${list.map(card).join('')}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function card(s) {
+    const st = STATUS[s.status];
+    return `<article class="sol">
+      <div class="sol-top"><span class="sol-icon">${s.icon}</span><span class="chip ${st.cls}">${st.label}</span></div>
+      <h3>${esc(s.name)}</h3>
+      <div class="sol-en">${esc(s.en)}</div>
+      <p class="sol-desc">${esc(s.desc)}</p>
+      <div class="flow">${s.flow.map((x, i) => (i ? '<i>→</i>' : '') + `<span>${esc(x)}</span>`).join('')}</div>
+      <div class="goodbad">
+        <div class="yes"><b>适合</b><ul>${s.good.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+        <div class="no"><b>不适合</b><ul>${s.bad.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+      </div>
+      <dl class="sol-meta">
+        <div><dt>关键参数</dt><dd class="k">${esc(s.params)}</dd></div>
+        <div><dt>成本 / 延迟</dt><dd>${esc(s.cost)}</dd></div>
+        <div><dt>本项目</dt><dd class="demo">${esc(s.demo)}</dd></div>
+      </dl>
+    </article>`;
+  }
+
+  /* ---------------- 问卷 ---------------- */
+  const OPTIONS = {
+    data: [
+      ['pdf', 'PDF / Word 文档'], ['scan', '扫描件 / 图片'], ['table', '表格 / Excel'],
+      ['db', '业务数据库'], ['web', '网页 / FAQ'], ['contract', '合同 / 条款'], ['ticket', '聊天记录 / 工单']
+    ],
+    query: [
+      ['numeric', '精确数字 / 条款'], ['semantic', '语义解释'], ['crossdoc', '跨文档综述'],
+      ['aggregate', '统计 / 聚合 / 排序'], ['multihop', '多跳关系'], ['vague', '模糊短句']
+    ],
+    scale: [['small', '小于 1 万块'], ['mid', '1 万–100 万'], ['large', '大于 100 万']],
+    update: [['daily', '每天'], ['weekly', '每周'], ['quarterly', '每季度'], ['once', '一次性']],
+    deploy: [['local', '必须纯本地'], ['api', '可用外部 API'], ['private', '私有云 / 内网模型']],
+    priority: [['accuracy', '答得准'], ['latency', '响应快'], ['cost', '成本低'], ['explain', '可解释 / 可引用']]
+  };
+
+  const LABEL = {};
+  Object.entries(OPTIONS).forEach(([k, arr]) => { LABEL[k] = Object.fromEntries(arr); });
+
+  const RULES = {
+    data: {
+      pdf: { md: 3, vector: 3, parent: 1, hybrid: 1, table: 1, wiki: 1 },
+      scan: { md: 2, vector: 1, table: 1, wiki: 0 },
+      table: { table: 4, sql: 2, hybrid: 2, md: 1, vector: -1, wiki: -1 },
+      db: { sql: 4, table: 1, vector: -2, md: -1, wiki: -1 },
+      web: { vector: 2, hybrid: 1, compress: 1, md: 1, wiki: 2 },
+      contract: { md: 2, hybrid: 1, parent: 1, vector: 1, wiki: 1 },
+      ticket: { vector: 2, query: 1, compress: 1, wiki: 1 }
+    },
+    query: {
+      numeric: { table: 2, sql: 2, hybrid: 2, md: 1, vector: -1, wiki: -2 },
+      semantic: { vector: 3, md: 1, query: 1, wiki: 1 },
+      crossdoc: { wiki: 3, graph: 3, agentic: 2, parent: 1, vector: 1 },
+      aggregate: { sql: 4, table: 2, vector: -2, wiki: -2 },
+      multihop: { graph: 4, agentic: 3, wiki: 2, parent: 1 },
+      vague: { query: 3, hybrid: 1, vector: 1 }
+    },
+    scale: {
+      small: { md: 1, vector: 1, graph: -1, wiki: 0 },
+      mid: { vector: 1, hybrid: 1, wiki: 1 },
+      large: { vector: 2, hybrid: 1, graph: 1, md: -1 }
+    },
+    update: {
+      daily: { vector: 1, sql: 1, graph: -1, md: -1, wiki: -2 },
+      weekly: { vector: 1, sql: 1, wiki: -1 },
+      quarterly: { md: 1, wiki: 1 },
+      once: { md: 1, graph: 1, wiki: 2 }
+    },
+    deploy: {
+      local: { vector: 1, md: 1, agentic: -1, query: -1, wiki: -1 },
+      api: { agentic: 2, query: 2, compress: 1, graph: 1, wiki: 1 },
+      private: { vector: 1, sql: 1, wiki: 0 }
+    },
+    priority: {
+      accuracy: { hybrid: 2, rerank: 1, table: 1, graph: 1, wiki: 1 },
+      latency: { md: 1, vector: 1, rerank: -2, agentic: -2, query: -1, wiki: 1 },
+      cost: { md: 2, hybrid: 1, rerank: -1, agentic: -2, query: -1, wiki: -2 },
+      explain: { md: 1, hybrid: 1, sql: 1, table: 1, wiki: 1 }
+    }
+  };
+
+  function renderOptions() {
+    $$('.opts').forEach((box) => {
+      const name = box.dataset.name;
+      const multi = name === 'data' || name === 'query';
+      box.innerHTML = OPTIONS[name].map(([v, label]) =>
+        `<label class="opt"><input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${v}"><span>${esc(label)}</span></label>`
+      ).join('');
+    });
+  }
+
+  function readAnswers() {
+    const fd = new FormData($('#wizForm'));
+    const a = { data: fd.getAll('data'), query: fd.getAll('query') };
+    ['scale', 'update', 'deploy', 'priority'].forEach((k) => { a[k] = String(fd.get(k) || ''); });
+    return a;
+  }
+
+  function hasAny(a) {
+    return a.data.length || a.query.length || a.scale || a.update || a.deploy || a.priority;
+  }
+
+  function scoreAll(a) {
+    const scores = {};
+    const why = {};
+    SOLUTIONS.forEach((s) => { scores[s.id] = 0; why[s.id] = []; });
+
+    const add = (map, label) => {
+      if (!map) return;
+      Object.entries(map).forEach(([id, w]) => {
+        if (!(id in scores)) return;
+        scores[id] += w;
+        if (w > 0) why[id].push(label);
+      });
+    };
+
+    a.data.forEach((v) => add(RULES.data[v], '数据：' + LABEL.data[v]));
+    a.query.forEach((v) => add(RULES.query[v], '问题：' + LABEL.query[v]));
+    ['scale', 'update', 'deploy', 'priority'].forEach((k) => {
+      const v = a[k];
+      if (v) add(RULES[k][v], ({ scale: '规模', update: '更新', deploy: '部署', priority: '优先级' }[k]) + '：' + LABEL[k][v]);
+    });
+
+    const ranked = SOLUTIONS.map((s) => ({ s, score: scores[s.id], why: [...new Set(why[s.id])] }))
+      .filter((x) => x.score > 0)
+      .sort((x, y) => y.score - x.score || rankStatus(x.s) - rankStatus(y.s));
+
+    return ranked;
+  }
+
+  function rankStatus(s) {
+    return s.status === 'ready' ? 0 : (s.status === 'tune' ? 1 : 2);
+  }
+
+  function conflictsFor(a) {
+    const out = [];
+    const has = (arr, v) => arr.includes(v);
+    if (has(a.data, 'scan')) {
+      out.push(['扫描件必须先 OCR / 版面还原', '否则 MD、向量、表格全都建立在乱码上；这一步没做，后面调什么参数都没用。']);
+    }
+    if (has(a.data, 'table') && has(a.query, 'numeric') && !has(a.query, 'aggregate')) {
+      out.push(['表格数字别只靠向量', '向量容易取到「长得像」的相邻行。至少加关键词召回 + 整行抽取；聚合类问题直接走 SQL。']);
+    }
+    if (has(a.data, 'db') && (has(a.query, 'semantic') || has(a.data, 'pdf'))) {
+      out.push(['库表与文档要分开路由', '结构化问题走 SQL，叙述性问题走向量/混合；把每行都向量化通常又贵又不准。']);
+    }
+    if (has(a.query, 'crossdoc') && a.scale === 'small') {
+      out.push(['小数据量不必上图谱', '资料少、问题不多跳时，GraphRAG 的实体抽取与维护成本很难回收；Wiki 或父子块更划算。']);
+    }
+    if (a.deploy === 'local' && (has(a.query, 'crossdoc') || has(a.query, 'multihop'))) {
+      out.push(['跨文档能力依赖模型质量', '纯本地部署也能做 Wiki / GraphRAG，但需要一个足够强的本地模型；否则编译质量会拖垮检索。']);
+    }
+    if (a.priority === 'latency' && has(a.query, 'multihop')) {
+      out.push(['多跳与低延迟天然冲突', 'Agentic 每一步都要一次模型调用；先把单次检索做准，再考虑多步。']);
+    }
+    if (has(a.data, 'pdf') && has(a.query, 'semantic') && !has(a.data, 'web')) {
+      out.push(['纯关键词直查接不住语义问法', 'MD 直查适合条款定位；遇到同义改写，建议同一份 MD 再建一套向量索引。']);
+    }
+    if (has(a.data, 'web') && a.update === 'daily') {
+      out.push(['Wiki 编译是异步的', '日更内容要么接受延迟，要么只对稳定资料做 Wiki，新内容仍走 RAG。']);
+    }
+    return out;
+  }
+
+  function combosFor(top) {
+    const ids = top.map((x) => x.s.id);
+    const out = [];
+    if (ids.includes('md') && ids.includes('vector')) out.push('MD 负责结构与引用，向量负责语义兜底：同一份 MD 建「关键词 + 向量」两套索引，是最常见的组合。');
+    if (ids.includes('hybrid') && ids.includes('vector')) out.push('混合检索可看作向量路线的升级：保留向量召回，再加关键词路和融合，通常不用推翻重来。');
+    if (ids.includes('table') && ids.includes('sql')) out.push('表格先用规则抽取保证「这一行没读错」，聚合、排序、跨表计算再交给 SQL。');
+    if (ids.includes('wiki') && ids.includes('vector')) out.push('Wiki 负责「先看懂全局」，向量负责「定位到具体原文」；回答时用 Wiki 组织，用原文块做引用。');
+    if (ids.includes('wiki') && ids.includes('graph')) out.push('Wiki 和 GraphRAG 都做知识组织：Wiki 写页面、适合人读；图谱抽关系、适合机器多跳。别同时从零做两套。');
+    if (ids.includes('graph') && ids.includes('agentic')) out.push('图谱提供关系，Agent 负责多步导航；这是多跳问题的重装备组合，先用 20 道多跳题验证收益。');
+    if (ids.includes('query') && ids.includes('hybrid')) out.push('查询改写 + 混合召回：先把问题变成好检索的形式，再让两路召回互补，适合口语化 + 专名混合的语料。');
+    if (!out.length && top.length >= 2) out.push(`先并行做「${top[0].s.name}」和「${top[1].s.name}」两条对照方案，用同一套 30–50 题评测，别凭感觉选。`);
+    return out;
+  }
+
+  function renderResult(a) {
+    if (!hasAny(a)) {
+      toast('至少选一项，才能给建议');
+      return;
+    }
+    const ranked = scoreAll(a);
+    const top = ranked.slice(0, 3);
+    if (!top.length) {
+      $('#wizResult').innerHTML = `<div class="rt">RECOMMENDATION</div>
+        <div class="ph">这组条件没有明显占优的路线。建议先盘点数据：<br>① 有没有扫描件 ② 问题里数字多不多 ③ 能不能调外部模型。</div>`;
+      return;
+    }
+
+    const max = top[0].score || 1;
+    const conflicts = conflictsFor(a);
+    const combos = combosFor(top);
+
+    $('#wizResult').innerHTML = `<div class="rt">RECOMMENDATION <span class="rt-note">相对匹配度，不是准确率</span></div>
+      ${top.map((x, i) => {
+        const st = STATUS[x.s.status];
+        const pct = Math.max(8, Math.round((x.score / max) * 100));
+        return `<div class="rec">
+          <div class="rec-top"><span class="rank">${i + 1}</span><b>${esc(x.s.name)}</b>
+            <span class="chip ${st.cls}">${st.label}</span><span class="score">${pct}</span></div>
+          <div class="bar"><i style="width:${pct}%"></i></div>
+          <p>${esc(x.s.desc)}</p>
+          <div class="whys">${x.why.slice(0, 4).map((w) => `<span>${esc(w)}</span>`).join('')}</div>
+        </div>`;
+      }).join('')}
+      <div class="rsub">可组合项</div>
+      <ul class="combos">${combos.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
+      <div class="rsub">冲突 / 前置条件</div>
+      ${conflicts.length
+        ? `<ul class="conflicts">${conflicts.map(([t, d]) => `<li><b>${esc(t)}：</b>${esc(d)}</li>`).join('')}</ul>`
+        : '<p class="combos">没有发现硬冲突；仍建议先用 30 道真实问题做基线，再决定加组件。</p>'}
+      <div class="rsub">下一步</div>
+      <ol class="next">
+        <li>把候选方案各存一条到 <a href="planner.html">方案设计</a>，参数先按推荐起点。</li>
+        <li>准备 30–50 道分层问题：数字 / 语义 / 跨段 / 应拒答。</li>
+        <li>先看 Hit@K：正确块没进来，先修召回；进来了再查抽取与生成。</li>
+        <li>一次只改一个参数，记录改动前后的分数。</li>
+      </ol>`;
+    $('#wizSide').textContent = '已生成 ' + top.length + ' 条建议';
+  }
+
+  /* ---------------- 参数矩阵 ---------------- */
+  const MATRIX = {
+    cols: ['文档直查', '向量', '混合', '父子块', '表格', '数据库', 'Wiki', '图谱'],
+    rows: [
+      ['知识单元', ['章节 / 段落', '256–512 tok 块', '块', '子 200 字 / 父 800–1200', '整表或表行', '行 + Schema', 'Wiki 页面', '实体 / 社区']],
+      ['重叠 / 边界', ['10–20%', '10–20%', '10–20%', '子块 50%', '—', '—', '页面不切', '—']],
+      ['候选 TopK', ['10–20', '20–50', '20–50', '20–50', '10–20', '—', '索引 + 2–5 页', '20–50']],
+      ['最终 Top-N', ['5–10', '5–10', '5–10', '3–5 父段', '3–5', '—', '1–3 页', '5–10']],
+      ['融合方式', ['—', '—', 'α 或 RRF', '—', '规则加权', '—', '链接跳转 + 向量', '社区分']],
+      ['重排', ['可选', '可选', '推荐', '可选', '可选', '—', '可选', '可选']],
+      ['相似度阈值', ['可选', '必调', '必调', '可选', '规则', '—', '可选', '可选']],
+      ['更新方式', ['重写 MD', '重建向量', '重建两路', '重建子/父', '重抽表', '同步库', '增量编译', '重建图']],
+      ['评测重点', ['条款命中', '语义召回', '数字 + 语义', '上下文完整', '数字准确', '执行准确率', '综述覆盖', '多跳完整']]
+    ]
+  };
+
+  function renderMatrix() {
+    $('#paramHead').innerHTML = '<tr><th>参数 / 路线</th>' + MATRIX.cols.map((c) => `<th>${esc(c)}</th>`).join('') + '</tr>';
+    $('#paramBody').innerHTML = MATRIX.rows.map(([k, cells]) => `<tr><td class="k">${esc(k)}</td>` +
+      cells.map((v) => {
+        const cls = v === '—' ? 'dim' : (/必调|推荐/.test(v) ? 'warn' : (/可选|规则/.test(v) ? 'dim' : 'hi'));
+        return `<td class="${cls}">${esc(v)}</td>`;
+      }).join('') + '</tr>').join('');
+  }
+
+  /* ---------------- 诊断 ---------------- */
+  const SYMPTOMS = [
+    {
+      id: 'miss', name: '该找到的段落没找到', tag: '先查召回',
+      causes: ['切分把答案切断，或答案跨了两个块', '问法和原文用词差异大，向量也没兜住', '候选 TopK 太小，正确块排在后面', '表格 / 数字被当成普通文本检索'],
+      steps: ['把正确段落贴进评测集，确认它到底在哪个块', '把 TopK 从 5 提到 20，看 Hit@K 是否上来', '加关键词召回或查询改写，再对比一次'],
+      params: '块大小 / overlap、候选 TopK、混合 α、查询改写',
+      sol: 'hybrid · parent · query',
+      avoid: '先别急着换向量模型；多数漏召回是切分或候选数问题。'
+    },
+    {
+      id: 'wrong', name: '找到了块，但答案答错', tag: '查抽取',
+      causes: ['块里同时有多个相似数字 / 主体', '答案模式取了整块，生成时抓错行', '合并 / 母公司口径没区分', '重排把正确块挤下去了'],
+      steps: ['看命中块里是否同时出现多个候选答案', '把答案模式改成「整行」，先排除抽取问题', '检查口径（合并 / 母公司）与年份是否一致'],
+      params: '答案模式、数字校验、重排开关、父块回溯',
+      sol: 'table · rerank · parent',
+      avoid: '别用「再生成一次」掩盖抽取错误；同一块重跑十次也还是错。'
+    },
+    {
+      id: 'number', name: '数字 / 表格答错', tag: '查数字链路',
+      causes: ['表格被切碎，表头和数据行分离', '向量把相邻行当成相似内容', '单位 / 小数位 / 百分比口径不一致', '问题需要跨表计算，抽取式根本做不到'],
+      steps: ['确认表格是否整表成块、表头是否在块内', '改用「整行」模式，并检查数字完整性', '聚合 / 排序类问题改用 SQL 或规则计算'],
+      params: '表格解析、整行模式、关键词权重、SQL 路由',
+      sol: 'table · sql · hybrid',
+      avoid: '不要靠调大 TopK 解决数字错；候选再多，取错行还是错。'
+    },
+    {
+      id: 'cross', name: '跨段 / 多跳答不全', tag: '查知识组织',
+      causes: ['答案分散在多个块，单次 TopK 拼不齐', '问题需要先建立实体关系', '只做了一次检索，没有追问', '块之间缺少章节 / 文档关系'],
+      steps: ['先确认每个子问题的证据块都能单独召回', '用父子块或邻接扩展补上下文', '仍不够再考虑 Wiki / 图谱 / Agentic'],
+      params: '父块回溯、TopK、社区粒度、最大步数',
+      sol: 'parent · wiki · graph · agentic',
+      avoid: '别一上来就上图谱；先用 10 道多跳题证明「单次检索确实不够」。'
+    },
+    {
+      id: 'verbose', name: '答案太长，夹带无关内容', tag: '查组装',
+      causes: ['返回整块而不是答案句', 'TopK 太大，噪声块一起进上下文', '没有去重 / 压缩', '相似块重复命中'],
+      steps: ['答案模式改「整句」或「整行」', '把 TopK 降到 3–5 做对照', '对长块做抽句压缩或邻接裁剪'],
+      params: '答案模式、最终 Top-N、压缩触发长度、MMR',
+      sol: 'md · compress · rerank',
+      avoid: '别只改 prompt 让它「简短点」；先减少喂进去的噪声。'
+    },
+    {
+      id: 'slow', name: '响应太慢', tag: '查链路',
+      causes: ['候选 TopK 太大', '每次请求都重排', '查询改写 / 多路召回叠加', 'Agentic 多步循环'],
+      steps: ['记录每段耗时：召回 / 重排 / 生成', '先把 TopK 减半，看质量掉多少', '重排改成只对前 20 条做，或加缓存'],
+      params: '候选 TopK、重排 batch、查询变体数、最大步数',
+      sol: 'vector · hybrid · rerank',
+      avoid: '不要为了低延迟直接关掉召回；先确认慢在哪一段。'
+    },
+    {
+      id: 'hallucinate', name: '编造 / 没有依据', tag: '查拒答',
+      causes: ['召回为空也硬答', '上下文里有相似但无关的块', '生成模型没有引用约束', '问题超出语料范围'],
+      steps: ['加拒答阈值，召回不足时明确说不知道', '要求答案带块号 / 原文引用', '把「相似但无关」的负例加入评测集'],
+      params: '相似度阈值、拒答阈值、引用粒度、温度',
+      sol: 'vector · hybrid · compress',
+      avoid: '别只加一句「不要编造」；没有证据门槛，模型还是会猜。'
+    },
+    {
+      id: 'overreject', name: '该答却拒答', tag: '查阈值',
+      causes: ['相似度阈值定太高', '问法和原文措辞差异大', '拒答规则把年份 / 主体判错', '切分导致证据块缺失'],
+      steps: ['看被拒的问题里，正确块是否在候选 TopK', '在候选里就把阈值调低或加查询改写', '不在候选里就回到切分 / 召回'],
+      params: '相似度阈值、查询改写、候选 TopK、拒答规则',
+      sol: 'query · hybrid',
+      avoid: '不要直接取消拒答；先分清「真没有」还是「没找到」。'
+    }
+  ];
+
+  function renderSymptoms() {
+    $('#symptomChips').innerHTML = SYMPTOMS.map((s, i) =>
+      `<button type="button" class="schip${i === 0 ? ' on' : ''}" data-sym="${s.id}">${esc(s.name)}</button>`).join('');
+    renderDiagnosis(SYMPTOMS[0].id);
+  }
+
+  function renderDiagnosis(id) {
+    const s = SYMPTOMS.find((x) => x.id === id) || SYMPTOMS[0];
+    $$('.schip').forEach((b) => b.classList.toggle('on', b.dataset.sym === s.id));
+    const sols = s.sol.split(' · ').map((x) => byId(x)).filter(Boolean);
+    $('#diagnosis').innerHTML = `<div class="diag">
+      <div class="diag-head"><h3>${esc(s.name)}</h3><span class="chip todo">${esc(s.tag)}</span></div>
+      <div class="diag-grid">
+        <div><h4>可能原因（按概率）</h4><ol>${s.causes.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></div>
+        <div><h4>先做这三步</h4><ol>${s.steps.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></div>
+      </div>
+      <div class="diag-foot"><b>相关参数：</b>${esc(s.params)}<br>
+        <b>相关方案：</b>${sols.map((x) => esc(x.name)).join(' · ')}</div>
+      <div class="avoid">${esc(s.avoid)}</div>
+    </div>`;
+  }
+
+  /* ---------------- tabs ---------------- */
+  const TABS = ['panorama', 'wizard', 'params', 'diagnose'];
+
+  function showTab(name, push) {
+    if (!TABS.includes(name)) name = 'panorama';
+    TABS.forEach((t) => {
+      const on = t === name;
+      const tab = $('#tab-' + t);
+      const panel = $('#panel-' + t);
+      tab.classList.toggle('on', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+      panel.classList.toggle('on', on);
+    });
+    if (push !== false) {
+      try { history.replaceState(null, '', '#' + name); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function bind() {
+    $('.tabs').addEventListener('click', (e) => {
+      const b = e.target.closest('.tab');
+      if (!b) return;
+      showTab(b.dataset.tab);
+    });
+    $('.tabs').addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const cur = TABS.indexOf($('.tab.on').dataset.tab);
+      const next = (cur + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length;
+      showTab(TABS[next]);
+      $('#tab-' + TABS[next]).focus();
+    });
+
+    $('#wizForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      renderResult(readAnswers());
+      saveAnswers();
+    });
+
+    $('#wizForm').addEventListener('change', saveAnswers);
+
+    $('#wizReset').addEventListener('click', () => {
+      $('#wizForm').reset();
+      $('#wizResult').innerHTML = '<div class="rt">RECOMMENDATION</div><div class="ph">已清空。重新选一遍，或直接去 <a href="planner.html">方案设计</a> 手动对比。</div>';
+      $('#wizSide').textContent = '未填写';
+      try { localStorage.removeItem(LS); } catch (e) { /* ignore */ }
+    });
+
+    $('#symptomChips').addEventListener('click', (e) => {
+      const b = e.target.closest('.schip');
+      if (b) renderDiagnosis(b.dataset.sym);
+    });
+  }
+
+  /* ---------------- 持久化 ---------------- */
+  function saveAnswers() {
+    try {
+      const a = readAnswers();
+      localStorage.setItem(LS, JSON.stringify(a));
+    } catch (e) { /* ignore */ }
+  }
+
+  function loadAnswers() {
+    let a = null;
+    try { a = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { a = null; }
+    if (!a) return;
+    $$('#wizForm input').forEach((inp) => {
+      const k = inp.name;
+      if (Array.isArray(a[k])) inp.checked = a[k].includes(inp.value);
+      else inp.checked = a[k] === inp.value;
+    });
+    if (hasAny(readAnswers())) renderResult(readAnswers());
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function init() {
+    renderOptions();
+    renderPanorama();
+    renderMatrix();
+    renderSymptoms();
+    bind();
+    loadAnswers();
+    const h = location.hash.replace('#', '');
+    if (h === 'wiki') { showTab('panorama', false); }
+    else showTab(TABS.includes(h) ? h : 'panorama', false);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
