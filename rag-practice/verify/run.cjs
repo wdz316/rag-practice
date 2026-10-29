@@ -215,6 +215,10 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     ok(html.includes('识别后写 MD'), '缺少「识别后写 MD」路线');
     ok((html.match(/status: 'ready'/g) || []).length >= 5, '可用路线少于 5 种');
     ok(html.includes("status: 'planned'"), 'GraphRAG 路线图占位缺失');
+    ok((html.match(/status: 'planned'/g) || []).length >= 4, '路线图占位少于 4 种（查询改写 / 压缩 / Agentic）');
+    ok(html.includes('id="metricGroup"') && html.includes('METRICS'), '相似度度量（cosine/euclid）未暴露');
+    ok(html.includes('id="map"') && html.includes('关键参数起点'), '组合地图 / 参数字典缺失');
+    ok(html.includes('RRF') && html.includes('MMR'), '组合地图缺少 RRF / MMR 等关键组合');
     ok(html.includes('localStorage'), '方案没有本地持久化');
     ok(html.includes('/api/eval') && html.includes('/api/search'), '评测/检索接口未接入');
     ok(html.includes('parseCustom') && html.includes('自定义'), '自定义评测集缺失');

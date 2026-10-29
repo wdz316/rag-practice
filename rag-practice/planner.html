@@ -234,6 +234,32 @@
   .tbl-empty{display:none;border:1px dashed var(--line2);border-radius:var(--r-sm);padding:28px;text-align:center;color:var(--dim2);font-size:11.5px}
   .tbl-empty.show{display:block}
 
+  /* ---------- knowledge map ---------- */
+  .map-lead{font-size:12px;color:var(--dim);margin:0 0 14px;line-height:1.75;max-width:900px}
+  .map-lead b{color:var(--txt)}
+  .map{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;margin:0 0 20px}
+  .map-row{display:grid;grid-template-columns:118px minmax(0,1.5fr) minmax(0,1fr) 74px;gap:12px;
+    padding:10px 13px;border-bottom:1px solid var(--line);align-items:start;font-size:11.5px}
+  .map-row:last-child{border-bottom:0}
+  .map-row.head{background:var(--panel2);color:var(--dim2);font:600 9.5px var(--mono);letter-spacing:.05em}
+  .map-row .stage{font-weight:700;color:var(--txt)}
+  .map-row .stage small{display:block;font:9px var(--mono);color:var(--dim2);font-weight:400;margin-top:2px}
+  .map-row .ways{color:var(--dim);line-height:1.7}
+  .map-row .ways b{color:var(--cyan);font-weight:600}
+  .map-row .knobs{font-family:var(--mono);font-size:10px;color:var(--amber);line-height:1.8}
+  .map-tag{justify-self:start;font:9px var(--mono);padding:2px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--dim);white-space:nowrap}
+  .map-tag.now{color:var(--green);border-color:rgba(126,208,167,.3);background:rgba(126,208,167,.07)}
+  .map-tag.tune{color:var(--cyan);border-color:rgba(168,199,250,.3);background:rgba(168,199,250,.07)}
+  .map-tag.todo{color:var(--amber);border-color:rgba(224,180,122,.3);background:rgba(224,180,122,.07)}
+  .map h3{font-size:12px;color:var(--dim);margin:0 0 9px;font-weight:650}
+  .param-tbl td:first-child{white-space:normal;font-weight:600}
+  .param-tbl td:nth-child(2){font-family:var(--mono);color:var(--cyan);white-space:nowrap}
+  .param-tbl td:nth-child(4){white-space:normal;color:var(--dim)}
+  @media (max-width:680px){
+    .map-row{grid-template-columns:1fr;gap:5px}
+    .map-row.head{display:none}
+  }
+
   footer{max-width:1240px;margin:0 auto;padding:0 24px 40px;color:var(--dim2);font-size:10px;line-height:1.7}
   footer b{color:var(--dim)}
 
@@ -309,7 +335,7 @@
         <h2>选择 RAG 类型</h2>
         <p>路线决定「文档怎么进来、块怎么组织」。选中后，02 的参数面板只显示这条路线的关键旋钮。</p>
       </div>
-      <span class="side">5 种已接入 · 1 种路线图</span>
+      <span class="side">5 种已接入 · 4 种路线图</span>
     </div>
     <div class="type-grid" id="typeGrid"></div>
   </section>
@@ -355,6 +381,12 @@
             <span class="scale">块</span>
           </div>
           <p class="fhint" id="topKHint">送给抽取器的候选块数量。越大越不容易漏，但上下文更长。</p>
+        </div>
+
+        <div class="field">
+          <span class="flabel">相似度度量</span>
+          <div class="ctl" id="metricGroup"></div>
+          <p class="fhint" id="metricHint">余弦看方向，适合文本；欧氏看绝对距离，对向量长度敏感。</p>
         </div>
 
         <div class="field">
@@ -464,6 +496,111 @@
     </div>
     <div class="tbl-empty" id="tblEmpty">还没有可对比的数据。先保存或勾选方案，再运行评测。</div>
   </section>
+
+  <!-- 05 组合地图 -->
+  <section class="sec" id="map">
+    <div class="sec-head">
+      <span class="num">05</span>
+      <div>
+        <h2>组合地图 &amp; 参数字典</h2>
+        <p>RAG 不是单个开关，而是一条流水线：解析 → 切分 → 索引 → 查询 → 召回 → 融合 → 重排 → 组装 → 生成 → 编排 → 评测。每一层都能换做法；一次只改一层，用同一套题复测。</p>
+      </div>
+      <span class="side">5 条已接入 · 4 条路线图</span>
+    </div>
+    <p class="map-lead">读法：<b>绿色</b> = 本 demo 已经能直接跑；<b>蓝色</b> = 参数已暴露，可当场对比；<b>琥珀</b> = 需要后端新增能力，先别在这里假装能跑。推荐的动手顺序是：切分 → 召回数量 → 融合权重 → 重排 → 相似度度量 → 再考虑查询改写、压缩和编排。</p>
+
+    <div class="map">
+      <div class="map-row head"><span>流水线层</span><span>可以怎么组合</span><span>关键参数</span><span>本 demo</span></div>
+      <div class="map-row">
+        <div class="stage">解析<small>PARSE</small></div>
+        <div class="ways">纯文本抽取 / 版面还原 / OCR → Markdown / 表格整表保留 / 标题层级重建</div>
+        <div class="knobs">版面模型 · 表格策略 · 标题层级</div>
+        <span class="map-tag todo">需后端</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">切分<small>CHUNK</small></div>
+        <div class="ways">定长 / 自然段 / 递归 / 标点 / 结构 / 父子块；再加<b>语义切分</b>、<b>元数据感知</b>、<b>晚切分</b></div>
+        <div class="knobs">chunk 256–512 tokens · overlap 10–20% · 父块 2–4×</div>
+        <span class="map-tag now">6 种已接入</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">索引<small>INDEX</small></div>
+        <div class="ways">稠密向量 / BM25 稀疏 / 混合 / 摘要索引 / 多向量 / 知识图谱</div>
+        <div class="knobs">向量模型与维度 · 归一化 · HNSW M/ef · 元数据过滤</div>
+        <span class="map-tag now">向量 + IDF</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">查询处理<small>QUERY</small></div>
+        <div class="ways">规范化 / <b>Multi-Query</b> / <b>HyDE</b> / 子问题拆解 / Step-back / Self-Query 过滤 / 先判断要不要检索</div>
+        <div class="knobs">变体数 3–5 · 改写温度 · 过滤字段 · 触发阈值</div>
+        <span class="map-tag todo">需后端</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">召回<small>RETRIEVE</small></div>
+        <div class="ways">单路向量 / 单路关键词 / 多路并行 / 按问题类型路由到不同索引</div>
+        <div class="knobs">候选 TopK 20–50 · 相似度阈值 · 过滤条件</div>
+        <span class="map-tag tune">1–10 可调</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">融合<small>FUSE</small></div>
+        <div class="ways">分数加权 α / <b>RRF 排名融合</b> / 去重后取并集 / 多路结果投票</div>
+        <div class="knobs">α 0.3–0.7（起点 0.5）· RRF k=60</div>
+        <span class="map-tag tune">α 已接入</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">重排<small>RERANK</small></div>
+        <div class="ways">不重排 / Cross-Encoder / LLM 重排 / 多级重排（便宜模型先筛，贵模型再排）</div>
+        <div class="knobs">重排后保留 5–10 条 · batch · 超时</div>
+        <span class="map-tag now">开关已接入</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">上下文组装<small>ASSEMBLE</small></div>
+        <div class="ways">直接拼接 / 去重 / <b>MMR 多样性</b> / 压缩（抽句、摘要、结构化字段）/ 按块号排序 + 引用</div>
+        <div class="knobs">MMR λ 0.5–0.7 · 上下文预算 · 压缩触发长度</div>
+        <span class="map-tag todo">需后端</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">生成<small>GENERATE</small></div>
+        <div class="ways">抽取式 / 生成式 + 引用 / 拒答 / 结构化输出（JSON、表格）</div>
+        <div class="knobs">温度 0–0.3 · 拒答阈值 · 最大上下文 · 引用粒度</div>
+        <span class="map-tag tune">抽取式可调</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">编排<small>ORCHESTRATE</small></div>
+        <div class="ways">固定流水线 / 路由 / 自反思（Corrective、Self-RAG）/ Agentic 多步 / GraphRAG 社区摘要</div>
+        <div class="knobs">最大步数 3–5 · 重试次数 · 停止条件 · 单次成本上限</div>
+        <span class="map-tag todo">需后端</span>
+      </div>
+      <div class="map-row">
+        <div class="stage">评测<small>EVAL</small></div>
+        <div class="ways">固定题库 / 自定义题 / 分层题库（数字、跨段、拒答）/ 线上 A/B</div>
+        <div class="knobs">题量 ≥30–50 · Hit@K · MRR · 答对率 · 忠实度 · P95 延迟</div>
+        <span class="map-tag now">15 题 + 自定义</span>
+      </div>
+    </div>
+
+    <h3>关键参数起点（是调试起点，不是定律）</h3>
+    <div class="tblwrap">
+      <table class="param-tbl">
+        <thead><tr><th>参数</th><th>建议起点</th><th>调大 / 调小会发生什么</th><th>在本页哪里调</th></tr></thead>
+        <tbody>
+          <tr><td>块大小 chunk size</td><td>256–512 tokens</td><td>太小丢上下文；太大稀释语义、抬高成本</td><td>01/02 换切法间接对比（定长 500 字）</td></tr>
+          <tr><td>重叠 overlap</td><td>10–20%</td><td>防边界答案被切断；过大造成重复召回</td><td>当前切法固定，需后端暴露</td></tr>
+          <tr><td>候选 TopK（召回）</td><td>20–50</td><td>给融合/重排更多材料，但延迟和成本上升</td><td>02 可调 1–10（本 demo 库小）</td></tr>
+          <tr><td>最终 Top-N（送生成）</td><td>5–10</td><td>证据更多但噪声更多；本题库 5 是折中</td><td>02「召回数量」</td></tr>
+          <tr><td>混合权重 α</td><td>0.5（0.3–0.7 间试）</td><td>偏向量更懂同义改写；偏关键词更稳数字和专名</td><td>02「融合权重 α」</td></tr>
+          <tr><td>RRF 常数 k</td><td>60</td><td>越大越弱化头部排名，多路结果更平权</td><td>需后端新增 RRF 融合</td></tr>
+          <tr><td>相似度阈值</td><td>用评测集标定</td><td>调高更常拒答；调低更容易硬答</td><td>需后端（当前无阈值）</td></tr>
+          <tr><td>MMR λ</td><td>0.5–0.7</td><td>越大越重相关性；越小越重多样性</td><td>需后端</td></tr>
+          <tr><td>重排保留数</td><td>5–10</td><td>保留越多上下文越长，效果未必更好</td><td>与 02「召回数量」共用</td></tr>
+          <tr><td>查询变体数</td><td>3–5</td><td>覆盖更多说法，但每次检索都多一次生成</td><td>需后端（Multi-Query / HyDE）</td></tr>
+          <tr><td>拒答阈值</td><td>20–30 道无答案题标定</td><td>调高更保守；调低更容易编</td><td>内置 2 道拒答题，可加自定义题</td></tr>
+          <tr><td>评测题量</td><td>≥30–50 题</td><td>15 题只能冒烟：错 1 题就是 7 个百分点</td><td>04 切「自定义题」，最多 50 题</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="map-lead" style="margin-top:12px">三条经验：① <b>先修召回，再调生成</b>——正确块没进来，后面全是补救；② <b>一次只改一个变量</b>，否则分数变化说不清归因；③ <b>延迟和成本也是指标</b>，查询改写、重排、Agentic 都会叠加调用次数，简单问题不值得上重装备。</p>
+  </section>
 </main>
 
 <footer>
@@ -498,19 +635,24 @@
     sentence: { label: '整句', desc: '挑最像答案的一句，长度和可读性折中。' }
   };
 
+  const METRICS = {
+    cosine: { label: '余弦', desc: '比较方向，不看向量长度；文本检索的默认选择。' },
+    euclid: { label: '欧氏', desc: '比较绝对距离；向量未归一化时会被长文本带偏，通常只作对照。' }
+  };
+
   const TYPES = [
     {
       id: 'classic', name: '传统向量 RAG', en: 'Vanilla Vector RAG', icon: '▤', status: 'ready',
       desc: '定长切块 → 向量化 → Top-K 召回 → 抽取作答。最通用、最好解释的基线。',
       fit: '通用问答 / 快速上线 / 需要可解释基线',
-      defaults: { method: 'fixed500', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+      defaults: { method: 'fixed500', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false },
       note: '默认用 fixed500 作为「朴素基线」；把切法改成 recur 就能看到切分质量的影响。'
     },
     {
       id: 'md', name: '识别后写 MD（结构化 RAG）', en: 'Parse → Markdown', icon: '⌗', status: 'ready',
       desc: '把文档整理成带标题层级的 Markdown，再按章节/段落切块；块首保留标题，表格整表保留。',
       fit: '年报 / 制度 / 手册等强结构长文档',
-      defaults: { method: 'struct', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+      defaults: { method: 'struct', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false },
       lockMethod: 'struct',
       note: '当前用 struct 切法模拟：标题 + 段落成块；上游 OCR / 版面还原尚未接入。'
     },
@@ -518,7 +660,7 @@
       id: 'parent', name: '父子块 RAG', en: 'Small-to-Big', icon: '⧉', status: 'ready',
       desc: '用小而准的子块检索，命中后回溯所属整段作为上下文，兼顾定位准和给料全。',
       fit: '答案需要上下文 / 长段落多的文档',
-      defaults: { method: 'child', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+      defaults: { method: 'child', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false },
       lockMethod: 'child',
       note: '子块只用于检索；展示、计费与答案都按父段。'
     },
@@ -526,14 +668,14 @@
       id: 'hybrid', name: '混合检索 RAG', en: 'Hybrid BM25 + Vector', icon: '⇄', status: 'ready',
       desc: '关键词 IDF 与向量语义分加权融合，α 控制两者配比；专有名词、数字、缩写更稳。',
       fit: '财报数字 / 专有名词 / 缩写多的语料',
-      defaults: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+      defaults: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false },
       note: 'α=0 纯关键词，α=1 纯向量。0.5 是通用基线；数字型问题可试 0.3。'
     },
     {
       id: 'rerank', name: '二段重排 RAG', en: 'Retrieve → Cross-Encoder Rerank', icon: '⇅', status: 'ready',
       desc: '先双塔召回 Top-K，再用交叉编码器逐条重排；精度上限更高，但更慢、也更贵。',
       fit: '召回够但 Top1 不稳 / 可接受延迟',
-      defaults: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', rerank: true },
+      defaults: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: true },
       lockRerank: true,
       note: '实测在茅台 15 题上重排会降 Hit@1（13→9），默认不作为推荐；留作对照方案。'
     },
@@ -543,6 +685,27 @@
       fit: '多跳关系 / 跨文档归纳',
       defaults: null,
       note: '后端尚未接入：没有实体抽取与图索引，选中不会产生结果。'
+    },
+    {
+      id: 'query', name: '查询改写 RAG', en: 'Multi-Query / HyDE', icon: '↻', status: 'planned',
+      desc: '先让模型把问题改写成 3–5 个变体，或生成一个假设答案再检索；缓解口语化、短查询和同义表达造成的漏召回。',
+      fit: '问题模糊 / 同义词多 / 多子问题',
+      defaults: null,
+      note: '需后端新增改写与多路召回：每条变体都要检索一次，再用 RRF 融合；本 demo 还没有 LLM 改写环节。'
+    },
+    {
+      id: 'compress', name: '上下文压缩 RAG', en: 'Contextual Compression', icon: '⊟', status: 'planned',
+      desc: '召回后只保留与问题相关的句子或字段，再送进生成；降低噪声和 token 成本，也减少“抓错证据”。',
+      fit: '块长 / 噪声多 / 成本敏感',
+      defaults: null,
+      note: '需后端新增压缩器（抽句、摘要或结构化抽取）；当前是抽取式作答，没有独立的压缩阶段。'
+    },
+    {
+      id: 'agentic', name: 'Agentic / 自反思 RAG', en: 'Router · Corrective · Self-RAG', icon: '◎', status: 'planned',
+      desc: '先判断要不要检索、该查哪个索引；答完再自检证据是否足够，不够就改写问题重查，最多走 3–5 步。',
+      fit: '多跳问题 / 工具与索引多 / 可接受更高延迟',
+      defaults: null,
+      note: '需后端新增路由、自检与多步编排；本 demo 是单次检索的固定流水线，不会自我重试。'
     }
   ];
 
@@ -551,7 +714,7 @@
 
   const state = {
     typeId: null,
-    params: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false },
+    params: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false },
     plans: [],
     selected: new Set(),
     source: 'builtin',
@@ -605,7 +768,7 @@
     if (state.busy) { toast('评测进行中，先等它跑完'); return; }
     if (state.typeId === id) return;
     const t = typeById(id);
-    if (!t || t.status === 'planned') { toast('GraphRAG 尚未接入，先选一个可用路线'); return; }
+    if (!t || t.status === 'planned') { toast((t ? t.name : '该路线') + ' 尚未接入，先选一个可用路线'); return; }
     state.typeId = id;
     state.params = Object.assign({}, t.defaults);
     if (t.lockMethod) state.params.method = t.lockMethod;
@@ -642,6 +805,11 @@
       `<button type="button" class="seg${p.mode === k ? ' on' : ''}" data-mode="${k}" aria-pressed="${p.mode === k ? 'true' : 'false'}">${esc(m.label)}</button>`).join('');
     $('#modeHint').textContent = MODES[p.mode].desc;
 
+    const met = METRICS[p.metric] ? p.metric : 'cosine';
+    $('#metricGroup').innerHTML = Object.entries(METRICS).map(([k, m]) =>
+      `<button type="button" class="seg${met === k ? ' on' : ''}" data-metric="${k}" aria-pressed="${met === k ? 'true' : 'false'}">${esc(m.label)}</button>`).join('');
+    $('#metricHint').textContent = METRICS[met].desc;
+
     $('#alphaHint').textContent = p.alpha < 0.35
       ? '偏关键词：数字、专有名词、缩写更容易精确命中。'
       : p.alpha > 0.65
@@ -673,6 +841,7 @@
       ['切法', METHODS[p.method].short],
       ['融合 α', p.alpha.toFixed(2)],
       ['TopK', String(p.topK)],
+      ['度量', METRICS[p.metric] ? METRICS[p.metric].label : '余弦'],
       ['答案模式', MODES[p.mode].label],
       ['重排', p.rerank ? '开' : '关']
     ];
@@ -692,13 +861,13 @@
     const now = Date.now();
     return [
       { id: 'demo_classic', name: '基线 · 传统向量 RAG', typeId: 'classic', demo: true, createdAt: now,
-        params: { method: 'fixed500', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false }, metrics: null },
+        params: { method: 'fixed500', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false }, metrics: null },
       { id: 'demo_md', name: '结构 · MD 识别', typeId: 'md', demo: true, createdAt: now + 1,
-        params: { method: 'struct', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false }, metrics: null },
+        params: { method: 'struct', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false }, metrics: null },
       { id: 'demo_hybrid', name: '混合 · recur α0.5', typeId: 'hybrid', demo: true, createdAt: now + 2,
-        params: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', rerank: false }, metrics: null },
+        params: { method: 'recur', alpha: 0.5, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false }, metrics: null },
       { id: 'demo_keyword', name: '关键词加强 · recur α0.3', typeId: 'hybrid', demo: true, createdAt: now + 3,
-        params: { method: 'recur', alpha: 0.3, topK: 5, mode: 'sentence', rerank: false }, metrics: null }
+        params: { method: 'recur', alpha: 0.3, topK: 5, mode: 'sentence', metric: 'cosine', rerank: false }, metrics: null }
     ];
   }
 
@@ -723,6 +892,7 @@
       const k = Number(p.params.topK);
       p.params.topK = Number.isFinite(k) ? clamp(Math.round(k), 1, 10) : 5;
       if (!MODES[p.params.mode]) p.params.mode = 'sentence';
+      if (!METRICS[p.params.metric]) p.params.metric = 'cosine';
       p.params.rerank = !!p.params.rerank;
     });
     state.plans.forEach((p) => state.selected.add(p.id));
@@ -823,7 +993,7 @@
             ${rec ? '<span class="badge rec">当前推荐</span>' : ''}
             ${status}
           </div>
-          <div class="plan-meta">${esc(t ? t.name : p.typeId)} · ${esc(METHODS[p.params.method] ? METHODS[p.params.method].short : p.params.method)} · α ${Number(p.params.alpha).toFixed(2)} · TopK ${p.params.topK} · ${esc(MODES[p.params.mode] ? MODES[p.params.mode].label : p.params.mode)}${p.params.rerank ? ' · rerank' : ''}</div>
+          <div class="plan-meta">${esc(t ? t.name : p.typeId)} · ${esc(METHODS[p.params.method] ? METHODS[p.params.method].short : p.params.method)} · α ${Number(p.params.alpha).toFixed(2)} · TopK ${p.params.topK} · ${esc(METRICS[p.params.metric] ? METRICS[p.params.metric].label : '余弦')} · ${esc(MODES[p.params.mode] ? MODES[p.params.mode].label : p.params.mode)}${p.params.rerank ? ' · rerank' : ''}</div>
           <div class="plan-metrics">${metricTxt}</div>
         </div>
         <div class="plan-actions">
@@ -883,7 +1053,7 @@
         alphas: [Number(plan.params.alpha)],
         modes: [plan.params.mode],
         topK: Number(plan.params.topK),
-        metric: 'cosine',
+        metric: plan.params.metric || 'cosine',
         rerank: !!plan.params.rerank,
         job: true
       })
@@ -940,7 +1110,7 @@
           method: plan.params.method,
           topK: Number(plan.params.topK),
           alpha: Number(plan.params.alpha),
-          metric: 'cosine',
+          metric: plan.params.metric || 'cosine',
           mode: plan.params.mode,
           rerank: !!plan.params.rerank
         })
@@ -1118,7 +1288,7 @@
       return `<tr>
         <td class="name">${esc(p.name)}${rec ? ' <span class="badge rec">推荐</span>' : ''}</td>
         <td class="p">${esc(t ? t.name : p.typeId)}</td>
-        <td class="p">${esc(METHODS[p.params.method] ? METHODS[p.params.method].short : p.params.method)} · α${Number(p.params.alpha).toFixed(2)} · K${p.params.topK} · ${esc(MODES[p.params.mode] ? MODES[p.params.mode].label : p.params.mode)}${p.params.rerank ? ' · rr' : ''}</td>
+        <td class="p">${esc(METHODS[p.params.method] ? METHODS[p.params.method].short : p.params.method)} · α${Number(p.params.alpha).toFixed(2)} · K${p.params.topK} · ${esc(METRICS[p.params.metric] ? METRICS[p.params.metric].label : '余弦')} · ${esc(MODES[p.params.mode] ? MODES[p.params.mode].label : p.params.mode)}${p.params.rerank ? ' · rr' : ''}</td>
         <td class="num ${m ? 't-ok' : 't-dim'}">${m ? m.ansAcc + '%' : '—'}</td>
         <td class="num ${m ? '' : 't-dim'}">${m ? m.hit1 + '%' : '—'}</td>
         <td class="num ${m ? '' : 't-dim'}">${m ? Number(m.mrr).toFixed(3) : '—'}</td>
@@ -1281,6 +1451,14 @@
       const b = e.target.closest('button[data-mode]');
       if (!b) return;
       state.params.mode = b.dataset.mode;
+      renderForm();
+      renderSummary();
+    });
+
+    $('#metricGroup').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-metric]');
+      if (!b) return;
+      state.params.metric = b.dataset.metric;
       renderForm();
       renderSummary();
     });
