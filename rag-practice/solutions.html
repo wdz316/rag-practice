@@ -3,616 +3,938 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RAG 方案全景 · 选型 / 参数 / 诊断</title>
+<title>RAG 方案地图 · 路线 / 选型 / 参数 / 诊断</title>
+<meta name="description" content="用茅台 2024 年报做样例，比较 11 条 RAG 路线的适用条件、参数与故障排查。">
+<script>document.documentElement.classList.add('js');</script>
 <style>
   :root{
-    --bg:#08090B; --panel:#0F1114; --panel2:#13161A; --panel3:#171B20;
-    --line:rgba(255,255,255,.075); --line2:rgba(255,255,255,.14);
-    --txt:#E9EBEF; --dim:#8B909A; --dim2:#7E8590;
-    --cyan:#A8C7FA; --amber:#E0B47A; --mag:#C9A7FF; --green:#7ED0A7; --red:#F08A8A;
-    --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
-    --sans:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
-    --r:14px; --r-sm:9px; --r-xs:6px;
+    --bg:#08090B;
+    --field:#0E1013;
+    --field2:#14171B;
+    --field3:#1A1E24;
+    --ink:#ECEEF2;
+    --muted:#9AA1AC;
+    --faint:#878E9A;
+    --accent:#A8C7FA;
+    --accent-ink:#08090B;
+    --amber:#E0B47A;
+    --green:#7ED0A7;
+    --red:#F08A8A;
+    --sans:"Bahnschrift","Segoe UI Variable Display","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+    --r:3px;
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 var(--sans);
-    background-image:radial-gradient(900px 500px at 12% -8%,rgba(168,199,250,.09),transparent 60%),
-                     radial-gradient(700px 460px at 92% 0%,rgba(201,167,255,.06),transparent 55%);
-    background-attachment:fixed}
-  a{color:var(--cyan);text-decoration:none}
-  button,input,select,textarea{font:inherit}
+  html{scroll-behavior:smooth;scroll-padding-top:84px}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:var(--accent);text-decoration:none}
+  button,input,select{font:inherit;color:inherit}
   button{cursor:pointer}
-  .mono{font-family:var(--mono)}
+  h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}
+  ul,ol{padding:0;list-style:none}
+  ::selection{background:var(--accent);color:var(--accent-ink)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+    clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .skip{position:absolute;left:12px;top:-60px;z-index:80;background:var(--accent);color:var(--accent-ink);
+    padding:10px 14px;border-radius:var(--r);font-weight:600}
+  .skip:focus{top:10px}
+  .num{font-variant-numeric:tabular-nums}
 
-  /* top */
-  .top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:20px;
-    padding:10px 24px;border-bottom:1px solid var(--line);
-    background:rgba(8,9,11,.86);backdrop-filter:blur(12px);flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:10px;min-width:0}
-  .logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
-    font:800 11px var(--mono);letter-spacing:.08em;color:#08090B;
-    background:linear-gradient(135deg,var(--cyan),var(--mag));flex:0 0 auto}
-  .brand b{display:block;font-size:13px;letter-spacing:.02em}
-  .brand small{display:block;font-size:10px;color:var(--dim);margin-top:1px}
-  .top nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
-  .top nav a{font-size:12px;color:var(--dim);padding:6px 10px;border-radius:999px;border:1px solid transparent}
-  .top nav a:hover{color:var(--txt);background:rgba(255,255,255,.05)}
-  .top nav a.on{color:var(--cyan);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
-  .pool{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--dim);
-    padding:5px 10px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
-  .pool i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+  /* header */
+  .top{position:sticky;top:0;z-index:50;background:var(--bg);}
+  .top-in{max-width:1320px;margin:0 auto;padding:0 32px;height:64px;display:flex;align-items:center;gap:28px}
+  .brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+  .brand b{font-size:18px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+  .brand span{font-size:14px;color:var(--faint);white-space:nowrap}
+  .nav{display:flex;gap:24px;margin-left:auto;align-items:center}
+  .nav a{font-size:16px;color:var(--muted);padding:4px 0;position:relative;white-space:nowrap}
+  .nav a:hover{color:var(--ink)}
+  .nav a.on{color:var(--ink)}
+  .nav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:3px;background:var(--accent)}
+  .top .go{background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:var(--r);
+    font-size:16px;font-weight:600;white-space:nowrap}
+  .top .go:hover{background:#C2D8FC}
 
-  main{max-width:1240px;margin:0 auto;padding:26px 24px 90px}
+  main{max-width:1320px;margin:0 auto;padding:0 32px}
 
   /* hero */
-  .hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr);gap:34px;
-    align-items:end;padding:10px 0 24px}
-  .kicker{font:700 10px var(--mono);letter-spacing:.2em;color:var(--cyan);margin-bottom:12px}
-  .hero h1{font-size:clamp(26px,3.5vw,42px);line-height:1.12;letter-spacing:-.035em;margin:0 0 14px;font-weight:720}
-  .hero h1 em{font-style:normal;color:var(--cyan)}
-  .hero p{max-width:680px;margin:0;color:var(--dim);font-size:13.5px;line-height:1.75}
-  .hero-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-  .stat{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:11px 13px}
-  .stat b{display:block;font:700 21px/1.2 var(--mono);color:var(--cyan);letter-spacing:-.03em}
-  .stat span{display:block;font-size:10px;color:var(--dim2);margin-top:2px}
-  .stat:nth-child(2) b{color:var(--amber)}
-  .stat:nth-child(3) b{color:var(--mag)}
-  .stat:nth-child(4) b{color:var(--green)}
+  .hero{padding:54px 0 64px}  .hero-top{display:grid;grid-template-columns:1fr minmax(320px,34vw) 1fr;gap:28px;align-items:center}
+  .hero-word{font-size:clamp(32px,3.5vw,50px);line-height:1.02;font-weight:600;letter-spacing:-.035em}
+  .hero-word.right{text-align:right}
+  .probe{background:var(--field);border-radius:4px;padding:18px 18px 16px;min-height:286px;
+    display:flex;flex-direction:column;gap:12px}
+  .probe-q{font-size:14px;color:var(--muted)}
+  .probe-opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .probe-opt{background:var(--field2);border:0;border-radius:var(--r);padding:8px 10px;text-align:left;
+    font-size:14px;color:var(--ink);transition:background .18s cubic-bezier(.32,.72,0,1)}
+  .probe-opt:hover{background:var(--field3)}
+  .probe-opt[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+  .probe-out{background:var(--field2);border-radius:var(--r);padding:12px 13px;margin-top:auto;min-height:126px}
+  .probe-out .probe-rec{font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.01em;
+    margin:0 0 5px;color:var(--ink)}
+  .probe-out p{font-size:14px;line-height:1.55;color:var(--muted);margin:0}
+  .probe-out .probe-link{display:inline-block;margin-top:8px;background:transparent;border:0;padding:0;
+    color:var(--accent);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+  .probe-out .probe-link:hover{color:var(--ink)}
+  .probe-status{font-size:14px;color:var(--amber);display:block;margin-bottom:4px}
+  .probe-status.ok{color:var(--green)}
+  .hero-foot{display:flex;align-items:flex-end;gap:32px;margin-top:28px}
+  .hero-foot p{max-width:56ch;font-size:18px;line-height:1.7;color:var(--muted)}
+  .hero-foot p b{color:var(--ink);font-weight:600}
+  .btn{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:var(--accent-ink);
+    border:0;border-radius:var(--r);padding:12px 18px;font-size:16px;font-weight:600;white-space:nowrap;
+    transition:transform .18s cubic-bezier(.32,.72,0,1), background .18s cubic-bezier(.32,.72,0,1)}
+  .btn:hover{background:#C2D8FC;transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn.ghost{background:var(--field2);color:var(--ink)}
+  .btn.ghost:hover{background:var(--field3)}
+  .hero-foot .btn{margin-left:auto}
 
-  /* tabs */
-  .tabs{position:sticky;top:56px;z-index:40;display:flex;gap:4px;padding:6px;
-    border:1px solid var(--line);border-radius:999px;background:#0C0E11;
-    box-shadow:0 10px 24px rgba(0,0,0,.45);margin:0 0 18px;overflow:auto;scrollbar-width:none}
-  .tabs::-webkit-scrollbar{display:none}
-  .tab{flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--dim);
-    border-radius:999px;padding:7px 15px;font-size:12px;white-space:nowrap;transition:.15s}
-  .tab:hover{color:var(--txt);background:rgba(255,255,255,.04)}
-  .tab.on{color:#08090B;background:var(--cyan);border-color:var(--cyan);font-weight:650}
-  .tab b{font-family:var(--mono);font-size:10px;margin-right:5px;opacity:.72}
+  /* corpus strip */
+  .corpus{background:var(--field);border-radius:4px;margin-top:8px}
+  .corpus-in{max-width:1320px;margin:0 auto;padding:36px 32px;display:grid;
+    grid-template-columns:repeat(4,1fr);gap:32px}
+  .corpus figure b{display:block;font-size:clamp(28px,2.4vw,34px);font-weight:600;line-height:1.05;
+    letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .corpus figure span{display:block;font-size:14px;color:var(--muted);margin-top:7px;line-height:1.5}
 
-  .panel{display:none}
-  .panel.on{display:block;animation:fade .18s ease}
-  @keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+  /* place band */
+  .place{margin-top:64px}
+  .place-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:4px;height:264px}
+  .place-grid figure{overflow:hidden;background:var(--field);border-radius:2px}
+  .place-grid img{width:100%;height:100%;object-fit:cover;display:block}
+  .place-foot{display:flex;gap:24px;align-items:baseline;margin-top:12px;flex-wrap:wrap}
+  .place-foot p{font-size:18px;line-height:1.5;color:var(--ink);max-width:52ch}
+  .place-foot span{margin-left:auto;font-size:14px;color:var(--faint)}
+  .place-foot a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 
-  .sec{border:1px solid var(--line);border-radius:var(--r);background:linear-gradient(180deg,var(--panel),#0C0E11);
-    padding:22px 24px 24px;margin:0 0 18px}
-  .sec-head{display:flex;align-items:flex-start;gap:14px;padding-bottom:15px;margin-bottom:18px;
-    border-bottom:1px solid var(--line);flex-wrap:wrap}
-  .sec-head .num{font:700 11px var(--mono);color:var(--amber);border:1px solid rgba(224,180,122,.35);
-    background:rgba(224,180,122,.07);border-radius:6px;padding:4px 7px;margin-top:1px}
-  .sec-head h2{font-size:17px;margin:0;letter-spacing:-.01em}
-  .sec-head p{margin:3px 0 0;color:var(--dim);font-size:12px;max-width:820px}
-  .sec-head .side{margin-left:auto;font:10px var(--mono);color:var(--dim2);white-space:nowrap;padding-top:5px}
+  /* generic section */
+  section{scroll-margin-top:84px}
+  .sec{padding:88px 0 0}
+  .sec-head h2{font-size:clamp(32px,3.5vw,50px);line-height:1.08;font-weight:600;letter-spacing:-.035em;
+    max-width:22ch}
+  .sec-head .lead{font-size:18px;line-height:1.7;color:var(--muted);max-width:56ch;margin-top:16px}
+  .sec-head .lead b{color:var(--ink);font-weight:600}
 
-  /* callout */
-  .callout{border:1px solid rgba(201,167,255,.28);background:rgba(201,167,255,.06);
-    border-radius:var(--r-sm);padding:14px 16px;margin:0 0 20px}
-  .callout .ct{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--mag)}
-  .callout .ct .chip{font-weight:400}
-  .callout p{margin:7px 0 0;font-size:11.5px;color:var(--dim);line-height:1.75}
-  .callout p b{color:var(--txt)}
-
-  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10.5px;color:var(--dim2);margin:0 0 18px}
-  .legend span{display:flex;align-items:center;gap:5px}
-  .dot{width:7px;height:7px;border-radius:50%}
-  .dot.g{background:var(--green)} .dot.c{background:var(--cyan)} .dot.a{background:var(--amber)}
-
-  /* solution groups */
-  .group{margin:0 0 24px}
-  .group:last-child{margin-bottom:0}
-  .group-head{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;flex-wrap:wrap}
-  .group-head h3{font-size:13.5px;margin:0;letter-spacing:-.01em}
-  .group-head p{margin:0;font-size:11px;color:var(--dim2)}
-  .sol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(292px,1fr));gap:10px}
-  .sol{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);
-    padding:14px 15px 13px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,background .15s}
-  .sol:hover{border-color:var(--line2);background:var(--panel3)}
-  .sol-top{display:flex;align-items:center;gap:8px}
-  .sol-icon{font:700 14px var(--mono);color:var(--cyan);width:26px;height:26px;border-radius:6px;
-    display:grid;place-items:center;background:rgba(168,199,250,.1);border:1px solid rgba(168,199,250,.2)}
-  .sol-top .chip{margin-left:auto}
-  .sol h3{font-size:14px;margin:0;letter-spacing:-.01em}
-  .sol-en{font:9px var(--mono);color:var(--dim2);letter-spacing:.05em;text-transform:uppercase;margin-top:-5px}
-  .sol-desc{font-size:11.5px;line-height:1.7;color:var(--dim);margin:0}
-  .flow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-  .flow span{font:9px var(--mono);color:var(--cyan);border:1px solid rgba(168,199,250,.22);
-    background:rgba(168,199,250,.06);border-radius:4px;padding:2px 5px}
-  .flow i{color:var(--dim2);font-style:normal;font-size:9px}
-  .goodbad{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px dashed var(--line);padding-top:8px}
-  .goodbad b{display:block;font-size:10px;margin-bottom:3px}
-  .goodbad .yes b{color:var(--green)} .goodbad .no b{color:var(--red)}
-  .goodbad ul{margin:0;padding-left:13px;color:var(--dim);font-size:10.5px;line-height:1.7}
-  .sol-meta{margin:0;display:grid;gap:4px;border-top:1px dashed var(--line);padding-top:8px}
-  .sol-meta div{display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px;font-size:10.5px}
-  .sol-meta dt{color:var(--dim2)}
-  .sol-meta dd{margin:0;color:var(--dim)}
-  .sol-meta dd.k{color:var(--amber);font-family:var(--mono);font-size:10px}
-  .sol-meta dd.demo{color:var(--dim2)}
-
-  .chip{display:inline-block;font:9px var(--mono);padding:2px 7px;border-radius:999px;
-    border:1px solid var(--line2);color:var(--dim);white-space:nowrap;vertical-align:middle}
-  .chip.ready{color:var(--green);border-color:rgba(126,208,167,.3);background:rgba(126,208,167,.07)}
-  .chip.tune{color:var(--cyan);border-color:rgba(168,199,250,.3);background:rgba(168,199,250,.07)}
-  .chip.todo{color:var(--amber);border-color:rgba(224,180,122,.3);background:rgba(224,180,122,.07)}
-  .chip.mag{color:var(--mag);border-color:rgba(201,167,255,.3);background:rgba(201,167,255,.07)}
+  /* routes */
+  .route-tools{display:flex;align-items:center;gap:18px;margin:32px 0 18px;flex-wrap:wrap}
+  .search{flex:1 1 340px;background:var(--field);border:0;border-radius:var(--r);
+    padding:13px 16px;font-size:18px;color:var(--ink)}
+  .search::placeholder{color:var(--faint)}
+  .search:focus{outline:2px solid var(--accent);outline-offset:2px}
+  .filters{display:flex;gap:4px;flex-wrap:wrap}
+  .filters button{background:transparent;border:0;border-radius:var(--r);padding:8px 11px;
+    font-size:14px;color:var(--muted)}
+  .filters button:hover{background:var(--field2);color:var(--ink)}
+  .filters button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+  .route-list{border-radius:4px;overflow:hidden;min-width:0}
+  .routes-body{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(340px,.8fr);gap:32px;
+    align-items:start}
+  .route-item{background:var(--bg)}
+  .route-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;
+    width:100%;background:transparent;border:0;border-radius:0;text-align:left;
+    padding:13px 16px;transition:background .18s cubic-bezier(.32,.72,0,1)}
+  .route-row:hover{background:var(--field2)}
+  .route-row[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+  .route-name{font-size:clamp(22px,2.35vw,34px);line-height:1.15;font-weight:600;letter-spacing:-.025em;
+    min-width:0;overflow-wrap:anywhere}
+  .route-status{font-size:14px;color:var(--muted);white-space:nowrap}
+  .route-status[data-s="ready"]{color:var(--green)}
+  .route-status[data-s="tune"]{color:var(--accent)}
+  .route-status[data-s="todo"]{color:var(--amber)}
+  .route-row[aria-selected="true"] .route-status{color:var(--accent-ink);opacity:.72}
+  .route-detail{background:var(--field);border-radius:4px;padding:24px 24px 26px;position:sticky;top:88px;
+    max-height:calc(100vh - 112px);overflow:auto;scrollbar-width:thin;min-width:0}
+  .detail-name{font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:0 0 2px}
+  .detail-status{font-size:14px;color:var(--muted);margin:0 0 14px}
+  .route-detail .desc{font-size:16px;line-height:1.65;color:var(--ink);margin:0 0 12px}
+  .flow{font-size:14px;line-height:1.9;color:var(--muted)}
+  .flow b{color:var(--accent);font-weight:400}
+  .route-detail .meta{margin:18px 0 0;padding-top:16px;background:var(--field2);border-radius:var(--r);
+    padding:14px 14px 15px}
+  .fit{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  .route-detail .fit{grid-template-columns:1fr}
+  .fit h3{font-size:14px;font-weight:600;margin:0 0 5px}
+  .fit .yes h3{color:var(--green)}
+  .fit .no h3{color:var(--red)}
+  .fit li{font-size:14px;line-height:1.7;color:var(--muted);padding-left:11px;position:relative}
+  .fit li::before{content:"";position:absolute;left:0;top:.68em;width:4px;height:4px;background:var(--faint)}
+  .meta{display:grid;gap:9px;margin:0}
+  .meta div{display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px}
+  .meta dt{font-size:14px;color:var(--faint)}
+  .meta dd{font-size:14px;color:var(--muted);line-height:1.6}
+  .meta dd.key{color:var(--ink)}
+  .scope-note{margin-top:18px;font-size:14px;line-height:1.7;color:var(--faint);max-width:60ch}
+  .scope-note b{color:var(--muted);font-weight:600}
+  .empty{padding:28px 18px;background:var(--field);color:var(--muted);font-size:16px}
 
   /* wizard */
-  .wiz{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr);gap:18px;align-items:start}
-  .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .q{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:12px 13px}
+  .wiz{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(320px,.8fr);gap:40px;align-items:start;
+    margin-top:32px}
+  .prog{display:flex;align-items:center;gap:14px;margin:0 0 18px}
+  .prog p{font-size:14px;color:var(--muted);white-space:nowrap}
+  .prog-track{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;flex:1}
+  .prog-track i{height:6px;background:var(--field3);border-radius:1px;transition:background .3s}
+  .prog-track i.on{background:var(--accent)}
+  .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .q{background:var(--field);border:0;border-radius:var(--r);padding:16px 16px 15px;min-width:0}
   .q.wide{grid-column:1/-1}
-  .q h3{font-size:11.5px;margin:0 0 3px;color:var(--txt)}
-  .q h3 span{font:9px var(--mono);color:var(--amber);margin-right:5px}
-  .q .qh{font-size:10px;color:var(--dim2);margin:0 0 9px;line-height:1.55}
+  .q legend{font-size:16px;font-weight:600;padding:0;margin:0 0 2px}
+  .q .hint{font-size:14px;color:var(--faint);line-height:1.55;margin:0 0 10px}
   .opts{display:flex;flex-wrap:wrap;gap:5px}
   .opt{position:relative}
   .opt input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-  .opt span{display:block;border:1px solid var(--line2);border-radius:999px;padding:5px 10px;
-    font-size:11px;color:var(--dim);cursor:pointer;transition:.14s;user-select:none}
-  .opt span:hover{border-color:var(--line2);color:var(--txt);background:rgba(255,255,255,.04)}
-  .opt input:checked+span{border-color:rgba(168,199,250,.55);background:rgba(168,199,250,.13);color:var(--txt)}
-  .opt input:focus-visible+span{outline:2px solid var(--cyan);outline-offset:1px}
-  .wiz-actions{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}
-  .btn{border:1px solid var(--line2);background:var(--panel2);color:var(--txt);
-    border-radius:var(--r-xs);padding:7px 13px;font-size:11.5px;transition:.15s}
-  .btn:hover{background:var(--panel3);border-color:rgba(255,255,255,.22)}
-  .btn.primary{background:var(--cyan);border-color:var(--cyan);color:#08090B;font-weight:650}
-  .btn.primary:hover{background:#BCD4FB}
-  .btn.ghost{background:transparent;color:var(--dim)}
-
-  .result{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);
-    padding:15px 16px;position:sticky;top:132px}
-  .result .rt{font:700 10px var(--mono);letter-spacing:.14em;color:var(--dim2);margin-bottom:10px}
-  .result .rt-note{float:right;font:400 9px var(--sans);letter-spacing:0;color:var(--dim2)}
-  .ph{color:var(--dim2);font-size:11.5px;line-height:1.75;border:1px dashed var(--line2);
-    border-radius:var(--r-sm);padding:18px;text-align:center}
-  .rec{padding:10px 0;border-bottom:1px solid var(--line)}
-  .rec:last-of-type{border-bottom:0}
-  .rec-top{display:flex;align-items:center;gap:7px;margin-bottom:5px;flex-wrap:wrap}
-  .rec-top .rank{font:700 10px var(--mono);color:#08090B;background:var(--cyan);
-    width:17px;height:17px;border-radius:50%;display:grid;place-items:center}
-  .rec-top b{font-size:12.5px}
-  .rec-top .score{margin-left:auto;font:700 10px var(--mono);color:var(--cyan)}
-  .bar{height:4px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin:0 0 7px}
-  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--mag));border-radius:999px}
-  .rec p{margin:0 0 5px;font-size:10.5px;color:var(--dim);line-height:1.65}
-  .whys{display:flex;flex-wrap:wrap;gap:4px}
-  .whys span{font-size:9.5px;color:var(--dim);border:1px dashed var(--line2);border-radius:4px;padding:1px 5px}
-  .rsub{font-size:10px;color:var(--amber);margin:10px 0 4px;font-weight:650}
-  .combos,.conflicts{font-size:10.5px;color:var(--dim);line-height:1.7;margin:0;padding-left:15px}
+  .opt span{display:block;background:var(--field2);border:0;border-radius:var(--r);padding:7px 11px;
+    font-size:14px;color:var(--muted);cursor:pointer;user-select:none;
+    transition:background .16s cubic-bezier(.32,.72,0,1),color .16s}
+  .opt span:hover{background:var(--field3);color:var(--ink)}
+  .opt input:checked+span{background:var(--accent);color:var(--accent-ink);font-weight:600}
+  .opt input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+  .wiz-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  .wiz-actions .btn{padding:11px 16px;font-size:16px}
+  .wiz-actions .hint{font-size:14px;color:var(--faint);margin-left:auto}
+  .result{background:var(--field);border-radius:4px;padding:22px 22px 24px;position:sticky;top:88px;
+    max-height:calc(100vh - 110px);overflow:auto;scrollbar-width:thin}
+  .result-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}
+  .result-title b{font-size:18px;font-weight:600}
+  .result-title span{font-size:14px;color:var(--faint);text-align:right}
+  .ph{color:var(--muted);font-size:14px;line-height:1.75;background:var(--field2);border-radius:var(--r);
+    padding:20px 16px;margin-top:14px}
+  .rec-list{counter-reset:rec;margin:8px 0 0}
+  .rec{padding:14px 0 13px;border-bottom:0;background:transparent}
+  .rec + .rec{background:transparent}
+  .rec-top{display:flex;align-items:baseline;gap:9px;margin-bottom:6px;flex-wrap:wrap}
+  .rec-top::before{counter-increment:rec;content:counter(rec);font-size:12px;color:var(--accent-ink);
+    background:var(--accent);width:20px;height:20px;display:grid;place-items:center;border-radius:50%;
+    font-weight:600;flex:0 0 auto}
+  .rec-top b{font-size:18px;font-weight:600;line-height:1.25}
+  .rec-top .score{margin-left:auto;font-size:14px;color:var(--accent);font-variant-numeric:tabular-nums}
+  .bar{height:5px;background:var(--field3);border-radius:1px;overflow:hidden;margin:0 0 8px}
+  .bar i{display:block;height:100%;background:var(--accent);transition:width .5s cubic-bezier(.32,.72,0,1)}
+  .rec p{font-size:14px;line-height:1.6;color:var(--muted);margin:0 0 6px}
+  .whys{font-size:14px;line-height:1.6;color:var(--faint)}
+  .rsub{font-size:14px;font-weight:600;margin:16px 0 6px;color:var(--ink)}
+  .combos,.conflicts{font-size:14px;line-height:1.7;color:var(--muted);padding-left:16px;list-style:disc}
+  .conflicts{background:rgba(224,180,122,.08);border-radius:var(--r);padding:10px 12px 10px 28px}
   .conflicts li{color:var(--amber)}
-  .conflicts li b{color:var(--txt)}
-  .next{margin:0;padding-left:16px;font-size:10.5px;color:var(--dim);line-height:1.8}
+  .conflicts li b{color:var(--ink);font-weight:600}
+  .next{padding-left:18px;list-style:decimal;font-size:14px;color:var(--muted);line-height:1.8}
+  .next a{text-decoration:underline;text-underline-offset:3px}
 
-  /* params */
-  .tblwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-sm)}
-  table{width:100%;border-collapse:collapse;font-size:11px}
-  th,td{padding:8px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
-  thead th{background:var(--panel2);color:var(--dim2);font:600 9.5px var(--mono);letter-spacing:.04em;position:sticky;top:0;z-index:1}
-  tbody tr:last-child td{border-bottom:0}
-  tbody tr:hover{background:rgba(255,255,255,.018)}
-  td.k{font-weight:650;color:var(--txt);position:sticky;left:0;background:var(--panel);z-index:2}
-  td.dim{color:var(--dim2)}
-  td.hi{color:var(--cyan);font-family:var(--mono);font-size:10px}
-  td.warn{color:var(--amber);font-family:var(--mono);font-size:10px}
-  .param-note{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0 0}
-  .pnote{border:1px solid var(--line);border-left:2px solid var(--amber);border-radius:var(--r-xs);
-    background:var(--panel2);padding:10px 12px;font-size:10.5px;color:var(--dim);line-height:1.7}
-  .pnote b{display:block;color:var(--txt);font-size:11px;margin-bottom:2px}
+  /* matrix */
+  .table-wrap{margin-top:30px;overflow:auto;border-radius:4px;background:var(--field)}
+  .matrix-mobile{display:none}
+  .mm-lab{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}
+  #mCol{width:100%;background:var(--field2);border:0;border-radius:var(--r);padding:11px 12px;
+    font-size:16px;color:var(--ink)}
+  .mm-list{margin-top:16px}
+  .mm-list div{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:12px;
+    padding:10px 0}
+  .mm-list dt{font-size:14px;color:var(--faint)}
+  .mm-list dd{font-size:14px;color:var(--ink);line-height:1.55}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+  th,td{padding:12px 14px;text-align:left;vertical-align:top;white-space:nowrap}
+  thead th{background:var(--field2);color:var(--ink);font-weight:600;font-size:14px;
+    position:sticky;top:0;z-index:2}
+  thead th:first-child{left:0;z-index:3}
+  tbody tr:nth-child(odd){background:rgba(255,255,255,.018)}
+  tbody tr:hover{background:var(--field3)}
+  td.k,th.k{position:sticky;left:0;background:var(--field);z-index:1;font-weight:600;color:var(--ink)}
+  thead th.k{background:var(--field2);z-index:3}
+  tbody tr:nth-child(odd) td.k{background:#0C0E11}
+  td.dim{color:var(--faint)}
+  td.hi{color:var(--accent)}
+  td.warn{color:var(--amber)}
+  td.num{font-variant-numeric:tabular-nums}
+  .param-notes{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:26px}
+  .param-notes div{background:var(--field);border-radius:var(--r);padding:16px 17px}
+  .param-notes b{display:block;font-size:16px;font-weight:600;margin-bottom:5px}
+  .param-notes p{font-size:14px;line-height:1.7;color:var(--muted)}
 
-  /* diagnose */
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
-  .schip{border:1px solid var(--line2);background:var(--panel2);color:var(--dim);
-    border-radius:999px;padding:6px 12px;font-size:11.5px;transition:.15s}
-  .schip:hover{color:var(--txt);background:var(--panel3)}
-  .schip.on{border-color:rgba(224,180,122,.5);background:rgba(224,180,122,.1);color:var(--amber)}
-  .diag{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:16px 17px}
-  .diag-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px;
-    padding-bottom:11px;border-bottom:1px solid var(--line)}
-  .diag-head h3{margin:0;font-size:14px}
-  .diag-head .chip{margin-left:auto}
-  .diag-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  .diag-grid h4{margin:0 0 6px;font-size:10px;font-family:var(--mono);letter-spacing:.08em;color:var(--dim2)}
-  .diag-grid ol{margin:0;padding-left:17px;font-size:11.5px;color:var(--dim);line-height:1.8}
-  .diag-grid ol b{color:var(--txt)}
-  .diag-foot{margin-top:13px;padding-top:11px;border-top:1px dashed var(--line);
-    font-size:10.5px;color:var(--dim);line-height:1.8}
-  .diag-foot b{color:var(--amber)}
-  .avoid{margin-top:9px;font-size:10.5px;color:var(--red);border-left:2px solid var(--red);padding-left:9px;line-height:1.7}
-  .flowline{font:10px var(--mono);color:var(--dim2);margin:0 0 14px;line-height:1.9}
+  /* judgement */
+  .judge{background:var(--field);border-radius:4px;margin-top:88px}
+  .judge-in{max-width:1320px;margin:0 auto;padding:64px 32px 58px}
+  .judge h2{font-size:clamp(32px,3.5vw,50px);line-height:1.08;font-weight:600;letter-spacing:-.035em;
+    max-width:24ch}
+  .judge .lead{font-size:18px;line-height:1.7;color:var(--muted);max-width:62ch;margin-top:14px}
+  .judge-control{margin-top:34px;max-width:520px}
+  .judge-line{display:flex;align-items:center;gap:18px}
+  .judge-line input{flex:1}
+  .judge-count{font-size:18px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;
+    min-width:64px;text-align:right}
+  input[type="range"]{width:100%;accent-color:var(--accent);height:26px}
+  .judge-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.55fr);gap:36px;
+    align-items:end;margin-top:42px}
+  .fig-line{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+  .judge-fig b{font-size:clamp(84px,12vw,168px);line-height:.84;font-weight:600;
+    letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+  .judge-fig .judge-count{font-size:18px;color:var(--muted);min-width:0;text-align:left}
+  .judge-fig .fig-note{display:block;font-size:16px;color:var(--muted);margin-top:16px}
+  .judge-side p{font-size:16px;line-height:1.7;color:var(--muted);margin:0 0 10px}
+  .judge-side b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .judge-side .formula{font-size:14px;color:var(--faint);line-height:1.7}
 
-  footer{max-width:1240px;margin:0 auto;padding:0 24px 40px;color:var(--dim2);font-size:10px;line-height:1.7}
-  footer b{color:var(--dim)}
+  /* diagnosis */
+  .diag{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:48px;margin-top:32px;
+    align-items:start}
+  .diag-list{display:grid;gap:2px}
+  .diag-list button{display:flex;align-items:baseline;gap:12px;background:transparent;border:0;
+    border-radius:var(--r);padding:11px 12px;text-align:left;font-size:18px;color:var(--muted)}
+  .diag-list button:hover{background:var(--field);color:var(--ink)}
+  .diag-list button[aria-selected="true"]{color:var(--ink);background:var(--field)}
+  .diag-list button i{width:8px;height:8px;border-radius:50%;background:var(--field3);flex:0 0 auto;
+    margin-top:.42em;transition:background .18s}
+  .diag-list button[aria-selected="true"] i{background:var(--accent)}
+  .diag-pane{position:sticky;top:88px;background:var(--field);border-radius:4px;padding:26px 28px 26px}
+  .diag-stage{font-size:14px;color:var(--amber);margin:-10px 0 16px}
+  .diag-pane h3{font-size:clamp(24px,2.4vw,34px);line-height:1.15;font-weight:600;letter-spacing:-.025em;
+    margin-bottom:16px}
+  .diag-cols{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+  .diag-cols h4{font-size:14px;font-weight:600;color:var(--muted);margin:0 0 7px}
+  .diag-cols ol{list-style:decimal;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.75}
+  .diag-cols ol b{color:var(--ink);font-weight:600}
+  .diag-foot{margin-top:18px;font-size:14px;line-height:1.75;color:var(--muted)}
+  .diag-foot b{color:var(--ink);font-weight:600}
+  .avoid{margin-top:14px;background:rgba(240,138,138,.09);border-radius:var(--r);padding:11px 13px;
+    font-size:14px;line-height:1.65;color:var(--red)}
 
-  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:99;
-    background:#1B2026;border:1px solid var(--line2);color:var(--txt);border-radius:999px;
-    padding:8px 16px;font-size:12px;box-shadow:0 12px 36px rgba(0,0,0,.5);
-    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100vw - 40px)}
-  .toast.show{opacity:1;transform:translate(-50%,0)}
+  /* close */
+  .close{padding:96px 0 40px;display:flex;align-items:flex-end;gap:40px;flex-wrap:wrap}
+  .close h2{font-size:clamp(32px,3.5vw,50px);line-height:1.08;font-weight:600;letter-spacing:-.035em;
+    max-width:24ch}
+  .close p{font-size:16px;color:var(--muted);margin-top:14px;max-width:56ch}
+  .close .btn{margin-left:auto}
 
-  @media (max-width:980px){
-    .hero{grid-template-columns:1fr;gap:20px;align-items:start}
-    .hero-stats{grid-template-columns:repeat(4,1fr)}
-    .wiz{grid-template-columns:1fr}
-    .result{position:static}
-    .diag-grid{grid-template-columns:1fr}
+  footer{padding:64px 0 34px;color:var(--faint);font-size:14px}
+  footer .foot{max-width:1320px;margin:0 auto;padding:0 32px;display:flex;gap:24px;flex-wrap:wrap;
+    align-items:baseline}
+  footer a{color:var(--muted)}
+  footer a:hover{color:var(--ink)}
+  footer .mid{display:flex;gap:20px;margin:0 auto}
+  footer .end{margin-left:auto}
+  footer .credit{width:100%;font-size:14px;color:var(--faint);line-height:1.7}
+
+  /* motion */
+  .js .rise{opacity:0;transform:translateY(18px);
+    transition:opacity .7s cubic-bezier(.32,.72,0,1),transform .7s cubic-bezier(.32,.72,0,1)}
+  .js .rise.in{opacity:1;transform:none}
+  .js .rise.d1{transition-delay:.06s}
+  .js .rise.d2{transition-delay:.12s}
+
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}
+    .js .rise{opacity:1;transform:none}
   }
-  @media (max-width:680px){
-    .top{padding:9px 14px;gap:10px}
-    .top nav{order:3;width:100%;margin-left:0;overflow:auto;flex-wrap:nowrap}
-    .pool{margin-left:auto}
-    main{padding:18px 12px 60px}
-    .sec{padding:16px 14px 18px}
-    .sec-head .side{display:none}
-    .tabs{top:52px;border-radius:12px}
-    .hero-stats{grid-template-columns:repeat(2,1fr)}
+
+  @media (max-width:1100px){
+    .hero-top{grid-template-columns:1fr 1fr;gap:22px}
+    .probe{grid-column:1/-1;grid-row:2;max-width:none;min-height:0}
+    .hero-word.right{text-align:left}
+    .hero-word{font-size:clamp(32px,5vw,46px)}
+    .routes-body{grid-template-columns:1fr;gap:20px}
+    .route-detail{position:static;max-height:none}
+    .wiz{grid-template-columns:1fr}
+    .result{position:static;max-height:none}
+    .diag{grid-template-columns:1fr}
+    .diag-pane{position:static}
+    .param-notes{grid-template-columns:1fr}
+    .table-wrap{display:none}
+    .matrix-mobile{display:block;margin-top:26px;background:var(--field);border-radius:4px;padding:16px}
+  }
+  @media (max-width:900px){
+    html{scroll-padding-top:116px}
+    .top-in{padding:10px 18px;height:auto;flex-wrap:wrap;gap:8px 12px}
+    .brand{flex:1 1 auto}
+    .top .go{margin-left:auto;padding:7px 10px;font-size:14px}
+    .nav{order:3;width:100%;margin-left:0;justify-content:space-between;gap:8px;overflow:visible}
+    .nav a{font-size:16px}
+  }
+  @media (max-width:860px){
+    main{padding:0 18px}
+    .hero{padding:34px 0 44px}
+    .hero-foot{flex-wrap:wrap;gap:18px}
+    .hero-foot .btn{margin-left:0}
+    .corpus-in{padding:26px 18px;grid-template-columns:1fr 1fr;gap:22px}
+    .place{margin-top:44px}
+    .place-grid{grid-template-columns:1fr 1fr;height:auto;gap:3px}
+    .place-grid figure{height:136px}
+    .place-grid figure:first-child{grid-column:1/-1;height:196px}
+    .place-foot span{margin-left:0}
+    .sec{padding:64px 0 0}
+    .route-row{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:13px 12px}
+    .route-name{font-size:24px}
+    .fit{grid-template-columns:1fr;gap:14px}
     .qgrid{grid-template-columns:1fr}
-    .sol-grid{grid-template-columns:1fr}
-    .goodbad{grid-template-columns:1fr}
+    .judge{margin-top:64px}
+    .judge-in{padding:44px 18px 40px}
+    .judge-out{grid-template-columns:1fr;gap:24px}
+    .judge-side{max-width:52ch}
+    .diag-cols{grid-template-columns:1fr;gap:18px}
+    .close{padding:68px 0 24px}
+    .close .btn{margin-left:0}
+    footer .foot{padding:0 18px}
+    footer .mid{margin:0;width:100%;order:3}
+    footer .end{margin-left:0}
+  }
+  @media (max-width:520px){
+    .brand b{font-size:18px}
+    .hero-top{grid-template-columns:1fr;gap:14px}
+    .hero-word.left{grid-row:1}
+    .hero-word.right{grid-row:2}
+    .probe{grid-row:3;grid-column:1}
+    .probe{min-height:0}
+    .corpus-in{grid-template-columns:1fr 1fr}
+    .route-status{font-size:14px}
+    .result-title span{display:none}
   }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">跳到主要内容</a>
 
 <header class="top">
-  <div class="brand">
-    <div class="logo">RAG</div>
-    <div><b>方案全景</b><small>市面路线 · 选型 · 参数 · 诊断</small></div>
+  <div class="top-in">
+    <div class="brand"><b>RAG 方案地图</b><span>茅台 2024 年报 · 本地样例</span></div>
+    <nav class="nav" aria-label="页面章节">
+      <a href="#routes">路线</a>
+      <a href="#wizard">选型</a>
+      <a href="#params">参数</a>
+      <a href="#judge">判断</a>
+      <a href="#diagnose">诊断</a>
+    </nav>
+    <a class="go" href="planner.html">方案工作台</a>
   </div>
-  <nav>
-    <a class="on" href="solutions.html">方案全景</a>
-    <a href="planner.html">方案设计</a>
-    <a href="chunks.html">全文切分</a>
-    <a href="viz.html">检索追踪</a>
-    <a href="brief.html">一页说明</a>
-  </nav>
-  <div class="pool"><i></i>茅台 2024 年报 · 本地样例</div>
 </header>
 
-<main>
-  <section class="hero">
+<main id="main">
+  <section class="hero" aria-labelledby="heroTitle">
+    <h1 id="heroTitle" class="sr-only">先看数据形态，再选 RAG 路线</h1>
+    <div class="hero-top">
+      <span class="hero-word" aria-hidden="true">先看数据形态</span>
+      <div class="probe" data-ui aria-label="按数据形态快速试选">
+        <p class="probe-q" id="probeQ">你的资料有哪几种？可多选</p>
+        <div class="probe-opts" role="group" aria-labelledby="probeQ" id="probeOpts"></div>
+        <div class="probe-out" id="probeOut" aria-live="polite"></div>
+      </div>
+      <span class="hero-word right" aria-hidden="true">再选 RAG 路线</span>
+    </div>
+    <div class="hero-foot">
+      <p>同一份年报，切成 <b>727 块</b>、抽出 <b>269 张表</b>，用 <b>6 种切法</b>和 <b>11 条路线</b>做对照。
+        分数全部在本机跑出，原文不出这台机器。先选形态，再看路线，最后用够多的题验证。</p>
+      <a class="btn" href="#wizard">进入六问选型</a>
+    </div>
+  </section>
+
+  <section class="corpus" aria-label="样例语料规模">
+    <div class="corpus-in">
+      <figure><b class="num">1,708.99</b><span>2024 年营业收入，亿元</span></figure>
+      <figure><b class="num">727</b><span>当前基线索引的文本块</span></figure>
+      <figure><b class="num">269</b><span>从年报中抽出的表格</span></figure>
+      <figure><b class="num">15</b><span>内置评测题，只够冒烟</span></figure>
+    </div>
+  </section>
+
+  <section class="place" aria-label="这份年报来自哪里">
+    <div class="place-grid">
+      <figure><img src="assets/maotai-moutai-town-renhuai-city-zunyi-guizhou.jpg" width="1920" height="1080"
+        alt="茅台镇全景：山谷里的厂房、住宅和远处的山" decoding="async"></figure>
+      <figure><img src="assets/chishui-river-bank-in-maotai-moutai-town.jpg" width="1920" height="1080"
+        alt="赤水河流经茅台镇的一段河岸" loading="lazy" decoding="async"></figure>
+      <figure><img src="assets/streetview-of-maotai-moutai-town-renhuai-city.jpg" width="1920" height="1080"
+        alt="茅台镇街道，两侧是酒厂、店铺和上坡的路" loading="lazy" decoding="async"></figure>
+    </div>
+    <div class="place-foot">
+      <p>被切成 727 块的是数字，数字背后是这个镇、这条河和这一季的高粱。</p>
+    </div>
+  </section>
+
+  <section class="sec" id="routes" aria-labelledby="routesTitle">
+    <div class="sec-head rise">
+      <h2 id="routesTitle">十一条路线，按数据形态读</h2>
+      <p class="lead">点开一条，看它解决什么、缺什么、在本项目里跑到哪一步。
+        标「可直接跑」的现在就能在<b>方案工作台</b>出分；标「需后端」的不是隐藏功能，是缺关键组件。</p>
+    </div>
+
+    <div class="route-tools rise d1">
+      <input class="search" id="routeSearch" type="search" placeholder="搜路线，例如 表格 / 混合 / GraphRAG"
+        aria-label="搜索路线" autocomplete="off">
+      <div class="filters" id="routeFilters" role="group" aria-label="按路线类型筛选"></div>
+    </div>
+
+    <div class="routes-body rise d2">
+      <div class="route-list" id="routeList" role="listbox" aria-label="RAG 路线列表"></div>
+      <aside class="route-detail" id="routeDetail" aria-live="polite"></aside>
+    </div>
+
+    <p class="scope-note"><b>范围说明：</b>Wiki RAG（LLM Wiki）暂不列入本轮。它需要 LLM 编译、页面存储和 lint
+      三块后端能力，和「检索 + 评测」不是同一层；等这三块就绪，再作为第 12 条加入，不在页面上假装能跑。</p>
+  </section>
+
+  <section class="sec" id="wizard" aria-labelledby="wizTitle">
+    <div class="sec-head rise">
+      <h2 id="wizTitle">六个问题，给出一条起步路线</h2>
+      <p class="lead">没有「最好」的方案，只有和你的数据、问题、约束匹配的方案。
+        分数是<b>相对匹配度</b>，不是准确率；答案只留在这台机器上。</p>
+    </div>
+
+    <div class="wiz">
+      <form id="wizForm" class="rise d1" novalidate>
+        <div class="prog">
+          <p id="progText">已回答 0 / 6</p>
+          <div class="prog-track" id="progTrack" aria-hidden="true"></div>
+        </div>
+
+        <div class="qgrid">
+          <fieldset class="q wide">
+            <legend>数据主要是什么形态？<span class="hint" style="display:inline;font-weight:400">可多选，选最接近的 1–3 项</span></legend>
+            <p class="hint">混合形态很常见，下面会给组合建议。</p>
+            <div class="opts" data-name="data"></div>
+          </fieldset>
+          <fieldset class="q wide">
+            <legend>用户最常问什么？<span class="hint" style="display:inline;font-weight:400">可多选</span></legend>
+            <p class="hint">问题类型决定召回方式，比数据格式更关键。</p>
+            <div class="opts" data-name="query"></div>
+          </fieldset>
+          <fieldset class="q">
+            <legend>数据规模</legend>
+            <p class="hint">按可检索的块或页数量估算。</p>
+            <div class="opts" data-name="scale"></div>
+          </fieldset>
+          <fieldset class="q">
+            <legend>更新频率</legend>
+            <p class="hint">决定索引重建与编译成本。</p>
+            <div class="opts" data-name="update"></div>
+          </fieldset>
+          <fieldset class="q">
+            <legend>部署约束</legend>
+            <p class="hint">能不能调用外部模型，会直接排除一些路线。</p>
+            <div class="opts" data-name="deploy"></div>
+          </fieldset>
+          <fieldset class="q">
+            <legend>最在意什么</legend>
+            <p class="hint">只能选一个，它会改变推荐排序。</p>
+            <div class="opts" data-name="priority"></div>
+          </fieldset>
+        </div>
+
+        <div class="wiz-actions">
+          <button class="btn" type="submit">生成建议</button>
+          <button class="btn ghost" type="button" id="wizReset">清空重填</button>
+          <span class="hint">不会上传，也不会替你保存到云端</span>
+        </div>
+      </form>
+
+      <aside class="result rise d2" id="wizResult" aria-live="polite">
+        <div class="result-title"><b>推荐起点</b><span>相对匹配度，不是准确率</span></div>
+        <div class="ph">填完左边六个问题再生成。<br>会给出前三条路线、可组合项、冲突前置条件和下一步。</div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="sec" id="params" aria-labelledby="paramsTitle">
+    <div class="sec-head rise">
+      <h2 id="paramsTitle">同一个旋钮，在不同路线里不是一回事</h2>
+      <p class="lead">「无」表示这条路线通常不需要该参数。表里的数值是调试起点，不是行业标准；
+        一次只改一个，用同一套题复测。</p>
+    </div>
+    <div class="table-wrap rise d1">
+      <table id="paramTable">
+        <caption class="sr-only">八条路线的九组关键参数对照</caption>
+        <thead id="paramHead"></thead>
+        <tbody id="paramBody"></tbody>
+      </table>
+    </div>
+    <div class="matrix-mobile rise d1">
+      <label class="mm-lab" for="mCol">窄屏只看一条路线</label>
+      <select id="mCol"></select>
+      <dl class="mm-list" id="mRows"></dl>
+    </div>
+    <div class="param-notes rise d2">
+      <div><b>别同时改三个参数</b><p>分数变了也说不清是谁的功劳。先固定题集，再改一个旋钮。</p></div>
+      <div><b>先看 Hit@K，再看答对率</b><p>正确块没进候选，后面调生成都是徒劳；Hit@K 过了再查抽取。</p></div>
+      <div><b>十五题只能冒烟</b><p>错一题就是 6.7 个百分点。做选型至少 30–50 题，并按题型分层。</p></div>
+    </div>
+  </section>
+
+  <section class="judge" id="judge" aria-labelledby="judgeTitle">
+    <div class="judge-in">
+      <div class="rise">
+        <h2 id="judgeTitle">十五道题，判断不了三个点的差异</h2>
+        <p class="lead">答对率是个比例。题越少，置信区间越宽；两个方案的区间一重叠，就不能说谁更好。
+          拖动下面的题数，看最坏情况下的误差。</p>
+      </div>
+      <div class="judge-control rise d1">
+        <div class="judge-line">
+          <input id="qCount" type="range" min="15" max="300" step="5" value="15" aria-label="评测题数">
+        </div>
+      </div>
+      <div class="judge-out">
+        <div class="judge-fig rise d1">
+          <div class="fig-line"><b class="num" id="marginFig">±25%</b><span class="judge-count" id="qCountVal">15 题</span></div>
+          <span class="fig-note" id="marginNote">按 p = 0.5 的最坏情况估算，95% 置信水平</span>
+        </div>
+        <div class="judge-side rise d2">
+          <p>现在换一道题，答对率就会动 <b id="perQ">6.7</b> 个百分点。</p>
+          <p>要在 95% 置信水平下分辨 <b>5 个点</b>的差距，每组至少需要 <b>385</b> 题。</p>
+          <p class="formula">半宽 = 1.96 × √(p(1−p)/n)，取 p = 0.5。这里算的是单组比例，不含题目难度分层。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="diagnose" aria-labelledby="diagTitle">
+    <div class="sec-head rise">
+      <h2 id="diagTitle">先定位在哪一段坏了，再谈换方案</h2>
+      <p class="lead">点一个症状，看最可能的原因、先做的三步、相关参数，以及「先别急着做什么」。</p>
+    </div>
+    <div class="diag">
+      <div class="diag-list rise d1" id="diagList" role="tablist" aria-label="症状列表" aria-orientation="vertical"></div>
+      <div class="diag-pane rise d2" id="diagPane" role="tabpanel" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="close" aria-labelledby="closeTitle">
     <div>
-      <div class="kicker">RAG SOLUTION MAP</div>
-      <h1>市面上的 RAG 不止一种；<em>先把数据形态看清楚</em></h1>
-      <p>文档直查、向量检索、数据库查询、Wiki 编译、知识图谱，解决的是不同问题，也各有前置条件。这里用一张全景图、一份选型问卷、一张参数对照表和一套故障诊断，帮你判断「该用哪种、怎么组合、先调什么」。</p>
+      <h2 id="closeTitle">路线选对了，剩下的只是同一套题跑两遍</h2>
+      <p>把候选方案存进工作台，用内置题库或你自己的题，对比答对率、Hit@1 和答案长度。</p>
     </div>
-    <div class="hero-stats">
-      <div class="stat"><b>12</b><span>种方案族</span></div>
-      <div class="stat"><b>4</b><span>类数据形态</span></div>
-      <div class="stat"><b>9</b><span>组关键参数</span></div>
-      <div class="stat"><b>8</b><span>类常见症状</span></div>
-    </div>
-  </section>
-
-  <div class="tabs" role="tablist" aria-label="方案视图">
-    <button class="tab on" role="tab" id="tab-panorama" aria-controls="panel-panorama" aria-selected="true" data-tab="panorama"><b>01</b>方案全景</button>
-    <button class="tab" role="tab" id="tab-wizard" aria-controls="panel-wizard" aria-selected="false" tabindex="-1" data-tab="wizard"><b>02</b>选型问卷</button>
-    <button class="tab" role="tab" id="tab-params" aria-controls="panel-params" aria-selected="false" tabindex="-1" data-tab="params"><b>03</b>参数对比</button>
-    <button class="tab" role="tab" id="tab-diagnose" aria-controls="panel-diagnose" aria-selected="false" tabindex="-1" data-tab="diagnose"><b>04</b>问题诊断</button>
-  </div>
-
-  <!-- 01 全景 -->
-  <section class="panel on" id="panel-panorama" role="tabpanel" aria-labelledby="tab-panorama">
-    <div class="sec">
-      <div class="sec-head">
-        <span class="num">01</span>
-        <div>
-          <h2>方案全景：一张图看清 12 条路线</h2>
-          <p>按「知识以什么形态被检索」分组。卡片上的状态只代表本 demo 的能力，不代表方案本身的优劣。</p>
-        </div>
-        <span class="side">5 条可跑 · 1 条参数可调 · 6 条需后端</span>
-      </div>
-
-      <div class="callout">
-        <div class="ct">新加入：Wiki RAG（LLM Wiki）<span class="chip mag">需后端</span></div>
-        <p><b>它不是「把文档转成 MD」。</b>MD 直查只是换格式、仍按原文检索；Wiki RAG 是在入库时让模型把多份资料<b>编译</b>成互相链接的主题页（摘要页 / 实体页 / 概念页 / 索引页），查询时先读索引、再跳转页面，并保留出处。</p>
-        <p>一句话区别：<b>RAG 每次重新找碎片，Wiki 把知识先编译好；GraphRAG 抽关系，Wiki 写页面。</b>它适合跨文档综述和长期积累，不适合精确数字与日更场景。</p>
-      </div>
-
-      <div class="legend">
-        <span><i class="dot g"></i>已接入：本 demo 能直接跑出分数</span>
-        <span><i class="dot c"></i>参数可调：能力已有，旋钮可对比</span>
-        <span><i class="dot a"></i>需后端：缺关键组件，先别在这里假装能跑</span>
-      </div>
-
-      <div id="solutionGroups"></div>
-    </div>
-  </section>
-
-  <!-- 02 选型问卷 -->
-  <section class="panel" id="panel-wizard" role="tabpanel" aria-labelledby="tab-wizard">
-    <div class="sec">
-      <div class="sec-head">
-        <span class="num">02</span>
-        <div>
-          <h2>选型问卷：6 个问题，给出一条起步路线</h2>
-          <p>没有「最好」的方案，只有「和你的数据、问题、约束匹配」的方案。答案只存在本机，不会上传。</p>
-        </div>
-        <span class="side" id="wizSide">未填写</span>
-      </div>
-
-      <div class="wiz">
-        <form id="wizForm" novalidate>
-          <div class="qgrid">
-            <div class="q wide">
-              <h3><span>Q1</span>数据主要是什么形态？<em style="color:var(--dim2);font-style:normal;font-weight:400">（可多选）</em></h3>
-              <p class="qh">选最接近的 1–3 项。混合形态很常见，后面会给组合建议。</p>
-              <div class="opts" data-name="data"></div>
-            </div>
-            <div class="q wide">
-              <h3><span>Q2</span>用户最常问什么？<em style="color:var(--dim2);font-style:normal;font-weight:400">（可多选）</em></h3>
-              <p class="qh">问题类型决定召回方式，比数据格式更关键。</p>
-              <div class="opts" data-name="query"></div>
-            </div>
-            <div class="q">
-              <h3><span>Q3</span>数据规模</h3>
-              <p class="qh">按可检索的块 / 页数量估算。</p>
-              <div class="opts" data-name="scale"></div>
-            </div>
-            <div class="q">
-              <h3><span>Q4</span>更新频率</h3>
-              <p class="qh">决定索引重建与编译成本。</p>
-              <div class="opts" data-name="update"></div>
-            </div>
-            <div class="q">
-              <h3><span>Q5</span>部署约束</h3>
-              <p class="qh">能不能调用外部大模型，会直接排除一些路线。</p>
-              <div class="opts" data-name="deploy"></div>
-            </div>
-            <div class="q">
-              <h3><span>Q6</span>最在意什么</h3>
-              <p class="qh">只能选一个：它会改变推荐排序。</p>
-              <div class="opts" data-name="priority"></div>
-            </div>
-          </div>
-          <div class="wiz-actions">
-            <button class="btn primary" type="submit">生成建议</button>
-            <button class="btn ghost" type="button" id="wizReset">清空重填</button>
-          </div>
-        </form>
-
-        <aside class="result" id="wizResult" aria-live="polite">
-          <div class="rt">RECOMMENDATION</div>
-          <div class="ph">填完左边 6 个问题，点「生成建议」。<br>会给出前 3 条路线、可组合项、冲突前置条件和下一步动作。</div>
-        </aside>
-      </div>
-    </div>
-  </section>
-
-  <!-- 03 参数 -->
-  <section class="panel" id="panel-params" role="tabpanel" aria-labelledby="tab-params">
-    <div class="sec">
-      <div class="sec-head">
-        <span class="num">03</span>
-        <div>
-          <h2>参数对比：同一组旋钮，在不同路线里的权重不同</h2>
-          <p>「—」表示这条路线通常不需要该参数；具体数值是调试起点，不是行业标准。</p>
-        </div>
-        <span class="side">8 条路线 × 9 组参数</span>
-      </div>
-      <p class="flowline">建议顺序：先把「知识单元」定对 → 再定候选 TopK → 调融合/重排 → 最后才调生成与拒答。</p>
-      <div class="tblwrap">
-        <table id="paramTable">
-          <thead id="paramHead"></thead>
-          <tbody id="paramBody"></tbody>
-        </table>
-      </div>
-      <div class="param-note">
-        <div class="pnote"><b>别同时改三个参数</b>一次只动一个，用同一套题复测。否则分数变了也说不清是谁的功劳。</div>
-        <div class="pnote"><b>先看 Hit@K，再看答对率</b>正确块没进候选，后面调生成都是徒劳；Hit@K 过了再查抽取。</div>
-        <div class="pnote"><b>15 题只能冒烟</b>错 1 题就是 7 个百分点。做选型至少 30–50 题，最好按数字 / 语义 / 跨段 / 拒答分层。</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 04 诊断 -->
-  <section class="panel" id="panel-diagnose" role="tabpanel" aria-labelledby="tab-diagnose">
-    <div class="sec">
-      <div class="sec-head">
-        <span class="num">04</span>
-        <div>
-          <h2>问题诊断：先定位，再换方案</h2>
-          <p>点一个症状，看最可能的原因、先做的三步、相关参数，以及「先别急着做什么」。</p>
-        </div>
-        <span class="side">8 类症状</span>
-      </div>
-      <div class="chips" id="symptomChips"></div>
-      <div id="diagnosis"></div>
-    </div>
+    <a class="btn" href="planner.html">打开方案工作台</a>
   </section>
 </main>
 
 <footer>
-  <b>说明：</b>本页是选型与排障参考，不调用外部服务；问卷答案只存本机 <span class="mono">localStorage</span>。
-  卡片状态对应本项目 <span class="mono">rag-practice</span> 的真实能力：已接入路线可到 <a href="planner.html">方案设计</a> 跑分；标注「需后端」的路线只描述架构，不代表已经实现。
+  <div class="foot">
+    <span>基于茅台 2024 年报 · 本地推理</span>
+    <span class="mid">
+      <a href="chunks.html">全文切分</a>
+      <a href="viz.html">检索追踪</a>
+      <a href="brief.html">一页说明</a>
+    </span>
+    <span class="end">2026 · 不保存原文</span>
+    <p class="credit">照片：Wahsaw，CC0，via Wikimedia Commons（<a href="https://commons.wikimedia.org/wiki/File:Maotai(Moutai)_Town,_Renhuai_City,_Zunyi,_Guizhou.jpg" target="_blank" rel="noopener">镇</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Chishui_River_Bank_in_Maotai(Moutai)_Town,_Renhuai_City,_Zunyi,_Guizhou.jpg" target="_blank" rel="noopener">河</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Streetview_of_Maotai(Moutai)_Town,_Renhuai_City,_Zunyi,_Guizhou.jpg" target="_blank" rel="noopener">街</a>）</p>
+  </div>
 </footer>
-
-<div class="toast" id="toast"></div>
 
 <script>
 (function () {
   'use strict';
 
-  const $ = (s, r) => (r || document).querySelector(s);
-  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const LS = 'rag_wizard_v1';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var LS = 'rag_wizard_v1';
 
-  /* ---------------- 方案数据 ---------------- */
-  const STATUS = {
-    ready: { label: '已接入', cls: 'ready' },
-    tune: { label: '参数可调', cls: 'tune' },
-    todo: { label: '需后端', cls: 'todo' }
+  var STATUS = {
+    ready: { label: '可直接跑' },
+    tune: { label: '参数可调' },
+    todo: { label: '需后端' }
   };
 
-  const GROUPS = {
-    doc: { title: '文档与语义检索', sub: '最常用的三条：结构直查、向量召回、父子块' },
-    numeric: { title: '数字与结构化数据', sub: '表格和数据库要的是「算得准」，不是「像不像」' },
-    enhance: { title: '检索增强组件', sub: '可以叠加在任何路线上的四个旋钮' },
-    knowledge: { title: '知识组织与关系', sub: '跨文档、多跳、长期积累时才值得上' },
-    orchestrate: { title: '编排', sub: '让系统自己决定查什么、查几次' }
+  var GROUPS = {
+    doc: { label: '文档与语义', sub: '结构直查、向量召回、父子块' },
+    numeric: { label: '数字与结构化', sub: '表格与数据库要「算得准」' },
+    enhance: { label: '检索增强', sub: '可以叠在别的路线上的旋钮' },
+    knowledge: { label: '知识组织', sub: '跨段、多跳时才值得上' },
+    orchestrate: { label: '编排', sub: '让系统自己决定查什么、查几次' }
   };
 
-  const SOLUTIONS = [
+  var SOLUTIONS = [
     {
-      id: 'md', group: 'doc', status: 'ready', icon: '⌗',
+      id: 'md', group: 'doc', status: 'ready',
       name: '文档 → Markdown 直查', en: 'Parse → Markdown',
-      desc: '把 PDF/Word 解析成带标题层级的 Markdown，按章节/段落切块，用关键词或全文检索定位条款。',
+      desc: '把 PDF 解析成带标题层级的 Markdown，按章节或段落切块，用关键词或全文检索定位条款。',
       flow: ['版面解析', '写 MD', '按标题切', '关键词检索', '抽取回答'],
-      good: ['年报 / 制度 / 手册', '条款定位与引用', '结构稳定的长文档'],
+      good: ['年报、制度、手册', '条款定位与引用', '结构稳定的长文档'],
       bad: ['口语化语义问法', '同义词改写', '跨文档归纳'],
       params: '标题层级 · 块 300–500 字 · 表格整表保留',
-      cost: '低 / 低', demo: 'struct 切法可模拟；OCR、版面还原未接入。'
+      cost: '低 / 低',
+      demo: 'struct 切法可模拟；OCR 与版面还原尚未接入。'
     },
     {
-      id: 'vector', group: 'doc', status: 'ready', icon: '▤',
+      id: 'vector', group: 'doc', status: 'ready',
       name: '向量 RAG', en: 'Dense Retrieval',
       desc: '文本切块后向量化，用问题的向量找最近的块；擅长同义改写和语义相似。',
-      flow: ['切块', '向量化', 'TopK 召回', '抽取 / 生成'],
+      flow: ['切块', '向量化', 'TopK 召回', '抽取或生成'],
       good: ['FAQ、口语化提问', '语义检索', '说法不固定的场景'],
       bad: ['精确数字与专名', '严格条款引用', '超长文档全局问题'],
       params: '向量模型 · 块大小 · TopK · 相似度度量',
-      cost: '低 / 低', demo: '已接入：bge-small-zh 512 维，全本地。'
+      cost: '低 / 低',
+      demo: '已接入：bge-small-zh 512 维，全本地。'
     },
     {
-      id: 'parent', group: 'doc', status: 'ready', icon: '⧉',
+      id: 'parent', group: 'doc', status: 'ready',
       name: '父子块 RAG', en: 'Small-to-Big',
-      desc: '用小而准的子块检索，命中后回溯所属父段作为上下文；定位准、给料全。',
+      desc: '用小而准的子块检索，命中后回溯所属父段作为上下文；定位准，给料全。',
       flow: ['子块检索', '命中', '回溯父段', '作答'],
-      good: ['长段落', '答案需要上下文', '条款 + 解释'],
+      good: ['长段落', '答案需要上下文', '条款加解释'],
       bad: ['父子边界难切', '存储与索引翻倍'],
       params: '子块 200 字 · 父块 800–1200 字 · 回溯层数',
-      cost: '中 / 低', demo: '已接入 child 切法。'
+      cost: '中 / 低',
+      demo: '已接入 child 切法。'
     },
     {
-      id: 'table', group: 'numeric', status: 'tune', icon: '▦',
+      id: 'table', group: 'numeric', status: 'tune',
       name: '表格感知 RAG', en: 'Table-aware Retrieval',
-      desc: '表格整表保留为块，抽取时按数字、单位、口径打分，优先整行；避免把相邻行的数字拼错。',
-      flow: ['表格识别', '整表 / 行块', '数字校验', '整行抽取'],
-      good: ['财报、报表', '同比环比、指标', '合并 / 母公司口径'],
+      desc: '表格整表保留为块，抽取时按数字、单位、口径打分，优先整行，避免把相邻行的数字拼错。',
+      flow: ['表格识别', '整表或行块', '数字校验', '整行抽取'],
+      good: ['财报、报表', '同比环比、指标', '合并与母公司口径'],
       bad: ['跨表计算', '复杂合并单元格', '需要聚合排序'],
       params: '表格解析 · 整行模式 · 数字完整性 · 口径',
-      cost: '中 / 低', demo: '表格块 + 整行 + 数字校验已跑；复杂表头未还原。'
+      cost: '中 / 低',
+      demo: '表格块、整行与数字校验已跑；复杂表头未还原。'
     },
     {
-      id: 'sql', group: 'numeric', status: 'todo', icon: '▣',
+      id: 'sql', group: 'numeric', status: 'todo',
       name: '数据库 RAG（Text-to-SQL）', en: 'NL → SQL',
-      desc: '把自然语言问题转成 SQL，在数据库/数仓里查询；聚合、排序、过滤都可精确执行。',
-      flow: ['Schema 描述', '生成 SQL', '校验 / 只读执行', '结果解释'],
+      desc: '把自然语言问题转成 SQL，在数据库或数仓里查询；聚合、排序、过滤都能精确执行。',
+      flow: ['Schema 描述', '生成 SQL', '校验与只读执行', '结果解释'],
       good: ['业务库、指标平台', '统计与排行榜', '时间序列'],
       bad: ['非结构化文本', '模糊语义', 'Schema 复杂或权限严'],
       params: 'Schema 描述 · SQL 校验 · 只读权限 · 超时 · 行数上限',
-      cost: '中 / 中', demo: '需后端：当前只有文本块，没有数据库连接。'
+      cost: '中 / 中',
+      demo: '需后端：当前只有文本块，没有数据库连接。'
     },
     {
-      id: 'hybrid', group: 'enhance', status: 'ready', icon: '⇄',
+      id: 'hybrid', group: 'enhance', status: 'ready',
       name: '混合检索 RAG', en: 'BM25 + Vector',
       desc: '关键词 IDF 与向量分数加权融合，α 控制配比；数字、专名、缩写更稳。',
-      flow: ['关键词召回', '向量召回', '融合 / 去重', 'TopK'],
-      good: ['财报数字', '产品型号、错误码', '语义 + 精确混合'],
+      flow: ['关键词召回', '向量召回', '融合去重', 'TopK'],
+      good: ['财报数字', '产品型号、错误码', '语义与精确混合'],
       bad: ['两路都差时不会凭空变好'],
       params: 'α 0.5 · 候选 TopK 20–50 · RRF k=60',
-      cost: '低 / 低', demo: '已接入 α 0–1；RRF 尚未接入。'
+      cost: '低 / 低',
+      demo: '已接入 α 0–1；RRF 尚未接入。'
     },
     {
-      id: 'rerank', group: 'enhance', status: 'ready', icon: '⇅',
+      id: 'rerank', group: 'enhance', status: 'ready',
       name: '二段重排 RAG', en: 'Retrieve → Rerank',
       desc: '先召回较多候选，再用交叉编码器逐条精排；Top1 更稳，但更慢。',
       flow: ['粗召回 20–50', '逐条重排', '截断 5–10', '作答'],
       good: ['召回够但排序不稳', '可接受额外延迟'],
       bad: ['实时性要求高', '候选本来就很少'],
       params: '候选数 · 保留数 · 重排模型 · 超时',
-      cost: '中 / 中高', demo: '已接入开关；本项目实测会降 Hit@1，留作对照。'
+      cost: '中 / 中高',
+      demo: '已接入开关；本项目实测会降 Hit@1，留作对照。'
     },
     {
-      id: 'query', group: 'enhance', status: 'todo', icon: '↻',
+      id: 'query', group: 'enhance', status: 'todo',
       name: '查询改写 RAG', en: 'Multi-Query / HyDE',
       desc: '先让模型把问题改写成 3–5 个变体，或生成假设答案再检索；缓解短查询、口语和同义词漏召回。',
-      flow: ['原问题', '改写 / 假设答案', '多路检索', 'RRF 融合'],
+      flow: ['原问题', '改写或假设答案', '多路检索', 'RRF 融合'],
       good: ['模糊短句', '多子问题', '召回不足'],
-      bad: ['问题本身很明确', '严格低延迟', '无 LLM 可用'],
+      bad: ['问题本身很明确', '严格低延迟', '没有可用的模型'],
       params: '变体数 3–5 · 改写模型 · RRF k · 保留原问',
-      cost: '中高 / 中', demo: '需后端：没有 LLM 改写与多路召回。'
+      cost: '中高 / 中',
+      demo: '需后端：没有模型改写与多路召回。'
     },
     {
-      id: 'compress', group: 'enhance', status: 'todo', icon: '⊟',
+      id: 'compress', group: 'enhance', status: 'todo',
       name: '上下文压缩 RAG', en: 'Contextual Compression',
-      desc: '召回后只保留与问题相关的句子/字段，再送生成；降噪、省 token，也减少抓错证据。',
-      flow: ['召回', '抽句 / 摘要', '压缩上下文', '生成'],
+      desc: '召回后只保留与问题相关的句子或字段，再送生成；降噪、省 token，也减少抓错证据。',
+      flow: ['召回', '抽句或摘要', '压缩上下文', '生成'],
       good: ['块长、噪声多', '成本敏感', '上下文窗口紧张'],
       bad: ['压缩会漏隐含条件', '多一次模型调用'],
       params: '触发长度 · 保留句数 · 压缩模型',
-      cost: '中 / 中', demo: '需后端：当前抽取式作答，无独立压缩阶段。'
+      cost: '中 / 中',
+      demo: '需后端：当前是抽取式作答，没有独立压缩阶段。'
     },
     {
-      id: 'wiki', group: 'knowledge', status: 'todo', icon: '❏',
-      name: 'Wiki RAG（LLM Wiki）', en: 'Compile → Interlinked Wiki',
-      desc: '入库时让模型把资料编译成互相链接的 Markdown 页面（摘要 / 实体 / 概念 / 索引），查询时读索引再跳转页面。',
-      flow: ['原始资料', 'LLM 编译', '主题页 + 链接', '索引导航', '引用回答'],
-      good: ['跨文档综述', '概念解释', '长期积累的知识库'],
-      bad: ['精确数字（仍要回原文）', '日更 / 高频变更', '强审计与权限'],
-      params: '页面粒度 · 每页来源数 · 链接密度 · 编译模型 · lint 周期',
-      cost: '高 / 低（查询快）', demo: '需后端：没有 LLM 编译、页面存储与 lint。'
-    },
-    {
-      id: 'graph', group: 'knowledge', status: 'todo', icon: '◈',
+      id: 'graph', group: 'knowledge', status: 'todo',
       name: 'GraphRAG', en: 'Entity Graph + Community',
       desc: '抽实体与关系建图，按社区摘要回答跨段、跨文档、关系型问题。',
-      flow: ['实体抽取', '关系建图', '社区摘要', '图检索 + 生成'],
-      good: ['多跳关系', '股权 / 供应链', '跨文档归纳'],
+      flow: ['实体抽取', '关系建图', '社区摘要', '图检索与生成'],
+      good: ['多跳关系', '股权、供应链', '跨文档归纳'],
       bad: ['小数据量不划算', '频繁更新', '强时效'],
       params: '实体 Schema · 社区粒度 · 摘要层级 · 更新策略',
-      cost: '高 / 中', demo: '需后端：没有实体抽取与图索引。'
+      cost: '高 / 中',
+      demo: '需后端：没有实体抽取与图索引。'
     },
     {
-      id: 'agentic', group: 'orchestrate', status: 'todo', icon: '◎',
+      id: 'agentic', group: 'orchestrate', status: 'todo',
       name: 'Agentic / 自反思 RAG', en: 'Router · Corrective · Self-RAG',
       desc: '先判断要不要查、查哪个源；答完自检证据是否足够，不够就改写重查，最多 3–5 步。',
       flow: ['路由', '检索', '自检', '改写重查', '作答'],
-      good: ['多跳问题', '多工具 / 多索引', '可接受更高延迟'],
+      good: ['多跳问题', '多工具、多索引', '可接受更高延迟'],
       bad: ['简单问答', '低延迟', '成本敏感'],
       params: '最大步数 3–5 · 停止条件 · 重试次数 · 成本上限',
-      cost: '高 / 高', demo: '需后端：当前是单次检索的固定流水线。'
+      cost: '高 / 高',
+      demo: '需后端：当前是单次检索的固定流水线。'
     }
   ];
 
-  const byId = (id) => SOLUTIONS.find((s) => s.id === id);
+  var byId = function (id) { return SOLUTIONS.filter(function (s) { return s.id === id; })[0]; };
 
-  function renderPanorama() {
-    $('#solutionGroups').innerHTML = Object.entries(GROUPS).map(([g, meta]) => {
-      const list = SOLUTIONS.filter((s) => s.group === g);
-      return `<div class="group">
-        <div class="group-head"><h3>${esc(meta.title)}</h3><p>${esc(meta.sub)}</p></div>
-        <div class="sol-grid">${list.map(card).join('')}</div>
-      </div>`;
+  /* ---------------- hero probe ---------------- */
+  var PROBES = {
+    doc: { label: '文档 / 合同', rec: '文档直查 + 向量', status: 'ok', note: '先按章节切、保留标题；再补一套向量索引接语义问法。', data: ['pdf'] },
+    table: { label: '表格 / Excel', rec: '表格感知 + 混合检索', status: 'ok', note: '整表或整行成块，数字校验优先；聚合问题直接交给 SQL。', data: ['table'] },
+    db: { label: '业务数据库', rec: '数据库 RAG（Text-to-SQL）', status: 'todo', note: '结构化问题生成 SQL，别把每一行都向量化。', data: ['db'] },
+    web: { label: '网页 / FAQ', rec: '向量 + 查询改写', status: 'ok', note: '说法不固定，先做语义召回；短句再补查询改写。', data: ['web'] },
+    scan: { label: '扫描件 / 图片', rec: '先 OCR，再谈检索', status: 'todo', note: '版面不还原，切块和向量都建在乱码上；这一步没做，后面调什么都没用。', data: ['scan'] }
+  };
+  var probeKey = 'doc';
+  var probeSel = { doc: true };
+
+  function probeResult(keys) {
+    var scan = keys.indexOf('scan') > -1;
+    var others = keys.filter(function (k) { return k !== 'scan'; });
+    if (scan) {
+      return {
+        title: '先 OCR，再谈检索', status: 'todo',
+        note: '版面不还原，切块和向量都建在乱码上；' +
+          (others.length ? 'OCR 完成后再按其余 ' + others.length + ' 种形态分别选路线。' : 'OCR 完成后再选路线。')
+      };
+    }
+    if (!others.length) others = ['doc'];
+    var has = function (k) { return others.indexOf(k) > -1; };
+    var parts = [];
+    var notes = [];
+    if (has('doc')) { parts.push('文档直查'); notes.push('按章节切、保留标题，再补向量接语义问法'); }
+    if (has('table')) { parts.push('表格感知'); notes.push('表格整表或整行成块，数字用关键词加整行抽取'); }
+    if (has('db')) { parts.push('Text-to-SQL'); notes.push('指标与聚合走 SQL，别把库表都向量化'); }
+    if (has('web')) { parts.push('向量检索'); notes.push('说法不固定，先语义召回，短句再改写'); }
+    if ((has('doc') || has('web')) && !has('table') && !has('db')) parts.push('向量');
+    if (has('web')) parts.push('查询改写');
+    if (has('table') && !has('db')) parts.push('混合检索');
+    if (has('doc') && has('db')) parts.push('向量');
+    parts = parts.filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+    return {
+      title: parts.slice(0, 3).join(' + ') + (parts.length > 3 ? ' 等' : ''),
+      status: has('db') ? 'todo' : (has('table') ? 'tune' : 'ready'),
+      note: notes.join('；') + '。'
+    };
+  }
+
+  function selectedProbes() {
+    return Object.keys(PROBES).filter(function (k) { return probeSel[k]; });
+  }
+
+  function updateProbeOut() {
+    var keys = selectedProbes();
+    var r = probeResult(keys);
+    var st = STATUS[r.status];
+    $('#probeOut').innerHTML =
+      '<span class="probe-status' + (r.status === 'ready' ? ' ok' : '') + '">' + esc(st.label) + '</span>' +
+      '<p class="probe-rec">' + esc(r.title) + '</p>' +
+      '<p>' + esc(r.note) + '</p>' +
+      '<button type="button" class="probe-link" id="probeGo">把这 ' + keys.length + ' 项带进六问选型</button>';
+  }
+
+  function renderProbe() {
+    var box = $('#probeOpts');
+    box.innerHTML = Object.keys(PROBES).map(function (k) {
+      return '<button type="button" class="probe-opt" data-probe="' + k + '" aria-pressed="' +
+        (probeSel[k] ? 'true' : 'false') + '">' + esc(PROBES[k].label) + '</button>';
+    }).join('');
+    updateProbeOut();
+  }
+
+  function probeGo() {
+    var keys = selectedProbes();
+    if (!keys.length) { toast('至少选一种资料形态'); return; }
+    $$('#wizForm input[name="data"]').forEach(function (i) { i.checked = false; });
+    keys.forEach(function (k) {
+      PROBES[k].data.forEach(function (v) {
+        var inp = $('#wizForm input[name="data"][value="' + v + '"]');
+        if (inp) inp.checked = true;
+      });
+    });
+    updateProgress();
+    renderResult(readAnswers());
+    saveAnswers();
+    var el = $('#wizard');
+    if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(function () { var h = $('#wizTitle'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }, 420);
+  }
+
+  /* ---------------- routes ---------------- */
+  var routeFilter = 'all';
+  var routeQuery = '';
+  var routeSel = 'hybrid';
+
+  function visibleRoutes() {
+    var q = routeQuery.trim().toLowerCase();
+    return SOLUTIONS.filter(function (s) {
+      if (routeFilter !== 'all' && s.group !== routeFilter) return false;
+      if (!q) return true;
+      return (s.name + ' ' + s.en + ' ' + s.desc + ' ' + s.good.join(' ') + ' ' + s.bad.join(' ')).toLowerCase().indexOf(q) > -1;
+    });
+  }
+
+  function renderFilters() {
+    var items = [['all', '全部']].concat(Object.keys(GROUPS).map(function (g) { return [g, GROUPS[g].label]; }));
+    $('#routeFilters').innerHTML = items.map(function (it) {
+      return '<button type="button" data-filter="' + it[0] + '" aria-pressed="' + (routeFilter === it[0] ? 'true' : 'false') + '">' + esc(it[1]) + '</button>';
     }).join('');
   }
 
-  function card(s) {
-    const st = STATUS[s.status];
-    return `<article class="sol">
-      <div class="sol-top"><span class="sol-icon">${s.icon}</span><span class="chip ${st.cls}">${st.label}</span></div>
-      <h3>${esc(s.name)}</h3>
-      <div class="sol-en">${esc(s.en)}</div>
-      <p class="sol-desc">${esc(s.desc)}</p>
-      <div class="flow">${s.flow.map((x, i) => (i ? '<i>→</i>' : '') + `<span>${esc(x)}</span>`).join('')}</div>
-      <div class="goodbad">
-        <div class="yes"><b>适合</b><ul>${s.good.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-        <div class="no"><b>不适合</b><ul>${s.bad.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-      </div>
-      <dl class="sol-meta">
-        <div><dt>关键参数</dt><dd class="k">${esc(s.params)}</dd></div>
-        <div><dt>成本 / 延迟</dt><dd>${esc(s.cost)}</dd></div>
-        <div><dt>本项目</dt><dd class="demo">${esc(s.demo)}</dd></div>
-      </dl>
-    </article>`;
+  function renderRoutes() {
+    var list = visibleRoutes();
+    var box = $('#routeList');
+    if (!list.length) {
+      box.innerHTML = '<p class="empty">没有匹配的路线。试试「表格」「图谱」「混合」，或切回全部。</p>';
+      $('#routeDetail').innerHTML = '<p class="detail-name">没有匹配项</p><p class="detail-status">换一个关键词或切回全部。</p>';
+      return;
+    }
+    if (!list.some(function (s) { return s.id === routeSel; })) routeSel = list[0].id;
+    box.innerHTML = list.map(function (s) {
+      var st = STATUS[s.status];
+      var on = s.id === routeSel;
+      return '<div class="route-item">' +
+        '<button type="button" class="route-row" role="option" aria-selected="' + (on ? 'true' : 'false') + '"' +
+        ' aria-controls="routeDetail" data-id="' + s.id + '">' +
+        '<span class="route-name">' + esc(s.name) + '</span>' +
+        '<span class="route-status" data-s="' + s.status + '">' + esc(st.label) + '</span>' +
+        '</button></div>';
+    }).join('');
+    renderRouteDetail();
   }
 
-  /* ---------------- 问卷 ---------------- */
-  const OPTIONS = {
+  function renderRouteDetail() {
+    var s = byId(routeSel) || SOLUTIONS[0];
+    var st = STATUS[s.status];
+    $('#routeDetail').innerHTML =
+      '<p class="detail-name">' + esc(s.name) + '</p>' +
+      '<p class="detail-status">' + esc(st.label) + ' · ' + esc(s.en) + '</p>' +
+      '<p class="desc">' + esc(s.desc) + '</p>' +
+      '<p class="flow">' + s.flow.map(function (x) { return esc(x); }).join(' <b>→</b> ') + '</p>' +
+      '<dl class="meta"><div><dt>当前状态</dt><dd class="key">' + esc(s.demo) + '</dd></div>' +
+      '<div><dt>关键参数</dt><dd class="key">' + esc(s.params) + '</dd></div>' +
+      '<div><dt>成本 / 延迟</dt><dd>' + esc(s.cost) + '</dd></div></dl>' +
+      '<div class="fit"><div class="yes"><h3>适合</h3><ul>' +
+      s.good.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+      '</ul></div><div class="no"><h3>不适合</h3><ul>' +
+      s.bad.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+      '</ul></div></div>';
+  }
+
+  function selectRoute(id, scrollToDetail) {
+    if (!byId(id)) return;
+    routeSel = id;
+    $$('.route-row', $('#routeList')).forEach(function (b) {
+      var on = b.getAttribute('data-id') === id;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) b.setAttribute('tabindex', '0'); else b.removeAttribute('tabindex');
+    });
+    renderRouteDetail();
+    if (scrollToDetail && window.matchMedia && window.matchMedia('(max-width:1100px)').matches) {
+      var d = document.getElementById('routeDetail');
+      if (d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  /* ---------------- wizard ---------------- */
+  var OPTIONS = {
     data: [
-      ['pdf', 'PDF / Word 文档'], ['scan', '扫描件 / 图片'], ['table', '表格 / Excel'],
+      ['pdf', 'PDF / Word'], ['scan', '扫描件 / 图片'], ['table', '表格 / Excel'],
       ['db', '业务数据库'], ['web', '网页 / FAQ'], ['contract', '合同 / 条款'], ['ticket', '聊天记录 / 工单']
     ],
     query: [
@@ -622,124 +944,131 @@
     scale: [['small', '小于 1 万块'], ['mid', '1 万–100 万'], ['large', '大于 100 万']],
     update: [['daily', '每天'], ['weekly', '每周'], ['quarterly', '每季度'], ['once', '一次性']],
     deploy: [['local', '必须纯本地'], ['api', '可用外部 API'], ['private', '私有云 / 内网模型']],
-    priority: [['accuracy', '答得准'], ['latency', '响应快'], ['cost', '成本低'], ['explain', '可解释 / 可引用']]
+    priority: [['accuracy', '答得准'], ['latency', '响应快'], ['cost', '成本低'], ['explain', '可解释、可引用']]
   };
 
-  const LABEL = {};
-  Object.entries(OPTIONS).forEach(([k, arr]) => { LABEL[k] = Object.fromEntries(arr); });
+  var LABEL = {};
+  Object.keys(OPTIONS).forEach(function (k) {
+    LABEL[k] = {};
+    OPTIONS[k].forEach(function (o) { LABEL[k][o[0]] = o[1]; });
+  });
 
-  const RULES = {
+  var RULES = {
     data: {
-      pdf: { md: 3, vector: 3, parent: 1, hybrid: 1, table: 1, wiki: 1 },
-      scan: { md: 2, vector: 1, table: 1, wiki: 0 },
-      table: { table: 4, sql: 2, hybrid: 2, md: 1, vector: -1, wiki: -1 },
-      db: { sql: 4, table: 1, vector: -2, md: -1, wiki: -1 },
-      web: { vector: 2, hybrid: 1, compress: 1, md: 1, wiki: 2 },
-      contract: { md: 2, hybrid: 1, parent: 1, vector: 1, wiki: 1 },
-      ticket: { vector: 2, query: 1, compress: 1, wiki: 1 }
+      pdf: { md: 3, vector: 3, parent: 1, hybrid: 1, table: 1 },
+      scan: { md: 2, vector: 1, table: 1 },
+      table: { table: 4, sql: 2, hybrid: 2, md: 1, vector: -1 },
+      db: { sql: 4, table: 1, vector: -2, md: -1 },
+      web: { vector: 2, hybrid: 1, compress: 1, md: 1, query: 1 },
+      contract: { md: 2, hybrid: 1, parent: 1, vector: 1 },
+      ticket: { vector: 2, query: 1, compress: 1 }
     },
     query: {
-      numeric: { table: 2, sql: 2, hybrid: 2, md: 1, vector: -1, wiki: -2 },
-      semantic: { vector: 3, md: 1, query: 1, wiki: 1 },
-      crossdoc: { wiki: 3, graph: 3, agentic: 2, parent: 1, vector: 1 },
-      aggregate: { sql: 4, table: 2, vector: -2, wiki: -2 },
-      multihop: { graph: 4, agentic: 3, wiki: 2, parent: 1 },
+      numeric: { table: 2, sql: 2, hybrid: 2, md: 1, vector: -1 },
+      semantic: { vector: 3, md: 1, query: 1 },
+      crossdoc: { graph: 3, agentic: 2, parent: 2, vector: 1 },
+      aggregate: { sql: 4, table: 2, vector: -2 },
+      multihop: { graph: 4, agentic: 3, parent: 1 },
       vague: { query: 3, hybrid: 1, vector: 1 }
     },
     scale: {
-      small: { md: 1, vector: 1, graph: -1, wiki: 0 },
-      mid: { vector: 1, hybrid: 1, wiki: 1 },
-      large: { vector: 2, hybrid: 1, graph: 1, md: -1 }
+      small: { md: 1, vector: 1, graph: -1 },
+      mid: { vector: 1, hybrid: 1, query: 1 },
+      large: { vector: 2, hybrid: 1, graph: 1, agentic: 1, md: -1 }
     },
     update: {
-      daily: { vector: 1, sql: 1, graph: -1, md: -1, wiki: -2 },
-      weekly: { vector: 1, sql: 1, wiki: -1 },
-      quarterly: { md: 1, wiki: 1 },
-      once: { md: 1, graph: 1, wiki: 2 }
+      daily: { vector: 1, sql: 1, graph: -1, md: -1 },
+      weekly: { vector: 1, sql: 1 },
+      quarterly: { md: 1 },
+      once: { md: 1, graph: 1, compress: 1 }
     },
     deploy: {
-      local: { vector: 1, md: 1, agentic: -1, query: -1, wiki: -1 },
-      api: { agentic: 2, query: 2, compress: 1, graph: 1, wiki: 1 },
-      private: { vector: 1, sql: 1, wiki: 0 }
+      local: { vector: 1, md: 1, agentic: -1, query: -1, compress: -1 },
+      api: { agentic: 2, query: 2, compress: 1, graph: 1 },
+      private: { vector: 1, sql: 1 }
     },
     priority: {
-      accuracy: { hybrid: 2, rerank: 1, table: 1, graph: 1, wiki: 1 },
-      latency: { md: 1, vector: 1, rerank: -2, agentic: -2, query: -1, wiki: 1 },
-      cost: { md: 2, hybrid: 1, rerank: -1, agentic: -2, query: -1, wiki: -2 },
-      explain: { md: 1, hybrid: 1, sql: 1, table: 1, wiki: 1 }
+      accuracy: { hybrid: 2, rerank: 1, table: 1, graph: 1, parent: 1 },
+      latency: { md: 1, vector: 1, rerank: -2, agentic: -2, query: -1, compress: -1 },
+      cost: { md: 2, hybrid: 1, rerank: -1, agentic: -2, query: -1, compress: -1 },
+      explain: { md: 1, hybrid: 1, sql: 1, table: 1, graph: 1 }
     }
   };
 
   function renderOptions() {
-    $$('.opts').forEach((box) => {
-      const name = box.dataset.name;
-      const multi = name === 'data' || name === 'query';
-      box.innerHTML = OPTIONS[name].map(([v, label]) =>
-        `<label class="opt"><input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${v}"><span>${esc(label)}</span></label>`
-      ).join('');
+    $$('.opts').forEach(function (box) {
+      var name = box.getAttribute('data-name');
+      var multi = name === 'data' || name === 'query';
+      box.innerHTML = OPTIONS[name].map(function (o) {
+        return '<label class="opt"><input type="' + (multi ? 'checkbox' : 'radio') + '" name="' + name +
+          '" value="' + o[0] + '"><span>' + esc(o[1]) + '</span></label>';
+      }).join('');
     });
   }
 
   function readAnswers() {
-    const fd = new FormData($('#wizForm'));
-    const a = { data: fd.getAll('data'), query: fd.getAll('query') };
-    ['scale', 'update', 'deploy', 'priority'].forEach((k) => { a[k] = String(fd.get(k) || ''); });
+    var fd = new FormData($('#wizForm'));
+    var a = { data: fd.getAll('data'), query: fd.getAll('query') };
+    ['scale', 'update', 'deploy', 'priority'].forEach(function (k) { a[k] = String(fd.get(k) || ''); });
     return a;
   }
 
-  function hasAny(a) {
-    return a.data.length || a.query.length || a.scale || a.update || a.deploy || a.priority;
+  function answered(a) {
+    return (a.data.length ? 1 : 0) + (a.query.length ? 1 : 0) +
+      ['scale', 'update', 'deploy', 'priority'].filter(function (k) { return !!a[k]; }).length;
+  }
+
+  function updateProgress() {
+    var n = answered(readAnswers());
+    $('#progText').textContent = '已回答 ' + n + ' / 6';
+    $$('#progTrack i').forEach(function (el, i) { el.classList.toggle('on', i < n); });
   }
 
   function scoreAll(a) {
-    const scores = {};
-    const why = {};
-    SOLUTIONS.forEach((s) => { scores[s.id] = 0; why[s.id] = []; });
+    var scores = {};
+    var why = {};
+    SOLUTIONS.forEach(function (s) { scores[s.id] = 0; why[s.id] = []; });
 
-    const add = (map, label) => {
+    function add(map, label) {
       if (!map) return;
-      Object.entries(map).forEach(([id, w]) => {
+      Object.keys(map).forEach(function (id) {
         if (!(id in scores)) return;
-        scores[id] += w;
-        if (w > 0) why[id].push(label);
+        scores[id] += map[id];
+        if (map[id] > 0) why[id].push(label);
       });
-    };
+    }
 
-    a.data.forEach((v) => add(RULES.data[v], '数据：' + LABEL.data[v]));
-    a.query.forEach((v) => add(RULES.query[v], '问题：' + LABEL.query[v]));
-    ['scale', 'update', 'deploy', 'priority'].forEach((k) => {
-      const v = a[k];
-      if (v) add(RULES[k][v], ({ scale: '规模', update: '更新', deploy: '部署', priority: '优先级' }[k]) + '：' + LABEL[k][v]);
+    a.data.forEach(function (v) { add(RULES.data[v], '数据：' + LABEL.data[v]); });
+    a.query.forEach(function (v) { add(RULES.query[v], '问题：' + LABEL.query[v]); });
+    ['scale', 'update', 'deploy', 'priority'].forEach(function (k) {
+      if (a[k]) add(RULES[k][a[k]], ({ scale: '规模', update: '更新', deploy: '部署', priority: '优先级' }[k]) + '：' + LABEL[k][a[k]]);
     });
 
-    const ranked = SOLUTIONS.map((s) => ({ s, score: scores[s.id], why: [...new Set(why[s.id])] }))
-      .filter((x) => x.score > 0)
-      .sort((x, y) => y.score - x.score || rankStatus(x.s) - rankStatus(y.s));
-
-    return ranked;
+    return SOLUTIONS.map(function (s) {
+      return { s: s, score: scores[s.id], why: why[s.id].filter(function (v, i, arr) { return arr.indexOf(v) === i; }) };
+    }).filter(function (x) { return x.score > 0; })
+      .sort(function (x, y) { return y.score - x.score || rankStatus(x.s) - rankStatus(y.s); });
   }
 
-  function rankStatus(s) {
-    return s.status === 'ready' ? 0 : (s.status === 'tune' ? 1 : 2);
-  }
+  function rankStatus(s) { return s.status === 'ready' ? 0 : (s.status === 'tune' ? 1 : 2); }
 
   function conflictsFor(a) {
-    const out = [];
-    const has = (arr, v) => arr.includes(v);
+    var out = [];
+    function has(arr, v) { return arr.indexOf(v) > -1; }
     if (has(a.data, 'scan')) {
       out.push(['扫描件必须先 OCR / 版面还原', '否则 MD、向量、表格全都建立在乱码上；这一步没做，后面调什么参数都没用。']);
     }
     if (has(a.data, 'table') && has(a.query, 'numeric') && !has(a.query, 'aggregate')) {
-      out.push(['表格数字别只靠向量', '向量容易取到「长得像」的相邻行。至少加关键词召回 + 整行抽取；聚合类问题直接走 SQL。']);
+      out.push(['表格数字别只靠向量', '向量容易取到「长得像」的相邻行。至少加关键词召回和整行抽取；聚合类问题直接走 SQL。']);
     }
     if (has(a.data, 'db') && (has(a.query, 'semantic') || has(a.data, 'pdf'))) {
-      out.push(['库表与文档要分开路由', '结构化问题走 SQL，叙述性问题走向量/混合；把每行都向量化通常又贵又不准。']);
+      out.push(['库表与文档要分开路由', '结构化问题走 SQL，叙述性问题走向量或混合；把每行都向量化通常又贵又不准。']);
     }
     if (has(a.query, 'crossdoc') && a.scale === 'small') {
-      out.push(['小数据量不必上图谱', '资料少、问题不多跳时，GraphRAG 的实体抽取与维护成本很难回收；Wiki 或父子块更划算。']);
+      out.push(['小数据量不必上图谱', '资料少、问题不多跳时，实体抽取与维护成本很难回收；父子块或 Agentic 更划算。']);
     }
     if (a.deploy === 'local' && (has(a.query, 'crossdoc') || has(a.query, 'multihop'))) {
-      out.push(['跨文档能力依赖模型质量', '纯本地部署也能做 Wiki / GraphRAG，但需要一个足够强的本地模型；否则编译质量会拖垮检索。']);
+      out.push(['跨文档能力依赖模型质量', '纯本地也能做图谱或多步检索，但需要一个足够强的本地模型；否则抽取质量会拖垮召回。']);
     }
     if (a.priority === 'latency' && has(a.query, 'multihop')) {
       out.push(['多跳与低延迟天然冲突', 'Agentic 每一步都要一次模型调用；先把单次检索做准，再考虑多步。']);
@@ -748,278 +1077,378 @@
       out.push(['纯关键词直查接不住语义问法', 'MD 直查适合条款定位；遇到同义改写，建议同一份 MD 再建一套向量索引。']);
     }
     if (has(a.data, 'web') && a.update === 'daily') {
-      out.push(['Wiki 编译是异步的', '日更内容要么接受延迟，要么只对稳定资料做 Wiki，新内容仍走 RAG。']);
+      out.push(['日更内容别做重加工', '图谱、压缩、改写在内容每天变时很难保鲜；先把增量向量索引做稳。']);
     }
     return out;
   }
 
   function combosFor(top) {
-    const ids = top.map((x) => x.s.id);
-    const out = [];
-    if (ids.includes('md') && ids.includes('vector')) out.push('MD 负责结构与引用，向量负责语义兜底：同一份 MD 建「关键词 + 向量」两套索引，是最常见的组合。');
-    if (ids.includes('hybrid') && ids.includes('vector')) out.push('混合检索可看作向量路线的升级：保留向量召回，再加关键词路和融合，通常不用推翻重来。');
-    if (ids.includes('table') && ids.includes('sql')) out.push('表格先用规则抽取保证「这一行没读错」，聚合、排序、跨表计算再交给 SQL。');
-    if (ids.includes('wiki') && ids.includes('vector')) out.push('Wiki 负责「先看懂全局」，向量负责「定位到具体原文」；回答时用 Wiki 组织，用原文块做引用。');
-    if (ids.includes('wiki') && ids.includes('graph')) out.push('Wiki 和 GraphRAG 都做知识组织：Wiki 写页面、适合人读；图谱抽关系、适合机器多跳。别同时从零做两套。');
-    if (ids.includes('graph') && ids.includes('agentic')) out.push('图谱提供关系，Agent 负责多步导航；这是多跳问题的重装备组合，先用 20 道多跳题验证收益。');
-    if (ids.includes('query') && ids.includes('hybrid')) out.push('查询改写 + 混合召回：先把问题变成好检索的形式，再让两路召回互补，适合口语化 + 专名混合的语料。');
-    if (!out.length && top.length >= 2) out.push(`先并行做「${top[0].s.name}」和「${top[1].s.name}」两条对照方案，用同一套 30–50 题评测，别凭感觉选。`);
+    var ids = top.map(function (x) { return x.s.id; });
+    var out = [];
+    if (ids.indexOf('md') > -1 && ids.indexOf('vector') > -1) out.push('MD 负责结构与引用，向量负责语义兜底：同一份 MD 建「关键词 + 向量」两套索引，是最常见的组合。');
+    if (ids.indexOf('hybrid') > -1 && ids.indexOf('vector') > -1) out.push('混合检索可看作向量路线的升级：保留向量召回，再加关键词和融合，通常不用推翻重来。');
+    if (ids.indexOf('table') > -1 && ids.indexOf('sql') > -1) out.push('表格先用规则抽取保证「这一行没读错」，聚合、排序、跨表计算再交给 SQL。');
+    if (ids.indexOf('graph') > -1 && ids.indexOf('agentic') > -1) out.push('图谱提供关系，Agent 负责多步导航；先用 20 道多跳题验证收益，再决定是否上。');
+    if (ids.indexOf('query') > -1 && ids.indexOf('hybrid') > -1) out.push('查询改写加混合召回：先把问题变成好检索的形式，再让两路召回互补。');
+    if (!out.length && top.length >= 2) out.push('先并行做「' + top[0].s.name + '」和「' + top[1].s.name + '」两条对照方案，用同一套 30–50 题评测，别凭感觉选。');
     return out;
   }
 
   function renderResult(a) {
-    if (!hasAny(a)) {
+    if (!answered(a)) {
       toast('至少选一项，才能给建议');
       return;
     }
-    const ranked = scoreAll(a);
-    const top = ranked.slice(0, 3);
+    var ranked = scoreAll(a);
+    var top = ranked.slice(0, 3);
     if (!top.length) {
-      $('#wizResult').innerHTML = `<div class="rt">RECOMMENDATION</div>
-        <div class="ph">这组条件没有明显占优的路线。建议先盘点数据：<br>① 有没有扫描件 ② 问题里数字多不多 ③ 能不能调外部模型。</div>`;
+      $('#wizResult').innerHTML = '<div class="result-title"><b>推荐起点</b><span>相对匹配度，不是准确率</span></div>' +
+        '<div class="ph">这组条件没有明显占优的路线。建议先盘点数据：<br>① 有没有扫描件　② 问题里数字多不多　③ 能不能调外部模型。</div>';
       return;
     }
 
-    const max = top[0].score || 1;
-    const conflicts = conflictsFor(a);
-    const combos = combosFor(top);
+    var max = top[0].score || 1;
+    var conflicts = conflictsFor(a);
+    if (top.some(function (x) { return x.s.status === 'todo'; })) {
+      conflicts.unshift(['推荐里有需后端的路线', '先确认能否接模型或数据库；不能接就退回到「可直接跑」的那条，别在 Demo 里假装已经实现。']);
+    }
+    var combos = combosFor(top);
 
-    $('#wizResult').innerHTML = `<div class="rt">RECOMMENDATION <span class="rt-note">相对匹配度，不是准确率</span></div>
-      ${top.map((x, i) => {
-        const st = STATUS[x.s.status];
-        const pct = Math.max(8, Math.round((x.score / max) * 100));
-        return `<div class="rec">
-          <div class="rec-top"><span class="rank">${i + 1}</span><b>${esc(x.s.name)}</b>
-            <span class="chip ${st.cls}">${st.label}</span><span class="score">${pct}</span></div>
-          <div class="bar"><i style="width:${pct}%"></i></div>
-          <p>${esc(x.s.desc)}</p>
-          <div class="whys">${x.why.slice(0, 4).map((w) => `<span>${esc(w)}</span>`).join('')}</div>
-        </div>`;
-      }).join('')}
-      <div class="rsub">可组合项</div>
-      <ul class="combos">${combos.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
-      <div class="rsub">冲突 / 前置条件</div>
-      ${conflicts.length
-        ? `<ul class="conflicts">${conflicts.map(([t, d]) => `<li><b>${esc(t)}：</b>${esc(d)}</li>`).join('')}</ul>`
-        : '<p class="combos">没有发现硬冲突；仍建议先用 30 道真实问题做基线，再决定加组件。</p>'}
-      <div class="rsub">下一步</div>
-      <ol class="next">
-        <li>把候选方案各存一条到 <a href="planner.html">方案设计</a>，参数先按推荐起点。</li>
-        <li>准备 30–50 道分层问题：数字 / 语义 / 跨段 / 应拒答。</li>
-        <li>先看 Hit@K：正确块没进来，先修召回；进来了再查抽取与生成。</li>
-        <li>一次只改一个参数，记录改动前后的分数。</li>
-      </ol>`;
-    $('#wizSide').textContent = '已生成 ' + top.length + ' 条建议';
+    $('#wizResult').innerHTML = '<div class="result-title"><b>推荐起点</b><span>相对匹配度，不是准确率</span></div>' +
+      '<ol class="rec-list">' + top.map(function (x) {
+        var st = STATUS[x.s.status];
+        var pct = Math.max(8, Math.round((x.score / max) * 100));
+        return '<li class="rec"><div class="rec-top"><b>' + esc(x.s.name) + '</b>' +
+          '<span class="score">' + pct + '</span></div>' +
+          '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+          '<p>' + esc(x.s.desc) + '</p>' +
+          '<div class="whys">' + esc(st.label) + ' · ' + x.why.slice(0, 3).map(esc).join(' · ') + '</div></li>';
+      }).join('') + '</ol>' +
+      '<p class="rsub">可组合项</p><ul class="combos">' + combos.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' +
+      '<p class="rsub">冲突与前置条件</p>' +
+      (conflicts.length
+        ? '<ul class="conflicts">' + conflicts.map(function (c) { return '<li><b>' + esc(c[0]) + '：</b>' + esc(c[1]) + '</li>'; }).join('') + '</ul>'
+        : '<p class="whys" style="font-size:14px">没有发现硬冲突；仍建议先用 30 道真实问题做基线，再决定加组件。</p>') +
+      '<p class="rsub">下一步</p><ol class="next">' +
+      '<li>把候选方案各存一条到 <a href="planner.html">方案工作台</a>，参数按推荐起点。</li>' +
+      '<li>准备 30–50 道分层问题：数字、语义、跨段、应拒答。</li>' +
+      '<li>先看 Hit@K：正确块没进来就修召回；进来了再查抽取。</li>' +
+      '<li>一次只改一个参数，记录改动前后的分数。</li></ol>';
   }
 
-  /* ---------------- 参数矩阵 ---------------- */
-  const MATRIX = {
-    cols: ['文档直查', '向量', '混合', '父子块', '表格', '数据库', 'Wiki', '图谱'],
+  /* ---------------- matrix ---------------- */
+  var MATRIX = {
+    cols: ['文档直查', '向量', '混合', '父子块', '表格', '数据库', '图谱', 'Agentic'],
     rows: [
-      ['知识单元', ['章节 / 段落', '256–512 tok 块', '块', '子 200 字 / 父 800–1200', '整表或表行', '行 + Schema', 'Wiki 页面', '实体 / 社区']],
-      ['重叠 / 边界', ['10–20%', '10–20%', '10–20%', '子块 50%', '—', '—', '页面不切', '—']],
-      ['候选 TopK', ['10–20', '20–50', '20–50', '20–50', '10–20', '—', '索引 + 2–5 页', '20–50']],
-      ['最终 Top-N', ['5–10', '5–10', '5–10', '3–5 父段', '3–5', '—', '1–3 页', '5–10']],
-      ['融合方式', ['—', '—', 'α 或 RRF', '—', '规则加权', '—', '链接跳转 + 向量', '社区分']],
-      ['重排', ['可选', '可选', '推荐', '可选', '可选', '—', '可选', '可选']],
-      ['相似度阈值', ['可选', '必调', '必调', '可选', '规则', '—', '可选', '可选']],
-      ['更新方式', ['重写 MD', '重建向量', '重建两路', '重建子/父', '重抽表', '同步库', '增量编译', '重建图']],
-      ['评测重点', ['条款命中', '语义召回', '数字 + 语义', '上下文完整', '数字准确', '执行准确率', '综述覆盖', '多跳完整']]
+      ['知识单元', ['章节 / 段落', '256–512 tok 块', '块', '子 200 字 / 父 800–1200', '整表或表行', '行 + Schema', '实体 / 社区', '一步的查询']],
+      ['重叠 / 边界', ['10–20%', '10–20%', '10–20%', '子块 50%', '无', '无', '无', '无']],
+      ['候选 TopK', ['10–20', '20–50', '20–50', '20–50', '10–20', '无', '20–50', '每步 3–10']],
+      ['最终 Top-N', ['5–10', '5–10', '5–10', '3–5 父段', '3–5', '无', '5–10', '1–3 证据']],
+      ['融合方式', ['无', '无', 'α 或 RRF', '无', '规则加权', '无', '社区分', '自检后重排']],
+      ['重排', ['可选', '可选', '推荐', '可选', '可选', '无', '可选', '可选']],
+      ['相似度阈值', ['可选', '必调', '必调', '可选', '规则', '无', '可选', '可选']],
+      ['更新方式', ['重写 MD', '重建向量', '重建两路', '重建子 / 父', '重抽表', '同步库', '重建图', '改路由']],
+      ['评测重点', ['条款命中', '语义召回', '数字 + 语义', '上下文完整', '数字准确', '执行准确率', '多跳完整', '步数与成本']]
     ]
   };
 
   function renderMatrix() {
-    $('#paramHead').innerHTML = '<tr><th>参数 / 路线</th>' + MATRIX.cols.map((c) => `<th>${esc(c)}</th>`).join('') + '</tr>';
-    $('#paramBody').innerHTML = MATRIX.rows.map(([k, cells]) => `<tr><td class="k">${esc(k)}</td>` +
-      cells.map((v) => {
-        const cls = v === '—' ? 'dim' : (/必调|推荐/.test(v) ? 'warn' : (/可选|规则/.test(v) ? 'dim' : 'hi'));
-        return `<td class="${cls}">${esc(v)}</td>`;
-      }).join('') + '</tr>').join('');
+    $('#paramHead').innerHTML = '<tr><th class="k" scope="col">参数 / 路线</th>' +
+      MATRIX.cols.map(function (c) { return '<th scope="col">' + esc(c) + '</th>'; }).join('') + '</tr>';
+    $('#paramBody').innerHTML = MATRIX.rows.map(function (row) {
+      return '<tr><th class="k" scope="row">' + esc(row[0]) + '</th>' + row[1].map(function (v) {
+        var cls = v === '无' ? 'dim' : (/必调|推荐/.test(v) ? 'warn' : (/可选|规则/.test(v) ? 'dim' : 'hi'));
+        return '<td class="' + cls + '">' + esc(v) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    var sel = $('#mCol');
+    sel.innerHTML = MATRIX.cols.map(function (c, i) {
+      return '<option value="' + i + '">' + esc(c) + '</option>';
+    }).join('');
+    var draw = function () {
+      var i = parseInt(sel.value, 10) || 0;
+      $('#mRows').innerHTML = MATRIX.rows.map(function (row) {
+        return '<div><dt>' + esc(row[0]) + '</dt><dd>' + esc(row[1][i]) + '</dd></div>';
+      }).join('');
+    };
+    sel.addEventListener('change', draw);
+    draw();
   }
 
-  /* ---------------- 诊断 ---------------- */
-  const SYMPTOMS = [
+  /* ---------------- judgement ---------------- */
+  function updateJudge() {
+    var n = parseInt($('#qCount').value, 10);
+    var half = 1.96 * Math.sqrt(0.25 / n) * 100;
+    $('#qCountVal').textContent = n + ' 题';
+    $('#marginFig').textContent = '±' + (half < 10 ? half.toFixed(1) : Math.round(half)) + '%';
+    $('#perQ').textContent = (100 / n).toFixed(1);
+    $('#marginNote').textContent = '按 p = 0.5 的最坏情况估算，95% 置信水平；n = ' + n;
+  }
+
+  /* ---------------- diagnosis ---------------- */
+  var SYMPTOMS = [
     {
-      id: 'miss', name: '该找到的段落没找到', tag: '先查召回',
-      causes: ['切分把答案切断，或答案跨了两个块', '问法和原文用词差异大，向量也没兜住', '候选 TopK 太小，正确块排在后面', '表格 / 数字被当成普通文本检索'],
-      steps: ['把正确段落贴进评测集，确认它到底在哪个块', '把 TopK 从 5 提到 20，看 Hit@K 是否上来', '加关键词召回或查询改写，再对比一次'],
-      params: '块大小 / overlap、候选 TopK、混合 α、查询改写',
+      id: 'miss', stage: '先查召回', name: '该找到的段落没找到',
+      causes: ['切分把答案切断，或答案跨了两个块', '问法和原文用词差异大，向量也没兜住', '候选 TopK 太小，正确块排在后面', '表格或数字被当成普通文本检索'],
+      steps: ['把正确段落贴进评测集，确认它在哪个块', '把 TopK 从 5 提到 20，看 Hit@K 是否上来', '加关键词召回或查询改写，再对比一次'],
+      params: '块大小与重叠、候选 TopK、混合 α、查询改写',
       sol: 'hybrid · parent · query',
       avoid: '先别急着换向量模型；多数漏召回是切分或候选数问题。'
     },
     {
-      id: 'wrong', name: '找到了块，但答案答错', tag: '查抽取',
-      causes: ['块里同时有多个相似数字 / 主体', '答案模式取了整块，生成时抓错行', '合并 / 母公司口径没区分', '重排把正确块挤下去了'],
+      id: 'wrong', stage: '查抽取', name: '找到了块，但答案答错',
+      causes: ['块里同时有多个相似数字或主体', '答案模式取了整块，生成时抓错行', '合并与母公司口径没区分', '重排把正确块挤下去了'],
       steps: ['看命中块里是否同时出现多个候选答案', '把答案模式改成「整行」，先排除抽取问题', '检查口径（合并 / 母公司）与年份是否一致'],
       params: '答案模式、数字校验、重排开关、父块回溯',
       sol: 'table · rerank · parent',
       avoid: '别用「再生成一次」掩盖抽取错误；同一块重跑十次也还是错。'
     },
     {
-      id: 'number', name: '数字 / 表格答错', tag: '查数字链路',
-      causes: ['表格被切碎，表头和数据行分离', '向量把相邻行当成相似内容', '单位 / 小数位 / 百分比口径不一致', '问题需要跨表计算，抽取式根本做不到'],
-      steps: ['确认表格是否整表成块、表头是否在块内', '改用「整行」模式，并检查数字完整性', '聚合 / 排序类问题改用 SQL 或规则计算'],
+      id: 'number', stage: '查数字链路', name: '数字或表格答错',
+      causes: ['表格被切碎，表头和数据行分离', '向量把相邻行当成相似内容', '单位、小数位或百分比口径不一致', '问题需要跨表计算，抽取式根本做不到'],
+      steps: ['确认表格整表成块、表头在块内', '改用「整行」模式，并检查数字完整性', '聚合或排序类问题改用 SQL 或规则计算'],
       params: '表格解析、整行模式、关键词权重、SQL 路由',
       sol: 'table · sql · hybrid',
       avoid: '不要靠调大 TopK 解决数字错；候选再多，取错行还是错。'
     },
     {
-      id: 'cross', name: '跨段 / 多跳答不全', tag: '查知识组织',
-      causes: ['答案分散在多个块，单次 TopK 拼不齐', '问题需要先建立实体关系', '只做了一次检索，没有追问', '块之间缺少章节 / 文档关系'],
-      steps: ['先确认每个子问题的证据块都能单独召回', '用父子块或邻接扩展补上下文', '仍不够再考虑 Wiki / 图谱 / Agentic'],
+      id: 'cross', stage: '查知识组织', name: '跨段或多跳答不全',
+      causes: ['答案分散在多个块，单次 TopK 拼不齐', '问题需要先建立实体关系', '只做了一次检索，没有追问', '块之间缺少章节或文档关系'],
+      steps: ['确认每个子问题的证据块都能单独召回', '用父子块或邻接扩展补上下文', '仍不够再考虑图谱或 Agentic'],
       params: '父块回溯、TopK、社区粒度、最大步数',
-      sol: 'parent · wiki · graph · agentic',
-      avoid: '别一上来就上图谱；先用 10 道多跳题证明「单次检索确实不够」。'
+      sol: 'parent · graph · agentic',
+      avoid: '别一上来就上图谱；先用 10 道多跳题证明单次检索确实不够。'
     },
     {
-      id: 'verbose', name: '答案太长，夹带无关内容', tag: '查组装',
-      causes: ['返回整块而不是答案句', 'TopK 太大，噪声块一起进上下文', '没有去重 / 压缩', '相似块重复命中'],
+      id: 'verbose', stage: '查组装', name: '答案太长，夹带无关内容',
+      causes: ['返回整块而不是答案句', 'TopK 太大，噪声块一起进上下文', '没有去重或压缩', '相似块重复命中'],
       steps: ['答案模式改「整句」或「整行」', '把 TopK 降到 3–5 做对照', '对长块做抽句压缩或邻接裁剪'],
       params: '答案模式、最终 Top-N、压缩触发长度、MMR',
       sol: 'md · compress · rerank',
       avoid: '别只改 prompt 让它「简短点」；先减少喂进去的噪声。'
     },
     {
-      id: 'slow', name: '响应太慢', tag: '查链路',
-      causes: ['候选 TopK 太大', '每次请求都重排', '查询改写 / 多路召回叠加', 'Agentic 多步循环'],
-      steps: ['记录每段耗时：召回 / 重排 / 生成', '先把 TopK 减半，看质量掉多少', '重排改成只对前 20 条做，或加缓存'],
+      id: 'slow', stage: '查链路', name: '响应太慢',
+      causes: ['候选 TopK 太大', '每次请求都重排', '查询改写或多路召回叠加', 'Agentic 多步循环'],
+      steps: ['记录每段耗时：召回、重排、生成', '先把 TopK 减半，看质量掉多少', '重排只对前 20 条做，或加缓存'],
       params: '候选 TopK、重排 batch、查询变体数、最大步数',
       sol: 'vector · hybrid · rerank',
       avoid: '不要为了低延迟直接关掉召回；先确认慢在哪一段。'
     },
     {
-      id: 'hallucinate', name: '编造 / 没有依据', tag: '查拒答',
+      id: 'hallucinate', stage: '查拒答', name: '编造或没有依据',
       causes: ['召回为空也硬答', '上下文里有相似但无关的块', '生成模型没有引用约束', '问题超出语料范围'],
-      steps: ['加拒答阈值，召回不足时明确说不知道', '要求答案带块号 / 原文引用', '把「相似但无关」的负例加入评测集'],
+      steps: ['加拒答阈值，召回不足时明确说不知道', '要求答案带块号或原文引用', '把「相似但无关」的负例加入评测集'],
       params: '相似度阈值、拒答阈值、引用粒度、温度',
       sol: 'vector · hybrid · compress',
       avoid: '别只加一句「不要编造」；没有证据门槛，模型还是会猜。'
     },
     {
-      id: 'overreject', name: '该答却拒答', tag: '查阈值',
-      causes: ['相似度阈值定太高', '问法和原文措辞差异大', '拒答规则把年份 / 主体判错', '切分导致证据块缺失'],
-      steps: ['看被拒的问题里，正确块是否在候选 TopK', '在候选里就把阈值调低或加查询改写', '不在候选里就回到切分 / 召回'],
+      id: 'overreject', stage: '查阈值', name: '该答却拒答',
+      causes: ['相似度阈值定太高', '问法和原文措辞差异大', '拒答规则把年份或主体判错', '切分导致证据块缺失'],
+      steps: ['看被拒的问题里，正确块是否在候选 TopK', '在候选里就调低阈值或加查询改写', '不在候选里就回到切分与召回'],
       params: '相似度阈值、查询改写、候选 TopK、拒答规则',
       sol: 'query · hybrid',
       avoid: '不要直接取消拒答；先分清「真没有」还是「没找到」。'
     }
   ];
+  var diagSel = 'miss';
 
-  function renderSymptoms() {
-    $('#symptomChips').innerHTML = SYMPTOMS.map((s, i) =>
-      `<button type="button" class="schip${i === 0 ? ' on' : ''}" data-sym="${s.id}">${esc(s.name)}</button>`).join('');
-    renderDiagnosis(SYMPTOMS[0].id);
+  function renderDiagList() {
+    $('#diagList').innerHTML = SYMPTOMS.map(function (s) {
+      return '<button type="button" role="tab" id="tab-' + s.id + '" aria-controls="diagPane" aria-selected="' +
+        (s.id === diagSel ? 'true' : 'false') + '" tabindex="' + (s.id === diagSel ? '0' : '-1') + '" data-sym="' + s.id + '">' +
+        '<i aria-hidden="true"></i><span>' + esc(s.name) + '</span></button>';
+    }).join('');
   }
 
-  function renderDiagnosis(id) {
-    const s = SYMPTOMS.find((x) => x.id === id) || SYMPTOMS[0];
-    $$('.schip').forEach((b) => b.classList.toggle('on', b.dataset.sym === s.id));
-    const sols = s.sol.split(' · ').map((x) => byId(x)).filter(Boolean);
-    $('#diagnosis').innerHTML = `<div class="diag">
-      <div class="diag-head"><h3>${esc(s.name)}</h3><span class="chip todo">${esc(s.tag)}</span></div>
-      <div class="diag-grid">
-        <div><h4>可能原因（按概率）</h4><ol>${s.causes.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></div>
-        <div><h4>先做这三步</h4><ol>${s.steps.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></div>
-      </div>
-      <div class="diag-foot"><b>相关参数：</b>${esc(s.params)}<br>
-        <b>相关方案：</b>${sols.map((x) => esc(x.name)).join(' · ')}</div>
-      <div class="avoid">${esc(s.avoid)}</div>
-    </div>`;
-  }
-
-  /* ---------------- tabs ---------------- */
-  const TABS = ['panorama', 'wizard', 'params', 'diagnose'];
-
-  function showTab(name, push) {
-    if (!TABS.includes(name)) name = 'panorama';
-    TABS.forEach((t) => {
-      const on = t === name;
-      const tab = $('#tab-' + t);
-      const panel = $('#panel-' + t);
-      tab.classList.toggle('on', on);
-      tab.setAttribute('aria-selected', on ? 'true' : 'false');
-      tab.tabIndex = on ? 0 : -1;
-      panel.classList.toggle('on', on);
+  function renderDiag(id) {
+    var s = SYMPTOMS.filter(function (x) { return x.id === id; })[0] || SYMPTOMS[0];
+    diagSel = s.id;
+    $$('#diagList button').forEach(function (b) {
+      var on = b.getAttribute('data-sym') === s.id;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
     });
-    if (push !== false) {
-      try { history.replaceState(null, '', '#' + name); } catch (e) { /* ignore */ }
+    $('#diagPane').setAttribute('aria-labelledby', 'tab-' + s.id);
+    var sols = s.sol.split(' · ').map(byId).filter(Boolean);
+    $('#diagPane').innerHTML = '<h3>' + esc(s.name) + '</h3>' +
+      '<p class="diag-stage">' + esc(s.stage) + '</p>' +
+      '<div class="diag-cols"><div><h4>可能原因，按概率排</h4><ol>' +
+      s.causes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') +
+      '</ol></div><div><h4>先做这三步</h4><ol>' +
+      s.steps.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') +
+      '</ol></div></div>' +
+      '<p class="diag-foot"><b>相关参数：</b>' + esc(s.params) + '<br><b>相关方案：</b>' +
+      sols.map(function (x) { return esc(x.name); }).join(' · ') + '</p>' +
+      '<p class="avoid"><b>先别做：</b>' + esc(s.avoid) + '</p>';
+  }
+
+  /* ---------------- shared ---------------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('#toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translate(-50%,10px);z-index:90;' +
+        'background:#1A1E24;color:#ECEEF2;border-radius:3px;padding:10px 16px;font-size:16px;' +
+        'opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100vw - 40px)';
+      document.body.appendChild(el);
     }
+    el.textContent = msg;
+    el.style.opacity = '1';
+    el.style.transform = 'translate(-50%,0)';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.style.opacity = '0'; el.style.transform = 'translate(-50%,10px)'; }, 2200);
   }
 
-  function bind() {
-    $('.tabs').addEventListener('click', (e) => {
-      const b = e.target.closest('.tab');
-      if (!b) return;
-      showTab(b.dataset.tab);
-    });
-    $('.tabs').addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const cur = TABS.indexOf($('.tab.on').dataset.tab);
-      const next = (cur + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length;
-      showTab(TABS[next]);
-      $('#tab-' + TABS[next]).focus();
-    });
-
-    $('#wizForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      renderResult(readAnswers());
-      saveAnswers();
-    });
-
-    $('#wizForm').addEventListener('change', saveAnswers);
-
-    $('#wizReset').addEventListener('click', () => {
-      $('#wizForm').reset();
-      $('#wizResult').innerHTML = '<div class="rt">RECOMMENDATION</div><div class="ph">已清空。重新选一遍，或直接去 <a href="planner.html">方案设计</a> 手动对比。</div>';
-      $('#wizSide').textContent = '未填写';
-      try { localStorage.removeItem(LS); } catch (e) { /* ignore */ }
-    });
-
-    $('#symptomChips').addEventListener('click', (e) => {
-      const b = e.target.closest('.schip');
-      if (b) renderDiagnosis(b.dataset.sym);
-    });
-  }
-
-  /* ---------------- 持久化 ---------------- */
   function saveAnswers() {
-    try {
-      const a = readAnswers();
-      localStorage.setItem(LS, JSON.stringify(a));
-    } catch (e) { /* ignore */ }
+    try { localStorage.setItem(LS, JSON.stringify(readAnswers())); } catch (e) { /* ignore */ }
   }
 
   function loadAnswers() {
-    let a = null;
+    var a = null;
     try { a = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { a = null; }
     if (!a) return;
-    $$('#wizForm input').forEach((inp) => {
-      const k = inp.name;
-      if (Array.isArray(a[k])) inp.checked = a[k].includes(inp.value);
+    $$('#wizForm input').forEach(function (inp) {
+      var k = inp.name;
+      if (Array.isArray(a[k])) inp.checked = a[k].indexOf(inp.value) > -1;
       else inp.checked = a[k] === inp.value;
     });
-    if (hasAny(readAnswers())) renderResult(readAnswers());
+    if (answered(readAnswers())) renderResult(readAnswers());
   }
 
-  let toastTimer = null;
-  function toast(msg) {
-    const el = $('#toast');
-    el.textContent = msg;
-    el.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  function initObservers() {
+    if (!('IntersectionObserver' in window)) {
+      $$('.rise').forEach(function (el) { el.classList.add('in'); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+    $$('.rise').forEach(function (el) { io.observe(el); });
+
+    var links = $$('.nav a');
+    var sections = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+    var navIo = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var id = en.target.id;
+        links.forEach(function (a) {
+          var on = a.getAttribute('href') === '#' + id;
+          a.classList.toggle('on', on);
+          if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+        });
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    sections.forEach(function (s) { navIo.observe(s); });
+  }
+
+  function bind() {
+    $('#probeOpts').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-probe]');
+      if (!b) return;
+      var k = b.getAttribute('data-probe');
+      if (probeSel[k] && selectedProbes().length === 1) {
+        toast('至少保留一种资料形态；要清空请直接改下面的问卷');
+        return;
+      }
+      probeSel[k] = !probeSel[k];
+      b.setAttribute('aria-pressed', probeSel[k] ? 'true' : 'false');
+      updateProbeOut();
+    });
+    $('#probeOut').addEventListener('click', function (e) {
+      if (e.target.id === 'probeGo') probeGo();
+    });
+
+    $('#routeSearch').addEventListener('input', function (e) {
+      routeQuery = e.target.value;
+      renderRoutes();
+    });
+    $('#routeFilters').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-filter]');
+      if (!b) return;
+      routeFilter = b.getAttribute('data-filter');
+      $$('#routeFilters button').forEach(function (x) {
+        x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+      });
+      renderRoutes();
+    });
+    $('#routeList').addEventListener('click', function (e) {
+      var row = e.target.closest('.route-row');
+      if (row) selectRoute(row.getAttribute('data-id'), true);
+    });
+    $('#routeList').addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+      var rows = $$('.route-row', $('#routeList'));
+      var i = rows.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      var next = e.key === 'ArrowDown' ? Math.min(rows.length - 1, i + 1)
+        : e.key === 'ArrowUp' ? Math.max(0, i - 1)
+        : e.key === 'Home' ? 0 : rows.length - 1;
+      rows[next].focus();
+      selectRoute(rows[next].getAttribute('data-id'), false);
+    });
+
+    $('#wizForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      renderResult(readAnswers());
+      saveAnswers();
+      var r = $('#wizResult');
+      if (window.innerWidth <= 1100 && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('#wizForm').addEventListener('change', function () {
+      updateProgress();
+      saveAnswers();
+    });
+    $('#wizReset').addEventListener('click', function () {
+      $('#wizForm').reset();
+      updateProgress();
+      $('#wizResult').innerHTML = '<div class="result-title"><b>推荐起点</b><span>相对匹配度，不是准确率</span></div>' +
+        '<div class="ph">已清空。重新选一遍，或直接去 <a href="planner.html">方案工作台</a> 手动对比。</div>';
+      try { localStorage.removeItem(LS); } catch (e) { /* ignore */ }
+    });
+
+    $('#qCount').addEventListener('input', updateJudge);
+
+    $('#diagList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sym]');
+      if (b) renderDiag(b.getAttribute('data-sym'));
+    });
+    $('#diagList').addEventListener('keydown', function (e) {
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(e.key) < 0) return;
+      var btns = $$('#diagList button');
+      var i = btns.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      var next = e.key === 'ArrowDown' ? Math.min(btns.length - 1, i + 1)
+        : e.key === 'ArrowUp' ? Math.max(0, i - 1)
+        : e.key === 'Home' ? 0 : btns.length - 1;
+      btns[next].focus();
+      renderDiag(btns[next].getAttribute('data-sym'));
+    });
   }
 
   function init() {
+    renderProbe();
+    renderFilters();
     renderOptions();
-    renderPanorama();
+    renderRoutes();
     renderMatrix();
-    renderSymptoms();
+    renderDiagList();
+    renderDiag(diagSel);
+    updateJudge();
+    var track = $('#progTrack');
+    for (var i = 0; i < 6; i++) track.appendChild(document.createElement('i'));
     bind();
     loadAnswers();
-    const h = location.hash.replace('#', '');
-    if (h === 'wiki') { showTab('panorama', false); }
-    else showTab(TABS.includes(h) ? h : 'panorama', false);
+    updateProgress();
+    initObservers();
   }
 
   init();

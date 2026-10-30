@@ -237,17 +237,24 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
     }
   });
-  check('方案全景：4 个选项卡 + 12 条路线 + Wiki RAG + 选型/诊断', () => {
+  check('方案全景：单页五段 + 11 条路线主从 + 多选探针 + 参数矩阵', () => {
     const html = fs.readFileSync(path.join(ROOT, 'solutions.html'), 'utf8');
-    for (const id of ['panorama', 'wizard', 'params', 'diagnose']) {
-      ok(html.includes(`id="panel-${id}"`) && html.includes(`data-tab="${id}"`), `缺少选项卡 ${id}`);
+    for (const id of ['routes', 'wizard', 'params', 'judge', 'diagnose']) {
+      ok(html.includes(`id="${id}"`), `缺少段落 ${id}`);
     }
-    const cards = html.match(/id: '[a-z]+', group:/g) || [];
-    ok(cards.length >= 12, `方案数量不足：${cards.length}`);
-    ok(html.includes('Wiki RAG') && html.includes('Compile → Interlinked Wiki'), '缺少 Wiki RAG');
-    ok(html.includes("status: 'todo'") && html.includes("status: 'ready'"), '状态标注缺失');
+    ok(!html.includes('data-tab="'), '不应再使用选项卡');
+    const routes = html.match(/group: '[a-z]+', status:/g) || [];
+    ok(routes.length >= 11, `路线数量不足：${routes.length}`);
+    ok(!/id: 'wiki'/.test(html), 'Wiki RAG 不应出现在本轮主路线');
+    ok(html.includes('暂不列入本轮'), '缺少 Wiki 的范围说明');
+    ok(html.includes('probeSel') && html.includes('selectedProbes') && html.includes('aria-pressed'),
+      '资料形态多选缺失');
+    ok(html.includes('routeDetail') && html.includes('routes-body') && html.includes('aria-selected'),
+      '路线主从结构缺失');
+    ok(html.includes('matrix-mobile') && html.includes('mCol'), '窄屏参数视图缺失');
+    ok(html.includes('marginFig') && html.includes('perQ'), '样本量判断缺失');
     ok(html.includes('conflictsFor') && html.includes('RULES'), '选型评分/冲突逻辑缺失');
-    ok(html.includes('SYMPTOMS') && html.includes('diagnose'), '问题诊断缺失');
+    ok(html.includes('SYMPTOMS'), '问题诊断缺失');
     ok(html.includes('localStorage'), '问卷答案没有本地持久化');
     const m = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     ok(m.length > 0, '没有内联脚本');

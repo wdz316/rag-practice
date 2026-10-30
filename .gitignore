@@ -13,3 +13,4 @@ pdf-practice/rebuild_v2_clean.cjs
 rag-practice/eval/runs/
 rag-practice/experiments.jsonl
 .playwright-mcp/
+rag-practice/.taste-skill/
