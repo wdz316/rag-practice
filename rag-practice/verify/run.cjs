@@ -266,6 +266,51 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
     }
   });
+  check('五个站点页面共用同一套导航（可跨页来回切）', () => {
+    const pages = ['solutions.html', 'planner.html', 'chunks.html', 'viz.html', 'brief.html'];
+    for (const page of pages) {
+      const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+      for (const target of pages) {
+        ok(html.includes(`href="${target}"`), `${page} 缺少到 ${target} 的导航链接`);
+      }
+      const active = html.match(/aria-current="page"/g) || [];
+      eq(active.length, 1, `${page} 的当前页标记数量`);
+    }
+  });
+  check('chunks / viz 内联脚本语法', () => {
+    for (const page of ['chunks.html', 'viz.html']) {
+      const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+      const m = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      ok(m.length > 0, `${page} 没有内联脚本`);
+      const tmp = path.join(require('os').tmpdir(), 'rag_' + page.replace('.html', '') + '_inline.js');
+      fs.writeFileSync(tmp, m[m.length - 1][1]);
+      try {
+        execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });
+      } finally {
+        try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
+      }
+    }
+  });
+  check('全文切分：块是原文上的色笔标注（inline），不是卡片', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'chunks.html'), 'utf8');
+    ok(/\.blk\{[^}]*display:inline/.test(html), '.blk 应为 inline');
+    ok(/\.blk-num\{[^}]*display:inline/.test(html), '.blk-num 应为 inline');
+    ok(!/\.blk\{[^}]*display:block/.test(html), '.blk 不应是 block 卡片');
+    ok(html.includes('<span class="${wrapperCls}" data-idx="${i}">'), '块应渲染为 inline span');
+  });
+  check('方案对比图表：坐标按数据动态取', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'planner.html'), 'utf8');
+    ok(html.includes('barMax'), '柱状图缺少动态上限');
+    ok(html.includes('xMin') && html.includes('xMax'), '散点图缺少动态 x 范围');
+    ok(html.includes('yMin') && html.includes('yMax'), '散点图缺少动态 y 范围');
+    ok(html.includes('clip: false'), '散点缺少 clip:false（顶部点会被裁）');
+  });
+  check('方案全景：已移除照片带与 assets 依赖', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'solutions.html'), 'utf8');
+    ok(!html.includes('class="place"'), '照片带未移除');
+    ok(!html.includes('assets/'), '仍引用 assets/');
+    ok(!src.includes('isAsset'), 'server.cjs 仍保留 assets 路由');
+  });
   check('六个池：向量数与块数一致', () => {
     for (const m of ['fixed500', 'para', 'recur', 'punct', 'struct', 'child']) {
       const P = S.getPool('moutai', m);

@@ -214,8 +214,8 @@
   .chart-box{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:13px 14px}
   .chart-box h3{font-size:11px;color:var(--dim);margin:0 0 10px;font-weight:650}
   .chart-box h3 span{font:9px var(--mono);color:var(--dim2);font-weight:400;margin-left:6px}
-  .chart-canvas{position:relative;height:260px}
-  .chart-empty{height:260px;display:grid;place-items:center;color:var(--dim2);font-size:11px;text-align:center;padding:20px}
+  .chart-canvas{position:relative;height:300px}
+  .chart-empty{height:300px;display:grid;place-items:center;color:var(--dim2);font-size:11px;text-align:center;padding:20px}
 
   /* ---------- table ---------- */
   .tblwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-sm)}
@@ -305,7 +305,7 @@
   </div>
   <nav>
     <a href="solutions.html">方案全景</a>
-    <a class="on" href="planner.html">方案设计</a>
+    <a class="on" href="planner.html" aria-current="page">方案设计</a>
     <a href="chunks.html">全文切分</a>
     <a href="viz.html">检索追踪</a>
     <a href="brief.html">一页说明</a>
@@ -1328,28 +1328,40 @@
       return;
     }
 
-    const labels = ev.map((p) => shortName(p.name, 11));
+    const labels = ev.map((p) => {
+      const parts = String(p.name || '').split(' · ');
+      const a = shortName(parts[0], 9);
+      return parts.length > 1 ? [a, shortName(parts.slice(1).join(' · '), 10)] : [a];
+    });
     const grid = { color: 'rgba(255,255,255,.06)' };
-    const tick = { color: '#8B909A', font: { size: 10 } };
+    const tick = { color: '#8B909A', font: { size: 9.5 } };
+    const accs = ev.map((p) => p.metrics.ansAcc);
+    const barMax = Math.min(100, Math.max(10, Math.ceil((Math.max(...accs) + 2) / 5) * 5));
+    const lens = ev.map((p) => p.metrics.avgLen);
+    const xMin = Math.max(0, Math.floor((Math.min(...lens) - 6) / 5) * 5);
+    const xMax = Math.ceil((Math.max(...lens) + 6) / 5) * 5;
+    const yMin = Math.max(0, Math.floor((Math.min(...accs) - 6) / 5) * 5);
+    const yMax = Math.min(100, Math.ceil((Math.max(...accs) + 4) / 5) * 5);
 
     state.charts.bar = new Chart($('#barChart'), {
       type: 'bar',
       data: {
         labels,
         datasets: [
-          { label: '答对率 %', data: ev.map((p) => p.metrics.ansAcc), backgroundColor: 'rgba(168,199,250,.78)', borderRadius: 4, maxBarThickness: 30 },
-          { label: 'Hit@1 %', data: ev.map((p) => p.metrics.hit1), backgroundColor: 'rgba(224,180,122,.78)', borderRadius: 4, maxBarThickness: 30 },
-          { label: 'MRR ×100', data: ev.map((p) => Math.round(p.metrics.mrr * 100)), backgroundColor: 'rgba(201,167,255,.72)', borderRadius: 4, maxBarThickness: 30 }
+          { label: '答对率 %', data: ev.map((p) => p.metrics.ansAcc), backgroundColor: 'rgba(168,199,250,.78)', borderRadius: 4, maxBarThickness: 28 },
+          { label: 'Hit@1 %', data: ev.map((p) => p.metrics.hit1), backgroundColor: 'rgba(224,180,122,.78)', borderRadius: 4, maxBarThickness: 28 },
+          { label: 'MRR ×100', data: ev.map((p) => Math.round(p.metrics.mrr * 100)), backgroundColor: 'rgba(201,167,255,.72)', borderRadius: 4, maxBarThickness: 28 }
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+        layout: { padding: { top: 4, right: 4 } },
         scales: {
-          y: { beginAtZero: true, max: 100, grid, ticks: Object.assign({ callback: (v) => v + '%' }, tick) },
-          x: { grid: { display: false }, ticks: Object.assign({ maxRotation: 0, autoSkip: false }, tick) }
+          y: { beginAtZero: true, max: barMax, grid, ticks: Object.assign({ callback: (v) => v + '%', stepSize: 10 }, tick) },
+          x: { grid: { display: false }, ticks: Object.assign({ maxRotation: 0, autoSkip: false, padding: 6 }, tick) }
         },
         plugins: {
-          legend: { labels: { color: '#E9EBEF', boxWidth: 10, font: { size: 10 } } },
+          legend: { position: 'top', align: 'end', labels: { color: '#E9EBEF', boxWidth: 10, font: { size: 10 } } },
           tooltip: {
             backgroundColor: '#1B2026', borderColor: 'rgba(255,255,255,.14)', borderWidth: 1,
             titleColor: '#E9EBEF', bodyColor: '#C9CDD4',
@@ -1368,15 +1380,23 @@
           pointBackgroundColor: (ctx) => (ctx.raw && ctx.raw.color) || '#A8C7FA',
           pointBorderColor: 'rgba(8,9,11,.9)',
           pointBorderWidth: 2,
-          pointRadius: 8,
-          pointHoverRadius: 11
+          pointRadius: 7,
+          pointHoverRadius: 10,
+          clip: false
         }]
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+        layout: { padding: { top: 8, right: 8 } },
         scales: {
-          x: { beginAtZero: true, grid, ticks: tick, title: { display: true, text: '平均答案字数', color: '#8B909A', font: { size: 10 } } },
-          y: { beginAtZero: true, max: 100, grid, ticks: Object.assign({ callback: (v) => v + '%' }, tick), title: { display: true, text: '答对率', color: '#8B909A', font: { size: 10 } } }
+          x: {
+            min: xMin, max: xMax, grid, ticks: tick,
+            title: { display: true, text: '平均答案字数', color: '#8B909A', font: { size: 10 } }
+          },
+          y: {
+            min: yMin, max: yMax, grid, ticks: Object.assign({ callback: (v) => v + '%' }, tick),
+            title: { display: true, text: '答对率', color: '#8B909A', font: { size: 10 } }
+          }
         },
         plugins: {
           legend: { display: false },

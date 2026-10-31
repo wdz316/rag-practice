@@ -15,7 +15,7 @@
   html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);
     font:13px/1.5 var(--sans);overflow-x:hidden}
   /* Top bar */
-  header{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--line);background:#0B0D10;flex-wrap:wrap}
+  header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--line);background:#0B0D10;flex-wrap:wrap}
   .brand{font-family:var(--mono);font-size:12px;letter-spacing:.15em;color:var(--cyan);white-space:nowrap}
   .docinfo{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:10px}
   .docinfo .pool{color:var(--cyan)}
@@ -32,10 +32,23 @@
     font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;cursor:pointer}
   .ctrlbtn:hover{background:linear-gradient(180deg,rgba(168,199,250,.26),rgba(168,199,250,.12))}
   .ctrlbtn:disabled{opacity:.5;cursor:default}
+  .site-nav{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-left:auto}
+  .site-nav a{font:11px var(--sans);color:var(--dim);padding:4px 9px;border-radius:999px;
+    border:1px solid transparent;text-decoration:none;white-space:nowrap}
+  .site-nav a:hover{color:var(--txt);background:rgba(255,255,255,.05)}
+  .site-nav a.on{color:var(--cyan);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
+  @media (max-width:899px){
+    #q{min-width:0}
+    .site-nav{flex:1 0 100%;margin-left:0;padding-top:4px}
+  }
   /* Layout */
   @media (max-width:899px){.layout{grid-template-columns:1fr!important;gap:8px!important}}
   .layout{display:grid;grid-template-columns:160px minmax(0,56px) 1fr minmax(0,320px);
     gap:4px;min-height:calc(100vh - 56px);background:#0B0D10}
+  @media (min-width:900px){
+    body{height:100%;display:flex;flex-direction:column;overflow:hidden}
+    .layout{flex:1;min-height:0}
+  }
   /* Col 1: terms */
   .col.tokens{order:1;background:#0B0D10;padding-right:6px;overflow:auto}
   .col.tokens .panel{background:#0F1114;padding:8px;border-radius:6px;margin-bottom:6px}
@@ -51,28 +64,29 @@
   .col.arcs{order:2;background:#0B0D10;display:flex;align-items:center;justify-content:center;padding:2px;gap:2px}
   .col.arcs .hint{font:8px var(--mono);color:var(--dim)}
   /* Col 3: continuous full text */
-  .col.text{order:3;background:#0B0D10;overflow:auto;padding:16px;position:relative}
-  .text-flow{font-family:var(--mono);font-size:11px;line-height:1.8;color:var(--txt);
-    white-space:pre-wrap;position:relative}
-  /* Each block wrapper */
-  .blk{display:block;margin:6px 0;padding:8px 10px;border-radius:4px;
-    border-left:4px solid var(--cyan);background:rgba(255,255,255,.02);
-    position:relative;cursor:default}
-  .blk.table{border-left-color:var(--amber)}
-  .blk.on{border-left-color:var(--cyan);background:rgba(168,199,250,.15);
-    box-shadow:0 0 0 1px rgba(168,199,250,.3)}
-  /* Block number tag at top-left of each block */
-  .blk-num{position:absolute;left:-26px;top:6px;font:700 10px var(--mono);
-    color:#fff;background:var(--cyan);padding:1px 6px;border-radius:3px;
-    min-width:18px;text-align:center}
+  .col.text{order:3;background:#0B0D10;overflow:auto;padding:18px 20px;position:relative}
+  .text-flow{font-family:var(--sans);font-size:13.5px;line-height:2;color:var(--txt);
+    white-space:pre-wrap;position:relative;max-width:82ch}
+  /* A chunk is a pen mark over the original text, not a card */
+  .blk{display:inline;background:rgba(168,199,250,.075);
+    box-shadow:inset 0 -2px 0 rgba(168,199,250,.45);border-radius:2px;cursor:default;
+    -webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .15s}
+  .blk.table{background:rgba(224,180,122,.08);box-shadow:inset 0 -2px 0 rgba(224,180,122,.5)}
+  .blk:hover{background:rgba(168,199,250,.11)}
+  .blk.table:hover{background:rgba(224,180,122,.11)}
+  .blk.on{background:rgba(168,199,250,.2);box-shadow:inset 0 -2px 0 var(--cyan)}
+  .blk.table.on{background:rgba(224,180,122,.18);box-shadow:inset 0 -2px 0 var(--amber)}
+  /* Inline block number at the chunk's first character */
+  .blk-num{display:inline;font:600 9.5px/1 var(--mono);color:#08090B;background:var(--cyan);
+    padding:1px 4px;border-radius:3px;margin:0 3px 0 2px;vertical-align:.12em;user-select:none}
   .blk.table .blk-num{background:var(--amber)}
-  .blk.on .blk-num{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+  .blk.on .blk-num{box-shadow:0 0 0 1.5px rgba(8,9,11,.55)}
   /* Legend */
-  .legend{font:9px var(--mono);color:var(--dim);margin:8px 0;display:flex;gap:16px}
+  .legend{font:10px var(--mono);color:var(--dim);margin:0 0 12px;display:flex;gap:16px;flex-wrap:wrap}
   .legend .item{display:flex;align-items:center;gap:6px}
-  .legend .dot{width:10px;height:2px;border-radius:1px}
-  .legend .dot.text{background:var(--cyan)}
-  .legend .dot.table{background:var(--amber)}
+  .legend .dot{width:14px;height:5px;border-radius:1px}
+  .legend .dot.text{background:rgba(168,199,250,.5)}
+  .legend .dot.table{background:rgba(224,180,122,.55)}
   /* Highlight matched term inside text */
   .term-hl{background:rgba(168,199,250,.25);color:#A8C7FA;padding:0 1px;border-bottom:1px solid rgba(168,199,250,.45)}
   /* Col 4: detail panel */
@@ -131,6 +145,13 @@
     <button class="ctrlbtn" id="run">运行</button>
     <button class="ctrlbtn" id="toggleArcs">连线</button>
   </div>
+  <nav class="site-nav" aria-label="站点导航">
+    <a href="solutions.html">方案全景</a>
+    <a href="planner.html">方案设计</a>
+    <a class="on" href="chunks.html" aria-current="page">全文切分</a>
+    <a href="viz.html">检索追踪</a>
+    <a href="brief.html">一页说明</a>
+  </nav>
 </header>
 
 <div class="layout" id="layout">
@@ -243,7 +264,7 @@
         <div class="legend">
           <div class="item"><div class="dot text"></div><span>正文块</span></div>
           <div class="item"><div class="dot table"></div><span>表格块</span></div>
-          <span style="color:var(--dim)">· 每个块前的 #N 为块编号，点击可查看详情</span>
+          <span style="color:var(--dim)">· 色笔标出块的范围，#N 是块号；点块看详情</span>
         </div>
         <div class="empty">输入问题后点「运行」以高亮命中块</div>
       `;
@@ -258,7 +279,7 @@
       <div class="legend">
         <div class="item"><div class="dot text"></div><span>正文块</span></div>
         <div class="item"><div class="dot table"></div><span>表格块</span></div>
-        <span style="color:var(--dim);font-size:9px">· 每个块前的 #N 为块编号</span>
+        <span style="color:var(--dim);font-size:10px">· 色笔标出块的范围，#N 是块号</span>
       </div>
     `;
 
@@ -279,10 +300,7 @@
         displayText = displayText.replace(re, `<span class="term-hl">${qEsc}</span>`);
       }
 
-      html += `<div class="${wrapperCls}" data-idx="${i}">
-        <span class="blk-num ${cls}">#${c.i+1}</span>
-        ${displayText}
-      </div>\n`;
+      html += `<span class="${wrapperCls}" data-idx="${i}"><span class="blk-num ${cls}">#${c.i+1}</span>${displayText}</span>`;
     });
 
     col.innerHTML = html;
@@ -297,44 +315,22 @@
     const firstEl = $$('.blk.on')[0];
     if (firstEl) {
       setTimeout(() => {
-        const rect = firstEl.getBoundingClientRect();
-        const colRect = $('#textCol').getBoundingClientRect();
-        $('#textCol').scrollTop += rect.top - colRect.top - 80;
-      }, 100);
+        firstEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 120);
     }
 
     // 右侧面板保持答案对比，不自动切换为块详情
   }
 
   function highlightBlock(idx) {
-    $$('.blk.on').forEach(el => {
-      el.classList.remove('on');
-      el.style.background = '';
-      el.style.borderLeftColor = '';
-    });
-    $$('.blk-num').forEach(el => {
-      el.style.boxShadow = '';
-    });
+    $$('.blk.on').forEach(el => el.classList.remove('on'));
     const target = $(`.blk[data-idx="${idx}"]`);
-    if (target) {
-      target.classList.add('on');
-      target.style.background = 'rgba(168,199,250,.15)';
-      target.style.borderLeftColor = 'var(--cyan)';
-      const num = target.querySelector('.blk-num');
-      if (num) num.style.boxShadow = '0 0 6px var(--cyan)';
-    }
+    if (target) target.classList.add('on');
     updatePanel(idx);
   }
 
   function resetHighlight() {
-    $$('.blk.on').forEach(el => {
-      el.classList.remove('on');
-      el.style.background = '';
-      el.style.borderLeftColor = '';
-    });
-    $$('.blk-num').forEach(el => {
-      el.style.boxShadow = '';
-    });
+    $$('.blk.on').forEach(el => el.classList.remove('on'));
     updatePanel(null);
   }
 

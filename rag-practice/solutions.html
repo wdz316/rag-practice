@@ -47,14 +47,19 @@
   .brand{display:flex;align-items:baseline;gap:12px;min-width:0}
   .brand b{font-size:18px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
   .brand span{font-size:14px;color:var(--faint);white-space:nowrap}
-  .nav{display:flex;gap:24px;margin-left:auto;align-items:center}
-  .nav a{font-size:16px;color:var(--muted);padding:4px 0;position:relative;white-space:nowrap}
-  .nav a:hover{color:var(--ink)}
-  .nav a.on{color:var(--ink)}
-  .nav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:3px;background:var(--accent)}
-  .top .go{background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:var(--r);
-    font-size:16px;font-weight:600;white-space:nowrap}
-  .top .go:hover{background:#C2D8FC}
+  .nav{display:flex;gap:2px;margin-left:auto;align-items:center;flex-wrap:wrap}
+  .nav a{font-size:14px;color:var(--muted);padding:6px 10px;border-radius:999px;
+    border:1px solid transparent;white-space:nowrap}
+  .nav a:hover{color:var(--ink);background:rgba(255,255,255,.05)}
+  .nav a.on{color:var(--accent);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
+  .pool{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted);
+    padding:6px 11px;border:1px solid rgba(255,255,255,.08);border-radius:999px;white-space:nowrap}
+  .pool i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+  .subnav{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap;padding:16px 0 0;
+    font-size:14px;color:var(--faint)}
+  .subnav span{color:var(--faint)}
+  .subnav a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+  .subnav a:hover{color:var(--ink)}
 
   main{max-width:1320px;margin:0 auto;padding:0 32px}
 
@@ -98,16 +103,6 @@
   .corpus figure b{display:block;font-size:clamp(28px,2.4vw,34px);font-weight:600;line-height:1.05;
     letter-spacing:-.03em;font-variant-numeric:tabular-nums}
   .corpus figure span{display:block;font-size:14px;color:var(--muted);margin-top:7px;line-height:1.5}
-
-  /* place band */
-  .place{margin-top:64px}
-  .place-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:4px;height:264px}
-  .place-grid figure{overflow:hidden;background:var(--field);border-radius:2px}
-  .place-grid img{width:100%;height:100%;object-fit:cover;display:block}
-  .place-foot{display:flex;gap:24px;align-items:baseline;margin-top:12px;flex-wrap:wrap}
-  .place-foot p{font-size:18px;line-height:1.5;color:var(--ink);max-width:52ch}
-  .place-foot span{margin-left:auto;font-size:14px;color:var(--faint)}
-  .place-foot a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 
   /* generic section */
   section{scroll-margin-top:84px}
@@ -313,7 +308,6 @@
   footer a:hover{color:var(--ink)}
   footer .mid{display:flex;gap:20px;margin:0 auto}
   footer .end{margin-left:auto}
-  footer .credit{width:100%;font-size:14px;color:var(--faint);line-height:1.7}
 
   /* motion */
   .js .rise{opacity:0;transform:translateY(18px);
@@ -347,9 +341,9 @@
     html{scroll-padding-top:116px}
     .top-in{padding:10px 18px;height:auto;flex-wrap:wrap;gap:8px 12px}
     .brand{flex:1 1 auto}
-    .top .go{margin-left:auto;padding:7px 10px;font-size:14px}
-    .nav{order:3;width:100%;margin-left:0;justify-content:space-between;gap:8px;overflow:visible}
-    .nav a{font-size:16px}
+    .pool{margin-left:auto;font-size:14px;padding:5px 10px}
+    .nav{order:3;width:100%;margin-left:0;justify-content:space-between;gap:2px;overflow:visible}
+    .nav a{font-size:14px;padding:5px 8px}
   }
   @media (max-width:860px){
     main{padding:0 18px}
@@ -357,11 +351,6 @@
     .hero-foot{flex-wrap:wrap;gap:18px}
     .hero-foot .btn{margin-left:0}
     .corpus-in{padding:26px 18px;grid-template-columns:1fr 1fr;gap:22px}
-    .place{margin-top:44px}
-    .place-grid{grid-template-columns:1fr 1fr;height:auto;gap:3px}
-    .place-grid figure{height:136px}
-    .place-grid figure:first-child{grid-column:1/-1;height:196px}
-    .place-foot span{margin-left:0}
     .sec{padding:64px 0 0}
     .route-row{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:13px 12px}
     .route-name{font-size:24px}
@@ -397,14 +386,14 @@
 <header class="top">
   <div class="top-in">
     <div class="brand"><b>RAG 方案地图</b><span>茅台 2024 年报 · 本地样例</span></div>
-    <nav class="nav" aria-label="页面章节">
-      <a href="#routes">路线</a>
-      <a href="#wizard">选型</a>
-      <a href="#params">参数</a>
-      <a href="#judge">判断</a>
-      <a href="#diagnose">诊断</a>
+    <nav class="nav" aria-label="站点导航">
+      <a class="on" href="solutions.html" aria-current="page">方案全景</a>
+      <a href="planner.html">方案设计</a>
+      <a href="chunks.html">全文切分</a>
+      <a href="viz.html">检索追踪</a>
+      <a href="brief.html">一页说明</a>
     </nav>
-    <a class="go" href="planner.html">方案工作台</a>
+    <div class="pool"><i></i>茅台 2024 年报 · 本地推理</div>
   </div>
 </header>
 
@@ -436,19 +425,14 @@
     </div>
   </section>
 
-  <section class="place" aria-label="这份年报来自哪里">
-    <div class="place-grid">
-      <figure><img src="assets/maotai-moutai-town-renhuai-city-zunyi-guizhou.jpg" width="1920" height="1080"
-        alt="茅台镇全景：山谷里的厂房、住宅和远处的山" decoding="async"></figure>
-      <figure><img src="assets/chishui-river-bank-in-maotai-moutai-town.jpg" width="1920" height="1080"
-        alt="赤水河流经茅台镇的一段河岸" loading="lazy" decoding="async"></figure>
-      <figure><img src="assets/streetview-of-maotai-moutai-town-renhuai-city.jpg" width="1920" height="1080"
-        alt="茅台镇街道，两侧是酒厂、店铺和上坡的路" loading="lazy" decoding="async"></figure>
-    </div>
-    <div class="place-foot">
-      <p>被切成 727 块的是数字，数字背后是这个镇、这条河和这一季的高粱。</p>
-    </div>
-  </section>
+  <nav class="subnav" aria-label="本页内容">
+    <span>本页</span>
+    <a href="#routes">路线</a>
+    <a href="#wizard">选型</a>
+    <a href="#params">参数</a>
+    <a href="#judge">判断</a>
+    <a href="#diagnose">诊断</a>
+  </nav>
 
   <section class="sec" id="routes" aria-labelledby="routesTitle">
     <div class="sec-head rise">
@@ -608,14 +592,12 @@
   <div class="foot">
     <span>基于茅台 2024 年报 · 本地推理</span>
     <span class="mid">
+      <a href="planner.html">方案设计</a>
       <a href="chunks.html">全文切分</a>
       <a href="viz.html">检索追踪</a>
       <a href="brief.html">一页说明</a>
     </span>
     <span class="end">2026 · 不保存原文</span>
-    <p class="credit">照片：Wahsaw，CC0，via Wikimedia Commons（<a href="https://commons.wikimedia.org/wiki/File:Maotai(Moutai)_Town,_Renhuai_City,_Zunyi,_Guizhou.jpg" target="_blank" rel="noopener">镇</a> ·
-      <a href="https://commons.wikimedia.org/wiki/File:Chishui_River_Bank_in_Maotai(Moutai)_Town,_Renhuai_City,_Zunyi,_Guizhou.jpg" target="_blank" rel="noopener">河</a> ·
-      <a href="https://commons.wikimedia.org/wiki/File:Streetview_of_Maotai(Moutai)_Town,_Renhuai_City,_Zunyi,_Guizhou.jpg" target="_blank" rel="noopener">街</a>）</p>
   </div>
 </footer>
 
