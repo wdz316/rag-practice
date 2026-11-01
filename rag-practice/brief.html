@@ -36,10 +36,11 @@
     border-bottom:1px dotted var(--line);
   }
   .printlink:hover{color:var(--red); border-color:var(--red)}
-  .site-links{display:inline-flex;align-items:baseline;gap:9px;margin-right:8px}
-  .site-links a{color:var(--mute);text-decoration:none;border-bottom:1px solid transparent}
-  .site-links a:hover{color:var(--ink)}
-  .site-links a.on{color:var(--red);border-bottom-color:var(--red)}
+  .site-links{display:inline-flex;align-items:center;gap:2px;margin-right:8px;flex-wrap:wrap;vertical-align:middle}
+  .site-links a{color:var(--mute);text-decoration:none;padding:3px 8px;border-radius:999px;
+    border:1px solid transparent}
+  .site-links a:hover{color:var(--ink);background:rgba(0,0,0,.045)}
+  .site-links a.on{color:var(--red);border-color:rgba(179,39,45,.35);background:rgba(179,39,45,.06)}
 
   header{padding-top:14px; position:relative}
   h1{
@@ -156,7 +157,6 @@
       <span class="site-links no-print">
         <a href="solutions.html">方案全景</a>
         <a href="planner.html">方案设计</a>
-        <a href="chunks.html">全文切分</a>
         <a href="viz.html">检索追踪</a>
         <a class="on" href="brief.html" aria-current="page">一页说明</a>
       </span>

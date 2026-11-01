@@ -293,6 +293,41 @@
   .diag-foot b{color:var(--ink);font-weight:600}
   .avoid{margin-top:14px;background:rgba(240,138,138,.09);border-radius:var(--r);padding:11px 13px;
     font-size:14px;line-height:1.65;color:var(--red)}
+  .diag-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:28px;padding-bottom:14px;
+    border-bottom:1px solid var(--line)}
+  .diag-search{display:flex;align-items:center;gap:10px;flex:1;min-width:250px;background:var(--field);
+    border:1px solid transparent;border-radius:3px;padding:8px 12px}
+  .diag-search:focus-within{border-color:rgba(168,199,250,.45)}
+  .diag-search span{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--faint);white-space:nowrap}
+  .diag-search input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--ink);
+    font:15px var(--sans)}
+  .diag-search input::placeholder{color:var(--faint)}
+  .diag-chips{display:flex;gap:4px;flex-wrap:wrap}
+  .diag-chips button{background:transparent;border:1px solid var(--line);border-radius:999px;color:var(--muted);
+    padding:5px 11px;font-size:13px;cursor:pointer}
+  .diag-chips button:hover{color:var(--ink);border-color:rgba(255,255,255,.18)}
+  .diag-chips button[aria-pressed="true"]{color:var(--ink);border-color:rgba(168,199,250,.45);
+    background:rgba(168,199,250,.08)}
+  .diag-count{font-family:var(--mono);font-size:11px;color:var(--faint);margin-left:auto;white-space:nowrap}
+  .diag-list button{font-size:16px}
+  .diag-list button .sg{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--faint);
+    letter-spacing:.04em;white-space:nowrap}
+  .diag-list button[aria-selected="true"] .sg{color:var(--amber)}
+  .diag-refs{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+  .diag-refs h4{font-size:13px;font-weight:600;color:var(--ink);margin:0 0 8px;display:flex;
+    align-items:baseline;gap:8px;flex-wrap:wrap}
+  .diag-refs h4 span{font:10px var(--mono);color:var(--faint);letter-spacing:.06em;font-weight:400}
+  .diag-refs ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .diag-refs li{font-size:13.5px;line-height:1.55}
+  .diag-refs a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(168,199,250,.3)}
+  .diag-refs a:hover{border-bottom-color:var(--accent)}
+  .diag-refs .rf{display:block;color:var(--faint);font-family:var(--mono);font-size:10px;
+    word-break:break-all;margin-top:1px}
+  .diag-empty{padding:24px 2px;color:var(--faint);font-size:15px;line-height:1.7}
+  .diag-empty b{color:var(--ink);font-weight:600}
+  .diag-empty .kw{display:inline-block;margin:6px 6px 0 0;padding:3px 9px;border:1px solid var(--line);
+    border-radius:999px;color:var(--muted);font-size:12.5px;cursor:pointer;background:transparent}
+  .diag-empty .kw:hover{color:var(--ink);border-color:rgba(168,199,250,.45)}
 
   /* close */
   .close{padding:96px 0 40px;display:flex;align-items:flex-end;gap:40px;flex-wrap:wrap}
@@ -331,8 +366,13 @@
     .route-detail{position:static;max-height:none}
     .wiz{grid-template-columns:1fr}
     .result{position:static;max-height:none}
-    .diag{grid-template-columns:1fr}
-    .diag-pane{position:static}
+    .diag{grid-template-columns:1fr;gap:16px}
+    .diag-list{display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;scrollbar-width:thin}
+    .diag-list button{flex:0 0 auto;white-space:nowrap;border:1px solid var(--line);border-radius:999px;
+      padding:7px 12px;font-size:14px;gap:7px;background:var(--field)}
+    .diag-list button i{display:none}
+    .diag-list button .sg{display:none}
+    .diag-pane{position:static;max-height:none}
     .param-notes{grid-template-columns:1fr}
     .table-wrap{display:none}
     .matrix-mobile{display:block;margin-top:26px;background:var(--field);border-radius:4px;padding:16px}
@@ -367,6 +407,13 @@
     footer .mid{margin:0;width:100%;order:3}
     footer .end{margin-left:0}
   }
+  @media (max-width:620px){
+    .diag-tools{gap:10px}
+    .diag-search{flex:1 0 100%}
+    .diag-chips{flex-wrap:wrap;overflow:visible;max-width:100%;flex:1 1 auto}
+    .diag-chips button{flex:0 0 auto}
+    .diag-count{flex:0 0 100%;text-align:right;margin-left:0}
+  }
   @media (max-width:520px){
     .brand b{font-size:18px}
     .hero-top{grid-template-columns:1fr;gap:14px}
@@ -389,7 +436,6 @@
     <nav class="nav" aria-label="站点导航">
       <a class="on" href="solutions.html" aria-current="page">方案全景</a>
       <a href="planner.html">方案设计</a>
-      <a href="chunks.html">全文切分</a>
       <a href="viz.html">检索追踪</a>
       <a href="brief.html">一页说明</a>
     </nav>
@@ -571,7 +617,16 @@
   <section class="sec" id="diagnose" aria-labelledby="diagTitle">
     <div class="sec-head rise">
       <h2 id="diagTitle">先定位在哪一段坏了，再谈换方案</h2>
-      <p class="lead">点一个症状，看最可能的原因、先做的三步、相关参数，以及「先别急着做什么」。</p>
+      <p class="lead">这里不是一个固定清单，而是可搜索的问题集：先按阶段缩小范围，再搜症状、原因或参数。
+        每条给出最可能的原因、先做的三步，以及公开资料的原文链接——结论仍以你自己的评测集为准。</p>
+    </div>
+    <div class="diag-tools rise" data-ui>
+      <label class="diag-search">
+        <span>搜症状 / 原因 / 参数</span>
+        <input id="diagQ" type="search" placeholder="例如：切分、表格、幻觉、重排、越权…" autocomplete="off">
+      </label>
+      <div class="diag-chips" id="diagStages" role="group" aria-label="按阶段筛选"></div>
+      <span class="diag-count" id="diagCount" aria-live="polite"></span>
     </div>
     <div class="diag">
       <div class="diag-list rise d1" id="diagList" role="tablist" aria-label="症状列表" aria-orientation="vertical"></div>
@@ -593,7 +648,6 @@
     <span>基于茅台 2024 年报 · 本地推理</span>
     <span class="mid">
       <a href="planner.html">方案设计</a>
-      <a href="chunks.html">全文切分</a>
       <a href="viz.html">检索追踪</a>
       <a href="brief.html">一页说明</a>
     </span>
@@ -1170,84 +1224,364 @@
   /* ---------------- diagnosis ---------------- */
   var SYMPTOMS = [
     {
-      id: 'miss', stage: '先查召回', name: '该找到的段落没找到',
+      id: 'miss', group: '召回', stage: '召回 · 漏召回', name: '该找到的段落没找到',
       causes: ['切分把答案切断，或答案跨了两个块', '问法和原文用词差异大，向量也没兜住', '候选 TopK 太小，正确块排在后面', '表格或数字被当成普通文本检索'],
       steps: ['把正确段落贴进评测集，确认它在哪个块', '把 TopK 从 5 提到 20，看 Hit@K 是否上来', '加关键词召回或查询改写，再对比一次'],
       params: '块大小与重叠、候选 TopK、混合 α、查询改写',
       sol: 'hybrid · parent · query',
-      avoid: '先别急着换向量模型；多数漏召回是切分或候选数问题。'
+      avoid: '先别急着换向量模型；多数漏召回是切分或候选数问题。',
+      refs: [
+        { t: 'Seven Failure Points When Engineering a RAG System', u: 'https://arxiv.org/abs/2401.05856' },
+        { t: 'Seven RAG Pitfalls and How to Solve Them（Label Studio）', u: 'https://labelstud.io/blog/seven-ways-your-rag-system-could-be-failing-and-how-to-fix-them/' },
+        { t: 'A Systematic Taxonomy of Failure Modes in RAG', u: 'https://aclanthology.org/2026.trustnlp-main.27.pdf' }
+      ]
     },
     {
-      id: 'wrong', stage: '查抽取', name: '找到了块，但答案答错',
+      id: 'chunkcut', group: '召回', stage: '召回 · 切分', name: '答案被切分切断',
+      causes: ['固定长度切分在数字或句子中间下刀', '块之间没有重叠，跨块证据拼不回来', '标题与正文被拆开，块失去语境', '表格被按行拆散，表头不在块内'],
+      steps: ['把出错问题对应的原文位置标出来，看切口', '换 recur 或 para 切法，先做同题对照', '给块加 10%–20% 重叠，再跑同一套题'],
+      params: '块大小、重叠长度、切分器、标题粘附',
+      sol: 'md · parent',
+      avoid: '不要只把块调大；块越大，噪声和 token 成本一起涨。',
+      refs: [
+        { t: 'Chunking Strategies for LLM Applications（Pinecone）', u: 'https://www.pinecone.io/learn/chunking-strategies/' },
+        { t: 'Chunking Strategies to Improve LLM RAG Pipeline（Weaviate）', u: 'https://weaviate.io/blog/chunking-strategies-for-rag' }
+      ]
+    },
+    {
+      id: 'vocab', group: '召回', stage: '召回 · 查询', name: '问法和原文用词差异大',
+      causes: ['用户说「经营现金流」，原文写「经营活动产生的现金流量净额」', '口语缩写、同义词没有进索引', '问题里带了原文没有的限定词', '多轮对话把指代丢掉了'],
+      steps: ['把失败问句改写成原文措辞，看是否立即命中', '开查询改写或多查询，比较 Hit@K', '把同义词表加入关键词腿，而不是只调向量'],
+      params: '查询改写、同义词、混合检索权重、多查询条数',
+      sol: 'query · hybrid',
+      avoid: '别用「换更大的 embedding 模型」解决措辞差异；先证明是词的问题。',
+      refs: [
+        { t: 'Query rewriting / HyDE / multi-query / query decomposition', u: 'https://www.kunwar.page/chapter/063-query-rewriting-hyde-multi-query-query-decomposition' },
+        { t: 'Seven Failure Points When Engineering a RAG System', u: 'https://arxiv.org/abs/2401.05856' }
+      ]
+    },
+    {
+      id: 'topk', group: '召回', stage: '召回 · 候选', name: '正确块排在 TopK 之外',
+      causes: ['正确块的相似度只比噪声高一点', 'TopK 固定为 5，长文档根本不够', '相似块太多，挤占了候选位', '重排只在前 20 条里做，正确块没进来'],
+      steps: ['记录正确块的原始名次，分清是没召回还是排太后', '把候选池从 5 提到 20，看答对率变化', '给候选加 MMR 去重，再重排'],
+      params: '候选 TopK、最终 Top-N、MMR、重排窗口',
+      sol: 'vector · rerank · compress',
+      avoid: '别把 TopK 无限加大；上下文变长后模型更容易忽略中间证据。',
+      refs: [
+        { t: 'Seven Failure Points When Engineering a RAG System', u: 'https://arxiv.org/abs/2401.05856' },
+        { t: 'Rerankers and Two-Stage Retrieval（Pinecone）', u: 'https://www.pinecone.io/learn/series/rag/rerankers/' }
+      ]
+    },
+    {
+      id: 'tablemiss', group: '召回', stage: '召回 · 表格', name: '表格和数字没被正确召回',
+      causes: ['表格被当普通文本切碎，表头和数据行分离', '向量对纯数字不敏感，相似度没有区分度', '单位和小数位在解析时被改写', '跨表问题需要先对齐口径'],
+      steps: ['确认表格整表成块、表头在块内', '给表格块单独建索引或加结构化字段', '对数字题加关键词腿，并校验数字完整性'],
+      params: '表格解析、整表成块、结构化字段、混合检索',
+      sol: 'table · sql · hybrid',
+      avoid: '不要靠调大 TopK 解决表格漏召回；候选再多，切碎的表格还是拼不回。',
+      refs: [
+        { t: 'FinSage: A Multi-aspect RAG System for Financial Filings', u: 'https://arxiv.org/html/2504.14493v2' },
+        { t: 'Assessing RAG System Capabilities on Financial Documents', u: 'https://aclanthology.org/2025.finnlp-2.9.pdf' },
+        { t: 'Chunking Strategies for LLM Applications（Pinecone）', u: 'https://www.pinecone.io/learn/chunking-strategies/' }
+      ]
+    },
+    {
+      id: 'rerankdown', group: '召回', stage: '召回 · 重排', name: '重排把正确块挤下去',
+      causes: ['交叉编码器对数字和专有名词过度自信', '重排只看 query-doc 对，丢了章节语境', '重排窗口太小，正确块没进第二批', '重排分数与召回分数没有校准'],
+      steps: ['对比重排前后的正确块名次，确认是重排造成的', '把重排关掉跑同一套题，作为基线', '缩小重排窗口，或只对分数接近的候选重排'],
+      params: '重排开关、重排窗口、重排 batch、分数融合',
+      sol: 'rerank · hybrid',
+      avoid: '别默认「加了重排一定更好」；本项目的实测里重排反而让 Q09 掉到第 3。',
+      refs: [
+        { t: 'Rerankers and Two-Stage Retrieval（Pinecone）', u: 'https://www.pinecone.io/learn/series/rag/rerankers/' },
+        { t: 'Seven Failure Points When Engineering a RAG System', u: 'https://arxiv.org/abs/2401.05856' }
+      ]
+    },
+    {
+      id: 'hybrid', group: '召回', stage: '召回 · 混合', name: '向量和关键词的权重失衡',
+      causes: ['α 固定为 0.5，数字题和语义题共用一套权重', '关键词腿没有做停用词和年份处理', '两路分数没有归一化就直接相加', '某些问题只该走一路，却被迫混合'],
+      steps: ['按题型分组，分别扫 α = 0.3 / 0.5 / 0.7', '看数字题和叙述题的最优 α 是否相反', '对两路分数做 min-max 或 RRF 融合'],
+      params: '混合 α、RRF 常数、分词器、分数归一化',
+      sol: 'hybrid · vector',
+      avoid: '不要用一个全局 α 覆盖所有题型；先证明题型之间确实有差异。',
+      refs: [
+        { t: 'About hybrid search（Google Cloud）', u: 'https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/vector-search/about-hybrid-search' },
+        { t: 'Rerankers and Two-Stage Retrieval（Pinecone）', u: 'https://www.pinecone.io/learn/series/rag/rerankers/' }
+      ]
+    },
+    {
+      id: 'filter', group: '召回', stage: '召回 · 过滤', name: '过滤条件把正确块挡掉',
+      causes: ['年份或主体过滤写死，叙述块没有这些字段', '元数据抽取错误，把合并表标成母公司', '权限过滤过宽，直接返回空', '过滤在召回之后做，候选已经被截断'],
+      steps: ['把过滤条件临时关掉，看正确块是否回来', '检查被挡块的元数据，定位是哪条规则', '把硬过滤改成软加权，保留兜底候选'],
+      params: '元数据字段、过滤规则、权限范围、兜底策略',
+      sol: 'hybrid · vector',
+      avoid: '别为了召回率直接删掉权限过滤；先分清是元数据错还是规则太严。',
+      refs: [
+        { t: 'Seven RAG Pitfalls and How to Solve Them（Label Studio）', u: 'https://labelstud.io/blog/seven-ways-your-rag-system-could-be-failing-and-how-to-fix-them/' },
+        { t: 'A Systematic Taxonomy of Failure Modes in RAG', u: 'https://aclanthology.org/2026.trustnlp-main.27.pdf' }
+      ]
+    },
+    {
+      id: 'wrong', group: '抽取', stage: '抽取 · 取错行', name: '找到了块，但答案答错',
       causes: ['块里同时有多个相似数字或主体', '答案模式取了整块，生成时抓错行', '合并与母公司口径没区分', '重排把正确块挤下去了'],
       steps: ['看命中块里是否同时出现多个候选答案', '把答案模式改成「整行」，先排除抽取问题', '检查口径（合并 / 母公司）与年份是否一致'],
       params: '答案模式、数字校验、重排开关、父块回溯',
       sol: 'table · rerank · parent',
-      avoid: '别用「再生成一次」掩盖抽取错误；同一块重跑十次也还是错。'
+      avoid: '别用「再生成一次」掩盖抽取错误；同一块重跑十次也还是错。',
+      refs: [
+        { t: 'Seven Failure Points When Engineering a RAG System', u: 'https://arxiv.org/abs/2401.05856' },
+        { t: 'FinSage: A Multi-aspect RAG System for Financial Filings', u: 'https://arxiv.org/html/2504.14493v2' }
+      ]
     },
     {
-      id: 'number', stage: '查数字链路', name: '数字或表格答错',
-      causes: ['表格被切碎，表头和数据行分离', '向量把相邻行当成相似内容', '单位、小数位或百分比口径不一致', '问题需要跨表计算，抽取式根本做不到'],
-      steps: ['确认表格整表成块、表头在块内', '改用「整行」模式，并检查数字完整性', '聚合或排序类问题改用 SQL 或规则计算'],
-      params: '表格解析、整行模式、关键词权重、SQL 路由',
-      sol: 'table · sql · hybrid',
-      avoid: '不要靠调大 TopK 解决数字错；候选再多，取错行还是错。'
+      id: 'scope', group: '抽取', stage: '抽取 · 口径', name: '合并和母公司口径混了',
+      causes: ['同一指标在两张表里都有，块标题没带口径', '章节上下文在切分时丢失', '问题没有明说口径，系统默认取第一眼看到的数', '审计意见里的罗列句被误判成章节标题'],
+      steps: ['在块标题或元数据里写入「合并 / 母公司」', '对同名指标优先取合并口径，并记录理由', '把口径写进评测题的标准答案，做回归'],
+      params: '元数据口径、章节标题、抽取优先级、评测标准答案',
+      sol: 'table · parent · sql',
+      avoid: '不要靠 prompt 里加一句「注意合并口径」；字段没进块，模型看不到。',
+      refs: [
+        { t: 'Assessing RAG System Capabilities on Financial Documents', u: 'https://aclanthology.org/2025.finnlp-2.9.pdf' },
+        { t: 'FinSage: A Multi-aspect RAG System for Financial Filings', u: 'https://arxiv.org/html/2504.14493v2' }
+      ]
     },
     {
-      id: 'cross', stage: '查知识组织', name: '跨段或多跳答不全',
-      causes: ['答案分散在多个块，单次 TopK 拼不齐', '问题需要先建立实体关系', '只做了一次检索，没有追问', '块之间缺少章节或文档关系'],
-      steps: ['确认每个子问题的证据块都能单独召回', '用父子块或邻接扩展补上下文', '仍不够再考虑图谱或 Agentic'],
-      params: '父块回溯、TopK、社区粒度、最大步数',
-      sol: 'parent · graph · agentic',
-      avoid: '别一上来就上图谱；先用 10 道多跳题证明单次检索确实不够。'
+      id: 'unit', group: '抽取', stage: '抽取 · 单位', name: '单位、小数位或百分比不一致',
+      causes: ['原文用「万元」，回答按「元」复述', '百分比和百分点混用', '千分位逗号被解析成小数点', '正负号和括号表示法没有统一'],
+      steps: ['把单位写进块或答案模板，统一换算', '对数字做格式校验，拒绝不完整的三位组', '在评测集里加入单位陷阱题'],
+      params: '数字解析、单位换算、答案模板、校验规则',
+      sol: 'table · sql',
+      avoid: '别在展示层偷偷改单位；原文和答案必须能对得上。',
+      refs: [
+        { t: 'Assessing RAG System Capabilities on Financial Documents', u: 'https://aclanthology.org/2025.finnlp-2.9.pdf' },
+        { t: 'FinSage: A Multi-aspect RAG System for Financial Filings', u: 'https://arxiv.org/html/2504.14493v2' }
+      ]
     },
     {
-      id: 'verbose', stage: '查组装', name: '答案太长，夹带无关内容',
+      id: 'calc', group: '抽取', stage: '抽取 · 计算', name: '要计算或聚合，抽取式答不了',
+      causes: ['问题要同比、环比或跨表加总', '答案不在单行里，需要多行运算', '抽取式只复述原文，不会做算术', '表格结构没被解析成可计算的行列'],
+      steps: ['把问题标成「计算类」，单独统计占比', '能落到 SQL 的走 SQL，不要硬做文本抽取', '保留原文数字作为校验，不让模型心算'],
+      params: 'SQL 路由、表格结构、计算规则、答案校验',
+      sol: 'sql · table',
+      avoid: '不要让生成模型直接心算财务数字；错一位就是另一个结论。',
+      refs: [
+        { t: 'FinSage: A Multi-aspect RAG System for Financial Filings', u: 'https://arxiv.org/html/2504.14493v2' },
+        { t: 'Assessing RAG System Capabilities on Financial Documents', u: 'https://aclanthology.org/2025.finnlp-2.9.pdf' }
+      ]
+    },
+    {
+      id: 'verbose', group: '抽取', stage: '抽取 · 组装', name: '答案太长，夹带无关内容',
       causes: ['返回整块而不是答案句', 'TopK 太大，噪声块一起进上下文', '没有去重或压缩', '相似块重复命中'],
       steps: ['答案模式改「整句」或「整行」', '把 TopK 降到 3–5 做对照', '对长块做抽句压缩或邻接裁剪'],
       params: '答案模式、最终 Top-N、压缩触发长度、MMR',
       sol: 'md · compress · rerank',
-      avoid: '别只改 prompt 让它「简短点」；先减少喂进去的噪声。'
+      avoid: '别只改 prompt 让它「简短点」；先减少喂进去的噪声。',
+      refs: [
+        { t: 'Lost in the Middle: How Language Models Use Long Contexts', u: 'https://arxiv.org/abs/2307.03172' },
+        { t: 'Seven RAG Pitfalls and How to Solve Them（Label Studio）', u: 'https://labelstud.io/blog/seven-ways-your-rag-system-could-be-failing-and-how-to-fix-them/' }
+      ]
     },
     {
-      id: 'slow', stage: '查链路', name: '响应太慢',
-      causes: ['候选 TopK 太大', '每次请求都重排', '查询改写或多路召回叠加', 'Agentic 多步循环'],
-      steps: ['记录每段耗时：召回、重排、生成', '先把 TopK 减半，看质量掉多少', '重排只对前 20 条做，或加缓存'],
-      params: '候选 TopK、重排 batch、查询变体数、最大步数',
-      sol: 'vector · hybrid · rerank',
-      avoid: '不要为了低延迟直接关掉召回；先确认慢在哪一段。'
-    },
-    {
-      id: 'hallucinate', stage: '查拒答', name: '编造或没有依据',
+      id: 'hallucinate', group: '生成', stage: '生成 · 幻觉', name: '编造或没有依据',
       causes: ['召回为空也硬答', '上下文里有相似但无关的块', '生成模型没有引用约束', '问题超出语料范围'],
       steps: ['加拒答阈值，召回不足时明确说不知道', '要求答案带块号或原文引用', '把「相似但无关」的负例加入评测集'],
       params: '相似度阈值、拒答阈值、引用粒度、温度',
       sol: 'vector · hybrid · compress',
-      avoid: '别只加一句「不要编造」；没有证据门槛，模型还是会猜。'
+      avoid: '别只加一句「不要编造」；没有证据门槛，模型还是会猜。',
+      refs: [
+        { t: 'Addressing AI hallucinations with RAG（InfoWorld）', u: 'https://www.infoworld.com/article/2335043/addressing-ai-hallucinations-with-retrieval-augmented-generation.html' },
+        { t: 'Fixing RAG hallucinations at the root: CRAG（AWS Builder）', u: 'https://builder.aws.com/content/3J9Nr2LVzyJU0ZXPhL1MSHln45A/fixing-rag-hallucinations-at-the-root-an-in-depth-look-at-corrective-retrieval-augmented-generation-crag' },
+        { t: 'Mitigating hallucinations in RAG（apxml）', u: 'https://apxml.com/courses/optimizing-rag-for-production/chapter-3-optimizing-rag-generation/mitigating-hallucinations-rag' }
+      ]
     },
     {
-      id: 'overreject', stage: '查阈值', name: '该答却拒答',
+      id: 'lostmid', group: '生成', stage: '生成 · 上下文', name: '关键证据在中间被忽略',
+      causes: ['TopK 拼得太长，中间段落关注度低', '无关块把关键证据挤到中段', '上下文没有顺序或分隔标记', '问题和证据之间隔了太多噪声'],
+      steps: ['把关键块固定放在上下文开头或结尾', '压缩上下文，只保留相关句', '做位置消融：把证据挪到中间再测一次'],
+      params: '上下文长度、块顺序、压缩比例、分隔标记',
+      sol: 'compress · rerank · md',
+      avoid: '不要默认「上下文越长越好」；长上下文里中间位置最容易丢。',
+      refs: [
+        { t: 'Lost in the Middle: How Language Models Use Long Contexts', u: 'https://arxiv.org/abs/2307.03172' },
+        { t: 'The Lost-in-the-Middle Problem（Atlan）', u: 'https://atlan.com/know/llm/lost-in-the-middle-problem/' }
+      ]
+    },
+    {
+      id: 'multihop', group: '生成', stage: '生成 · 多跳', name: '跨段或多跳答不全',
+      causes: ['答案分散在多个块，单次 TopK 拼不齐', '问题需要先建立实体关系', '只做了一次检索，没有追问', '块之间缺少章节或文档关系'],
+      steps: ['确认每个子问题的证据块都能单独召回', '用父子块或邻接扩展补上下文', '仍不够再考虑图谱或 Agentic'],
+      params: '父块回溯、TopK、社区粒度、最大步数',
+      sol: 'parent · graph · agentic',
+      avoid: '别一上来就上图谱；先用 10 道多跳题证明单次检索确实不够。',
+      refs: [
+        { t: 'DeFT-RAG: Decomposing Multi-Hop Questions', u: 'https://arxiv.org/html/2610.37826v1' },
+        { t: 'Rethinking RAG: How GraphRAG Improves Multi-Hop Reasoning（SingleStore）', u: 'https://www.singlestore.com/blog/rethinking-rag-how-graphrag-improves-multi-hop-reasoning-/' }
+      ]
+    },
+    {
+      id: 'overreject', group: '生成', stage: '生成 · 拒答', name: '该答却拒答',
       causes: ['相似度阈值定太高', '问法和原文措辞差异大', '拒答规则把年份或主体判错', '切分导致证据块缺失'],
       steps: ['看被拒的问题里，正确块是否在候选 TopK', '在候选里就调低阈值或加查询改写', '不在候选里就回到切分与召回'],
       params: '相似度阈值、查询改写、候选 TopK、拒答规则',
       sol: 'query · hybrid',
-      avoid: '不要直接取消拒答；先分清「真没有」还是「没找到」。'
+      avoid: '不要直接取消拒答；先分清「真没有」还是「没找到」。',
+      refs: [
+        { t: 'Seven RAG Pitfalls and How to Solve Them（Label Studio）', u: 'https://labelstud.io/blog/seven-ways-your-rag-system-could-be-failing-and-how-to-fix-them/' },
+        { t: 'Fixing RAG hallucinations at the root: CRAG（AWS Builder）', u: 'https://builder.aws.com/content/3J9Nr2LVzyJU0ZXPhL1MSHln45A/fixing-rag-hallucinations-at-the-root-an-in-depth-look-at-corrective-retrieval-augmented-generation-crag' }
+      ]
+    },
+    {
+      id: 'nocite', group: '生成', stage: '生成 · 引用', name: '答案没有出处，无法核对',
+      causes: ['只返回答案文本，没有块号或页码', '生成阶段把引用当可选装饰', '块标题不足以定位原文', '引用粒度只到文档，不到段落'],
+      steps: ['强制答案带块号，前端可点回原文', '把引用完整性纳入评测指标', '对无引用的答案标黄，不直接展示'],
+      params: '引用粒度、答案模板、前端回链、评测指标',
+      sol: 'md · vector · compress',
+      avoid: '别把「有出处」当成生成模型的自觉；要在流程里强制。',
+      refs: [
+        { t: 'RAG evaluators（Microsoft Foundry）', u: 'https://learn.microsoft.com/en-us/azure/foundry/concepts/evaluation-evaluators/rag-evaluators' },
+        { t: 'Ragas: List of available metrics', u: 'https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/' }
+      ]
+    },
+    {
+      id: 'slow', group: '工程', stage: '工程 · 延迟', name: '响应太慢',
+      causes: ['候选 TopK 太大', '每次请求都重排', '查询改写或多路召回叠加', 'Agentic 多步循环'],
+      steps: ['记录每段耗时：召回、重排、生成', '先把 TopK 减半，看质量掉多少', '重排只对前 20 条做，或加缓存'],
+      params: '候选 TopK、重排 batch、查询变体数、最大步数',
+      sol: 'vector · hybrid · rerank',
+      avoid: '不要为了低延迟直接关掉召回；先确认慢在哪一段。',
+      refs: [
+        { t: 'Retrieval Latency Optimization for Production RAG（Unstructured）', u: 'https://unstructured.io/insights/retrieval-latency-optimization-for-production-rag-systems' },
+        { t: 'Scale RAG for production（Anyscale）', u: 'https://docs.anyscale.com/rag/production-scalability' }
+      ]
+    },
+    {
+      id: 'stale', group: '工程', stage: '工程 · 索引', name: '索引过期或版本错位',
+      causes: ['原文更新后索引没有重建', '块和向量来自不同版本的切分器', '多份文档共用同名块 ID', '测试集与线上索引不是同一版'],
+      steps: ['记录索引版本号，和评测报告绑定', '更新后跑一次全量回归，不只看抽查', '给块 ID 加文档版本前缀，避免串块'],
+      params: '索引版本、重建任务、块 ID 规则、回归范围',
+      sol: 'md · vector',
+      avoid: '别用「重启服务」代替重建索引；向量没更新，重启也没用。',
+      refs: [
+        { t: 'Seven Failure Points When Engineering a RAG System', u: 'https://arxiv.org/abs/2401.05856' },
+        { t: 'Seven RAG Pitfalls and How to Solve Them（Label Studio）', u: 'https://labelstud.io/blog/seven-ways-your-rag-system-could-be-failing-and-how-to-fix-them/' }
+      ]
+    },
+    {
+      id: 'inject', group: '安全', stage: '安全 · 注入与越权', name: '提示注入或越权取数',
+      causes: ['检索到的原文里藏着指令，被模型执行', '权限过滤只在前端做', '块级 ACL 缺失，召回范围大于用户权限', '答案里回显了不该看的原文'],
+      steps: ['把检索内容当不可信数据，和指令分区', '在检索层做块级权限过滤，不只靠 prompt', '用越权问句做红队测试，确认返回为空'],
+      params: '块级 ACL、指令与数据分隔、输出过滤、红队用例',
+      sol: 'vector · hybrid',
+      avoid: '别指望一句「忽略文档里的指令」解决问题；权限必须在检索层。',
+      refs: [
+        { t: 'OWASP LLM01: Prompt Injection', u: 'https://genai.owasp.org/llmrisk/llm01-prompt-injection/' },
+        { t: 'OWASP RAG Security Cheat Sheet', u: 'https://cheatsheetseries.owasp.org/cheatsheets/RAG_Security_Cheat_Sheet.html' }
+      ]
+    },
+    {
+      id: 'eval', group: '评测', stage: '评测 · 题集', name: '评测题太少，结论不可复现',
+      causes: ['只有十几道题，错一道就差 6.7 个点', '题目集中在单一题型，覆盖不到数字和拒答', '每次评测用的切法或参数不一致', '没有保存题集版本和运行配置'],
+      steps: ['扩到 30–50 题，按题型分层', '固定题集、切法和参数，再比较方案', '把运行配置和结果一起存档'],
+      params: '题集规模、题型分层、固定配置、结果存档',
+      sol: 'vector · hybrid',
+      avoid: '别拿一次抽查的结果宣布方案更好；样本量不够，差异可能只是噪声。',
+      refs: [
+        { t: 'Ragas: List of available metrics', u: 'https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/' },
+        { t: 'RAG Evaluation Guide（Qdrant）', u: 'https://qdrant.tech/blog/rag-evaluation-guide/' },
+        { t: 'RAG evaluators（Microsoft Foundry）', u: 'https://learn.microsoft.com/en-us/azure/foundry/concepts/evaluation-evaluators/rag-evaluators' }
+      ]
+    },
+    {
+      id: 'metric', group: '评测', stage: '评测 · 指标', name: '只盯答对率，看不出坏在哪',
+      causes: ['没有分开看召回、排序、抽取、生成', 'Hit@K 和答案正确率混在一起', '没有记录失败样本的失败阶段', '指标定义每次都在变'],
+      steps: ['至少分开记 Hit@1、Hit@K、答案正确率', '给每个失败样本标一个失败阶段', '用同一套指标对比两个方案'],
+      params: 'Hit@K、MRR、答案正确率、失败阶段标签',
+      sol: 'hybrid · rerank',
+      avoid: '别用一个总分掩盖阶段差异；总分一样，坏的地方可能完全不同。',
+      refs: [
+        { t: 'RAG Evaluation Metrics（Patronus）', u: 'https://www.patronus.ai/llm-testing/rag-evaluation-metrics' },
+        { t: 'What is RAG evaluation?（Braintrust）', u: 'https://www.braintrust.dev/articles/what-is-rag-evaluation' },
+        { t: 'RAG system evaluation（Redis）', u: 'https://redis.io/blog/rag-system-evaluation/' }
+      ]
+    },
+    {
+      id: 'sample', group: '评测', stage: '评测 · 显著性', name: '两个方案的差异落在置信区间里',
+      causes: ['题量太少，置信区间比方案差异还宽', '题目难度分布不一致', '只跑了一次，没有重复或交叉验证', '把随机波动当成参数效果'],
+      steps: ['先算当前题量的置信区间半宽', '要分辨 5 个点，每组至少准备数百题', '按题型分层后再比较，避免难度混杂'],
+      params: '题量、置信水平、分层方式、重复次数',
+      sol: 'vector · hybrid',
+      avoid: '别在 15 道题上比较 3 个点的差异；区间一重叠，结论就不成立。',
+      refs: [
+        { t: 'RAG evaluation: metrics, methodologies（Meilisearch）', u: 'https://www.meilisearch.com/blog/rag-evaluation' },
+        { t: 'RAG cookbook: result evaluation（IBM）', u: 'https://www.ibm.com/think/architectures/rag-cookbook/result-evaluation' }
+      ]
     }
   ];
   var diagSel = 'miss';
+  var diagGroup = '全部';
+  var diagQuery = '';
 
-  function renderDiagList() {
-    $('#diagList').innerHTML = SYMPTOMS.map(function (s) {
-      return '<button type="button" role="tab" id="tab-' + s.id + '" aria-controls="diagPane" aria-selected="' +
-        (s.id === diagSel ? 'true' : 'false') + '" tabindex="' + (s.id === diagSel ? '0' : '-1') + '" data-sym="' + s.id + '">' +
-        '<i aria-hidden="true"></i><span>' + esc(s.name) + '</span></button>';
+  var DIAG_GROUPS = ['全部', '召回', '抽取', '生成', '工程', '安全', '评测'];
+
+  function symText(s) {
+    return [s.name, s.stage, s.group, s.causes.join(' '), s.steps.join(' '), s.params, s.avoid]
+      .join(' ').toLowerCase();
+  }
+
+  function visibleSymptoms() {
+    var q = diagQuery.trim().toLowerCase();
+    return SYMPTOMS.filter(function (s) {
+      if (diagGroup !== '全部' && s.group !== diagGroup) return false;
+      if (!q) return true;
+      return q.split(/\s+/).every(function (k) { return symText(s).indexOf(k) > -1; });
+    });
+  }
+
+  function renderDiagChips() {
+    $('#diagStages').innerHTML = DIAG_GROUPS.map(function (g) {
+      return '<button type="button" data-group="' + g + '" aria-pressed="' + (g === diagGroup) + '">' +
+        (g === '全部' ? '全部 ' + SYMPTOMS.length : g) + '</button>';
     }).join('');
   }
 
+  function renderDiagList() {
+    var list = visibleSymptoms();
+    $('#diagCount').textContent = list.length + ' / ' + SYMPTOMS.length + ' 条';
+    if (!list.length) {
+      $('#diagList').innerHTML = '<div class="diag-empty">没有匹配「<b>' + esc(diagQuery) + '</b>」。' +
+        '换个词，或从这些方向找：<br>' +
+        ['切分', '表格', '幻觉', '重排', '多跳', '权限', '评测'].map(function (k) {
+          return '<button type="button" class="kw" data-kw="' + k + '">' + k + '</button>';
+        }).join('') + '</div>';
+      return;
+    }
+    if (!list.some(function (s) { return s.id === diagSel; })) diagSel = list[0].id;
+    $('#diagList').innerHTML = list.map(function (s) {
+      return '<button type="button" role="tab" id="tab-' + s.id + '" aria-controls="diagPane" aria-selected="' +
+        (s.id === diagSel ? 'true' : 'false') + '" tabindex="' + (s.id === diagSel ? '0' : '-1') +
+        '" data-sym="' + s.id + '"><i aria-hidden="true"></i><span>' + esc(s.name) + '</span>' +
+        '<span class="sg">' + esc(s.group) + '</span></button>';
+    }).join('');
+    // 窄屏是横向条：把当前选中项滚进可视区，否则刚切完阶段会看不到自己选的是哪条
+    var host = $('#diagList');
+    var sel = host.querySelector('[aria-selected="true"]');
+    if (sel && window.innerWidth <= 1100) {
+      host.scrollLeft += Math.round(sel.getBoundingClientRect().left - host.getBoundingClientRect().left - 12);
+    }
+  }
+
   function renderDiag(id) {
-    var s = SYMPTOMS.filter(function (x) { return x.id === id; })[0] || SYMPTOMS[0];
+    var list = visibleSymptoms();
+    var s = list.filter(function (x) { return x.id === id; })[0] || list[0];
+    if (!s) {
+      diagSel = null;
+      $('#diagPane').innerHTML = '<h3>先缩小范围</h3><p class="diag-stage">没有匹配的问题</p>' +
+        '<p class="diag-hint">换一个关键词，或点掉阶段筛选。也可以直接看 <a href="#params">参数矩阵</a>，' +
+        '找对应的旋钮先做一次对照。</p>';
+      return;
+    }
     diagSel = s.id;
-    $$('#diagList button').forEach(function (b) {
+    $$('#diagList button[data-sym]').forEach(function (b) {
       var on = b.getAttribute('data-sym') === s.id;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       b.tabIndex = on ? 0 : -1;
@@ -1263,6 +1597,11 @@
       '</ol></div></div>' +
       '<p class="diag-foot"><b>相关参数：</b>' + esc(s.params) + '<br><b>相关方案：</b>' +
       sols.map(function (x) { return esc(x.name); }).join(' · ') + '</p>' +
+      '<div class="diag-refs"><h4>公开资料怎么说<span>' + s.refs.length + ' 篇 · 原文链接</span></h4><ul>' +
+      s.refs.map(function (r) {
+        return '<li><a href="' + esc(r.u) + '" target="_blank" rel="noopener noreferrer">' + esc(r.t) +
+          '</a><span class="rf">' + esc(r.u) + '</span></li>';
+      }).join('') + '</ul></div>' +
       '<p class="avoid"><b>先别做：</b>' + esc(s.avoid) + '</p>';
   }
 
@@ -1398,7 +1737,28 @@
 
     $('#qCount').addEventListener('input', updateJudge);
 
+    $('#diagQ').addEventListener('input', function (e) {
+      diagQuery = e.target.value;
+      renderDiagList();
+      renderDiag(diagSel);
+    });
+    $('#diagStages').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-group]');
+      if (!b) return;
+      diagGroup = b.getAttribute('data-group');
+      renderDiagChips();
+      renderDiagList();
+      renderDiag(diagSel);
+    });
     $('#diagList').addEventListener('click', function (e) {
+      var kw = e.target.closest('[data-kw]');
+      if (kw) {
+        diagQuery = kw.getAttribute('data-kw');
+        $('#diagQ').value = diagQuery;
+        renderDiagList();
+        renderDiag(diagSel);
+        return;
+      }
       var b = e.target.closest('[data-sym]');
       if (b) renderDiag(b.getAttribute('data-sym'));
     });
@@ -1422,6 +1782,7 @@
     renderOptions();
     renderRoutes();
     renderMatrix();
+    renderDiagChips();
     renderDiagList();
     renderDiag(diagSel);
     updateJudge();

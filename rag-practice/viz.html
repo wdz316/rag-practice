@@ -12,14 +12,21 @@
     --sans:"Geist","Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
   }
   *{box-sizing:border-box}
-  html,body{height:100%}
-  body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans);
-    display:grid;grid-template-rows:58px 32px 1fr auto;overflow:hidden;
+  html{scroll-behavior:smooth}
+  body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans);overflow-x:hidden;
     background-image:linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
     background-size:56px 56px;}
-  header{display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:#0B0D10}
+  header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;height:54px;padding:0 18px;
+    border-bottom:1px solid var(--line);background:#0B0D10}
   .brand{font-family:var(--mono);font-size:13px;letter-spacing:.18em;color:var(--cyan);white-space:nowrap}
   .brand .sub{color:var(--dim);letter-spacing:.06em;font-size:10.5px;font-weight:400}
+  .site-nav{margin-left:auto;display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+  .site-nav a{font:11px var(--sans);color:var(--dim);padding:4px 9px;border-radius:999px;
+    border:1px solid transparent;text-decoration:none;white-space:nowrap}
+  .site-nav a:hover{color:var(--txt);background:rgba(255,255,255,.05)}
+  .site-nav a.on{color:var(--cyan);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
+  .ctlbar{position:sticky;top:54px;z-index:35;display:flex;align-items:center;gap:8px;padding:7px 18px;
+    border-bottom:1px solid var(--line);background:#0B0D10}
   .ctl{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
   #q{flex:1;min-width:180px;background:#0C0E12;border:1px solid rgba(255,255,255,.09);color:var(--txt);
     padding:7px 11px;border-radius:7px;font:12.5px/1.4 var(--sans);outline:none;transition:border-color .25s cubic-bezier(.32,.72,0,1),box-shadow .25s cubic-bezier(.32,.72,0,1)}
@@ -39,12 +46,8 @@
     font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;cursor:pointer;white-space:nowrap}
   #tg:hover{border-color:rgba(168,199,250,.45);color:#D6E4FF}
   #tg.on{border-color:rgba(168,199,250,.45);color:#D6E4FF;background:rgba(168,199,250,.08)}
-  .site-nav{display:flex;align-items:center;gap:2px;padding:0 18px;border-bottom:1px solid var(--line);background:#0B0D10}
-  .site-nav a{font:11px var(--sans);color:var(--dim);padding:4px 9px;border-radius:999px;
-    border:1px solid transparent;text-decoration:none;white-space:nowrap}
-  .site-nav a:hover{color:var(--txt);background:rgba(255,255,255,.05)}
-  .site-nav a.on{color:var(--cyan);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
-  main{display:grid;grid-template-columns:1fr 400px;min-height:0}
+  #trace{display:grid;grid-template-rows:minmax(0,1fr) 128px;height:calc(100vh - 101px);min-height:560px;max-height:900px;border-bottom:1px solid var(--line)}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
   .stage{position:relative;overflow:hidden;border-right:1px solid var(--line)}
   #arcs{position:absolute;inset:0;width:100%;height:100%}
   .tokens{position:absolute;left:14px;top:14px;bottom:14px;width:212px;overflow:auto;z-index:2;
@@ -86,11 +89,11 @@
   tr.src td{background:rgba(201,167,255,.07)}
   tr.src td:first-child{box-shadow:inset 2px 0 0 rgba(201,167,255,.7)}
   tr.gold td{color:var(--mag)}
-  footer{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 400px;background:#0B0D10;min-height:112px;max-height:210px}
+  footer{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 400px;background:#0B0D10;min-height:0;overflow:hidden}
   #kbar{overflow:hidden}
   #kbar.two{column-count:2;column-gap:16px}
-  .dist{position:relative;min-width:0}
-  #dist{width:100%;height:100%;display:block}
+  .dist{position:relative;min-width:0;height:100%}
+  #dist{position:absolute;inset:0;width:100%;height:100%;display:block}
   .kbox{border-left:1px solid var(--line);padding:8px 12px;min-width:0}
   .kh{font:9.5px var(--mono);color:var(--dim);letter-spacing:.08em;display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}
   .kh span{color:#5A6069;letter-spacing:0}
@@ -134,11 +137,93 @@
   .ans .gold b{color:#E9EBEF;font-weight:500}
   .ans .gold .ok{color:#8FD9A8;border:1px solid rgba(143,217,168,.35);padding:0 6px;border-radius:999px;font-size:9.5px}
   .ans .gold .no{color:#F0A6A6;border:1px solid rgba(240,166,166,.35);padding:0 6px;border-radius:999px;font-size:9.5px}
+  /* ---------------- 全文切分（同一页下半屏） ---------------- */
+  #fulltext{padding:30px 18px 52px;scroll-margin-top:112px;background:var(--bg);position:relative;z-index:1}
+  .ft-in{max-width:1320px;margin:0 auto}
+  .ft-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:10px}
+  .ft-head h2{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em}
+  .ft-head p{margin:6px 0 0;color:var(--dim);font-size:12px;max-width:64ch;line-height:1.7}
+  .ft-meta{font-family:var(--mono);font-size:10.5px;color:var(--dim);display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}
+  .ft-meta b{color:var(--cyan);font-weight:500}
+  .ft-meta .q{max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .legend{font:10px var(--mono);color:var(--dim);margin:0 0 12px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .legend .li{display:flex;align-items:center;gap:6px}
+  .legend .dot{width:14px;height:5px;border-radius:1px}
+  .legend .dot.text{background:rgba(168,199,250,.5)}
+  .legend .dot.table{background:rgba(224,180,122,.55)}
+  .legend .dot.on{background:rgba(168,199,250,.9)}
+  .ft-layout{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:14px;align-items:start}
+  .ft-text{position:relative;background:#0B0D10;border:1px solid var(--line);border-radius:8px;
+    padding:18px 20px 28px;height:min(70vh,680px);overflow:auto}
+  .text-flow{font-size:13.5px;line-height:2;color:var(--txt);white-space:pre-wrap;max-width:84ch}
+  .blk{display:inline;background:rgba(168,199,250,.075);box-shadow:inset 0 -2px 0 rgba(168,199,250,.45);border-radius:2px;cursor:pointer;
+    -webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .15s}
+  .blk.table{background:rgba(224,180,122,.08);box-shadow:inset 0 -2px 0 rgba(224,180,122,.5)}
+  .blk:hover{background:rgba(168,199,250,.13)}
+  .blk.table:hover{background:rgba(224,180,122,.13)}
+  .blk.on{background:rgba(168,199,250,.2);box-shadow:inset 0 -2px 0 var(--cyan)}
+  .blk.table.on{background:rgba(224,180,122,.18);box-shadow:inset 0 -2px 0 var(--amber)}
+  .blk.sel{outline:1.5px solid rgba(168,199,250,.85);outline-offset:1px}
+  .blk-num{display:inline;font:600 9.5px/1 var(--mono);color:#08090B;background:var(--cyan);
+    padding:1px 4px;border-radius:3px;margin:0 3px 0 2px;vertical-align:.12em;user-select:none}
+  .blk.table .blk-num{background:var(--amber)}
+  .blk.on .blk-num{box-shadow:0 0 0 1.5px rgba(8,9,11,.55)}
+  .ft-panel{position:sticky;top:112px;background:#0B0D10;border:1px solid var(--line);border-radius:8px;
+    padding:14px 15px;height:min(70vh,680px);overflow:auto;font-size:12px;line-height:1.6}
+  .ft-panel .ph{display:flex;align-items:baseline;gap:8px;font-family:var(--mono);font-size:10px;color:var(--dim);
+    border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:9px}
+  .ft-panel .ph b{color:var(--cyan);font-size:11px;font-weight:600}
+  .ft-panel .pv{font-size:13px;color:var(--txt);margin-bottom:10px;line-height:1.5}
+  .ft-panel dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0 0 12px}
+  .ft-panel dt{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.06em}
+  .ft-panel dd{margin:0;font-size:11px;color:var(--txt);word-break:break-word}
+  .ft-panel .pp{border-top:1px solid var(--line);padding-top:9px;font-size:11.5px;line-height:1.75;color:#cfdae5;white-space:pre-wrap}
+  .ft-panel .note{color:var(--dim);font-size:11px;margin:4px 0}
+  .ft-empty{color:var(--dim);font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;padding:18px 0}
+  @media (max-width:1080px){
+    .ft-layout{grid-template-columns:1fr}
+    .ft-panel{position:static;height:auto;max-height:340px}
+  }
+  @media (max-width:900px){
+    #trace{height:auto;min-height:0;max-height:none;grid-template-rows:auto auto}
+    main{grid-template-columns:1fr}
+    .stage{min-height:480px;border-right:0;border-bottom:1px solid var(--line)}
+    aside{min-height:420px}
+    footer{grid-template-columns:1fr;grid-template-rows:118px auto}
+    .kbox{border-left:0;border-top:1px solid var(--line)}
+    .ft-text{height:min(62vh,520px)}
+    .ft-head{padding-top:4px}
+  }
+  @media (max-width:700px){
+    .tokens{display:none}
+    #arcs{display:none}
+    .stage{min-height:0;padding:2px 0 10px}
+    .nodes{position:relative;right:auto;top:auto;bottom:auto;width:auto;margin:12px;gap:8px;justify-content:flex-start}
+    .stage .empty{position:static;padding:26px 14px}
+    .drawer{position:fixed;left:0;right:0;bottom:0;max-height:72vh;z-index:60}
+  }
+  @media (max-width:620px){
+    header{height:auto;min-height:54px;flex-wrap:wrap;padding:6px 14px;gap:6px}
+    .site-nav{width:100%;margin-left:0;justify-content:space-between;flex-wrap:nowrap;overflow:auto}
+    .ctlbar{position:static;flex-wrap:wrap;padding:8px 14px}
+    .ctl{flex-wrap:wrap}
+    #q{flex:1 0 100%}
+    #fulltext{padding:24px 14px 40px}
+    .ft-text{padding:14px 15px 22px;font-size:12.5px}
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">RAG TRACE <span class="sub">// 每个词，一条证据</span></div>
+  <nav class="site-nav" aria-label="站点导航">
+    <a href="solutions.html">方案全景</a>
+    <a href="planner.html">方案设计</a>
+    <a class="on" href="viz.html" aria-current="page">检索追踪</a>
+    <a href="brief.html">一页说明</a>
+  </nav>
+</header>
+<div class="ctlbar">
   <div class="ctl">
     <input id="q" value="2024年经营活动产生的现金流量净额是多少" spellcheck="false">
     <select id="method">
@@ -156,15 +241,9 @@
     <button id="tg" title="收起连线区，把版面让给参数和表格">连线</button>
     <button id="run">运行</button>
   </div>
-</header>
-<nav class="site-nav" aria-label="站点导航">
-  <a href="solutions.html">方案全景</a>
-  <a href="planner.html">方案设计</a>
-  <a href="chunks.html">全文切分</a>
-  <a class="on" href="viz.html" aria-current="page">检索追踪</a>
-  <a href="brief.html">一页说明</a>
-</nav>
+</div>
 
+<div id="trace">
 <main>
   <section class="stage" id="stage">
     <div class="tokens" id="tokens"></div>
@@ -194,6 +273,32 @@
     <div id="kbar"></div>
   </div>
 </footer>
+</div>
+
+<section id="fulltext" aria-labelledby="ftTitle">
+  <div class="ft-in">
+    <div class="ft-head">
+      <div>
+        <h2 id="ftTitle">全文切分 · 同一份原文上的色笔</h2>
+        <p>下半屏只是直观印象，不参与打分：每段颜色是切分器切出的一块，块首 #N 是块号。命中块描边加重，点任意块可看它的大小、来源和在 Top-K 里的名次。</p>
+      </div>
+      <div class="ft-meta" id="ftMeta">切法 <b>recur</b> · 加载中…</div>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span class="li"><i class="dot text"></i>正文块</span>
+      <span class="li"><i class="dot table"></i>表格块</span>
+      <span class="li"><i class="dot on"></i>本次命中</span>
+      <span>#N = 块号 · 色笔只标范围，不改原文</span>
+    </div>
+    <div class="ft-layout">
+      <div class="ft-text" id="ftText"><div class="ft-empty">正在加载切分结果…</div></div>
+      <aside class="ft-panel" id="ftPanel" aria-live="polite">
+        <div class="ph"><b>块详情</b><span>未选择</span></div>
+        <p class="note">点击上方任意色笔块，查看它的字数、来源和在检索里的名次。</p>
+      </aside>
+    </div>
+  </div>
+</section>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -203,8 +308,18 @@ let S = null;           // /api/trace 返回
 let GOLD = [];          // 题库（含标准答案），用于"检索结果 vs 期望结果"对照
 let hlTerm = null, hlIdx = null;
 let geo = [];           // 已测好的锚点
+let CHUNKS = [];        // 当前切法的全部块（全文切分下半屏）
+const chunkCache = {};  // method -> chunks，切回来不用重拉
+let chunkMethod = 'recur';
 
 $('#alpha').addEventListener('input', () => { $('#av').textContent = (+$('#alpha').value).toFixed(2); });
+$('#method').addEventListener('change', async () => {
+  try {
+    await loadChunks($('#method').value);
+    renderFulltext();
+    if ($('#q').value.trim()) run();
+  } catch (e) { $('#ftText').innerHTML = '<div class="ft-empty">切分加载失败：' + esc(e.message) + '</div>'; }
+});
 $('#run').addEventListener('click', run);
 $('#tg').addEventListener('click', () => {
   const slim = stage.classList.toggle('slim');
@@ -221,6 +336,7 @@ async function run() {
   if (!body.query) return;
   const btn = $('#run'); btn.disabled = true; btn.textContent = '…';
   try {
+    await loadChunks(body.method);
     const r = await fetch('/api/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json();
     if (d.error) throw new Error(d.error);
@@ -281,6 +397,7 @@ function render() {
   }).join('');
 
   bindHover();
+  renderFulltext();
   requestAnimationFrame(() => { measure(); drawArcs(); drawDist(); });
 }
 
@@ -387,6 +504,74 @@ function drawDist() {
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// ---------------- 全文切分：同一份原文上的色笔（不参与打分） ----------------
+async function loadChunks(method) {
+  if (chunkCache[method]) { CHUNKS = chunkCache[method]; chunkMethod = method; return CHUNKS; }
+  const r = await fetch('/api/pool-chunks?pool=moutai&method=' + encodeURIComponent(method));
+  const d = await r.json();
+  if (d.error) throw new Error(d.error);
+  CHUNKS = (d.chunks || []).map((c) => ({ i: c.i, title: c.title, context: c.text, source: c.source, chars: c.chars }));
+  chunkCache[method] = CHUNKS; chunkMethod = method;
+  return CHUNKS;
+}
+
+function hitRankMap() {
+  const m = new Map();
+  if (S && S.top) S.top.forEach((h, i) => { if (h.ci != null && !m.has(h.ci)) m.set(h.ci, i + 1); });
+  return m;
+}
+
+function renderFulltext() {
+  const box = $('#ftText'), meta = $('#ftMeta');
+  const ranks = hitRankMap();
+  meta.innerHTML = '<span>切法 <b>' + esc(chunkMethod) + '</b></span>' +
+    '<span>总块 <b>' + CHUNKS.length + '</b></span>' +
+    '<span>命中 <b>' + ranks.size + '</b></span>' +
+    (S && S.query ? '<span class="q" title="' + esc(S.query) + '">问题 ' + esc(S.query) + '</span>' : '');
+  if (!CHUNKS.length) { box.innerHTML = '<div class="ft-empty">当前切法没有块数据。</div>'; return; }
+  const answer = (S && S.answer && S.answer.text) || '';
+  box.innerHTML = '<div class="text-flow">' + CHUNKS.map((c) => {
+    const rank = ranks.get(c.i) || 0;
+    const isTable = String(c.source || '').includes('表') || /[|┃]/.test(String(c.context));
+    const cls = 'blk ' + (isTable ? 'table' : 'text') + (rank ? ' on' : '');
+    const terms = rank && S && S.trace && S.trace.hits[rank - 1] ? S.trace.hits[rank - 1].hit : [];
+    const inner = rank ? markChunk(c.context, terms, answer) : esc(c.context);
+    return '<span class="' + cls + '" data-idx="' + c.i + '" data-rank="' + rank + '" title="块 #' + (c.i + 1) + ' · ' + String(c.context || '').length + ' 字' + (rank ? ' · Top-' + rank : '') + '">' +
+      '<span class="blk-num">#' + (c.i + 1) + '</span>' + inner + '</span>';
+  }).join('') + '</div>';
+  box.querySelectorAll('.blk').forEach((el) => {
+    el.addEventListener('click', () => selectBlock(+el.dataset.idx));
+  });
+  const first = box.querySelector('.blk.on');
+  box.scrollTop = first ? Math.max(0, first.offsetTop - 24) : 0;
+  const pick = first ? +first.dataset.idx : 0;
+  if (CHUNKS[pick]) selectBlock(pick, true);
+  else $('#ftPanel').innerHTML = '<div class="ph"><b>块详情</b><span>—</span></div><p class="note">没有可选的块。</p>';
+}
+
+function selectBlock(idx, silent) {
+  const c = CHUNKS[idx];
+  if (!c) return;
+  const box = $('#ftText');
+  box.querySelectorAll('.blk').forEach((el) => el.classList.toggle('sel', +el.dataset.idx === idx));
+  const el = box.querySelector('.blk[data-idx="' + idx + '"]');
+  if (!silent && el && (el.offsetTop < box.scrollTop || el.offsetTop > box.scrollTop + box.clientHeight - 60)) {
+    box.scrollTop = Math.max(0, el.offsetTop - 60);
+  }
+  const rank = hitRankMap().get(idx) || 0;
+  const hit = rank && S && S.trace && S.trace.hits[rank - 1] ? S.trace.hits[rank - 1].hit : [];
+  $('#ftPanel').innerHTML =
+    '<div class="ph"><b>块 #' + (c.i + 1) + '</b><span>' + esc(c.source || '') + '</span></div>' +
+    '<div class="pv">' + esc(c.title || '（无标题）') + '</div>' +
+    '<dl><dt>字数</dt><dd>' + String(c.context || '').length + '</dd>' +
+    '<dt>追踪名次</dt><dd>' + (rank ? 'Top-' + rank : '未进 Top-K') + '</dd>' +
+    '<dt>命中词</dt><dd>' + (hit.length ? hit.map(esc).join(' · ') : '—') + '</dd></dl>' +
+    '<div class="pp">' + markChunk(c.context, hit, '') + '</div>';
+  if (!silent && window.innerWidth <= 700) {
+    $('#ftPanel').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
 
 // 最终输出卡：抽取式答案 + 来源块
 function renderAnswer() {

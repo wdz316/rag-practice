@@ -266,8 +266,8 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
     }
   });
-  check('五个站点页面共用同一套导航（可跨页来回切）', () => {
-    const pages = ['solutions.html', 'planner.html', 'chunks.html', 'viz.html', 'brief.html'];
+  check('五个站点页面：索引入口统一，全文切分改为跳转', () => {
+    const pages = ['solutions.html', 'planner.html', 'viz.html', 'brief.html'];
     for (const page of pages) {
       const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
       for (const target of pages) {
@@ -275,7 +275,12 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       }
       const active = html.match(/aria-current="page"/g) || [];
       eq(active.length, 1, `${page} 的当前页标记数量`);
+      ok(!html.includes('chunks.html">全文切分'), `${page} 仍把全文切分当独立页`);
     }
+    const chunks = fs.readFileSync(path.join(ROOT, 'chunks.html'), 'utf8');
+    ok(chunks.includes('http-equiv="refresh"') && chunks.includes('viz.html#fulltext'),
+      'chunks.html 应重定向到 viz.html#fulltext');
+    ok(chunks.includes('location.replace'), 'chunks.html 缺少 JS 兜底跳转');
   });
   check('chunks / viz 内联脚本语法', () => {
     for (const page of ['chunks.html', 'viz.html']) {
@@ -291,12 +296,33 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       }
     }
   });
-  check('全文切分：块是原文上的色笔标注（inline），不是卡片', () => {
-    const html = fs.readFileSync(path.join(ROOT, 'chunks.html'), 'utf8');
+  check('全文切分并入检索追踪：同页 #fulltext + 原文色笔 + 块详情', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'viz.html'), 'utf8');
+    ok(html.includes('id="fulltext"'), '缺少 #fulltext 锚点');
+    ok(html.includes('id="ftText"') && html.includes('id="ftPanel"'), '缺少原文/详情容器');
     ok(/\.blk\{[^}]*display:inline/.test(html), '.blk 应为 inline');
     ok(/\.blk-num\{[^}]*display:inline/.test(html), '.blk-num 应为 inline');
     ok(!/\.blk\{[^}]*display:block/.test(html), '.blk 不应是 block 卡片');
-    ok(html.includes('<span class="${wrapperCls}" data-idx="${i}">'), '块应渲染为 inline span');
+    ok(html.includes('data-idx="') && html.includes('blk-num'), '块应渲染为 inline span 并带块号');
+    ok(html.includes('/api/pool-chunks') && html.includes('loadChunks'), '全文切分未接入块接口');
+    ok(html.includes("h.ci"), '命中块应使用 trace 返回的块索引 ci');
+  });
+  check('问题集：≥20 条 + 搜索 + 阶段筛选 + 原文链接', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'solutions.html'), 'utf8');
+    const start = html.indexOf('var SYMPTOMS = [');
+    const end = html.indexOf('var diagSel', start);
+    ok(start > 0 && end > start, '找不到 SYMPTOMS 主体');
+    const block = html.slice(start, end);
+    const n = (block.match(/group: '/g) || []).length;
+    ok(n >= 20, `问题集条目 ${n} < 20`);
+    const urls = block.match(/u: 'https:\/\/[^']+'/g) || [];
+    ok(urls.length >= 35, `问题集原文链接 ${urls.length} < 35`);
+    ok(block.includes('refs: ['), '条目缺少 refs');
+    ok(html.includes('id="diagQ"') && html.includes('id="diagStages"') && html.includes('id="diagCount"'),
+      '缺少问题集搜索 / 阶段筛选 / 计数');
+    ok(html.includes('visibleSymptoms') && html.includes('symText'), '缺少搜索过滤逻辑');
+    ok(html.includes('target="_blank"') && html.includes('rel="noopener noreferrer"'), '原文链接未安全新开');
+    ok(html.includes('公开资料怎么说'), '详情缺少公开资料区块');
   });
   check('方案对比图表：坐标按数据动态取', () => {
     const html = fs.readFileSync(path.join(ROOT, 'planner.html'), 'utf8');
