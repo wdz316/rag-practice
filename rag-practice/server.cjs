@@ -232,7 +232,7 @@ function segScore(seg, qTerms, denom, idf, lang, query = '') {
   return sc * (seg.length >= 8 ? 1 : 0.4);
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const HIST = path.join(ROOT, 'experiments.jsonl');
 
 // 检索核心：算 top-K + 最终回答。抽成函数，供 /api/search 与 /api/eval 复用（eval 不写历史）
@@ -929,7 +929,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ ok: true, id, name, files: files.length, chunks: chunks.length }));
       return;
     }
-    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html', 'solutions.html', 'chart.min.js']);
+    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html', 'solutions.html', 'chart.min.js', 'site.css']);
     const name = decodeURIComponent(url.pathname.replace(/^\//, '')) || 'rag-dash.html';
     if (!allow.has(name)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] || 'text/plain', 'Cache-Control': 'no-store' });

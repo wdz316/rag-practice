@@ -41,20 +41,7 @@
   .skip:focus{top:10px}
   .num{font-variant-numeric:tabular-nums}
 
-  /* header */
-  .top{position:sticky;top:0;z-index:50;background:var(--bg);}
-  .top-in{max-width:1320px;margin:0 auto;padding:0 32px;height:64px;display:flex;align-items:center;gap:28px}
-  .brand{display:flex;align-items:baseline;gap:12px;min-width:0}
-  .brand b{font-size:18px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
-  .brand span{font-size:14px;color:var(--faint);white-space:nowrap}
-  .nav{display:flex;gap:2px;margin-left:auto;align-items:center;flex-wrap:wrap}
-  .nav a{font-size:14px;color:var(--muted);padding:6px 10px;border-radius:999px;
-    border:1px solid transparent;white-space:nowrap}
-  .nav a:hover{color:var(--ink);background:rgba(255,255,255,.05)}
-  .nav a.on{color:var(--accent);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
-  .pool{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted);
-    padding:6px 11px;border:1px solid rgba(255,255,255,.08);border-radius:999px;white-space:nowrap}
-  .pool i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+  /* header（站点顶栏样式见 site.css） */
   .subnav{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap;padding:16px 0 0;
     font-size:14px;color:var(--faint)}
   .subnav span{color:var(--faint)}
@@ -378,12 +365,7 @@
     .matrix-mobile{display:block;margin-top:26px;background:var(--field);border-radius:4px;padding:16px}
   }
   @media (max-width:900px){
-    html{scroll-padding-top:116px}
-    .top-in{padding:10px 18px;height:auto;flex-wrap:wrap;gap:8px 12px}
-    .brand{flex:1 1 auto}
-    .pool{margin-left:auto;font-size:14px;padding:5px 10px}
-    .nav{order:3;width:100%;margin-left:0;justify-content:space-between;gap:2px;overflow:visible}
-    .nav a{font-size:14px;padding:5px 8px}
+    html{scroll-padding-top:104px}
   }
   @media (max-width:860px){
     main{padding:0 18px}
@@ -415,7 +397,6 @@
     .diag-count{flex:0 0 100%;text-align:right;margin-left:0}
   }
   @media (max-width:520px){
-    .brand b{font-size:18px}
     .hero-top{grid-template-columns:1fr;gap:14px}
     .hero-word.left{grid-row:1}
     .hero-word.right{grid-row:2}
@@ -426,21 +407,21 @@
     .result-title span{display:none}
   }
 </style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到主要内容</a>
 
-<header class="top">
-  <div class="top-in">
-    <div class="brand"><b>RAG 方案地图</b><span>茅台 2024 年报 · 本地样例</span></div>
-    <nav class="nav" aria-label="站点导航">
-      <a class="on" href="solutions.html" aria-current="page">方案全景</a>
-      <a href="planner.html">方案设计</a>
-      <a href="viz.html">检索追踪</a>
-      <a href="brief.html">一页说明</a>
-    </nav>
-    <div class="pool"><i></i>茅台 2024 年报 · 本地推理</div>
-  </div>
+<header class="sitebar">
+  <a class="sitebar-brand" href="solutions.html">
+    <b>RAG 方案地图</b><span>茅台 2024 年报 · 本地推理</span>
+  </a>
+  <nav class="sitebar-nav" aria-label="站点导航">
+    <a class="on" href="solutions.html" aria-current="page">方案全景</a>
+    <a href="planner.html">方案设计</a>
+    <a href="viz.html">检索追踪</a>
+    <a href="brief.html">一页说明</a>
+  </nav>
 </header>
 
 <main id="main">
@@ -1652,21 +1633,6 @@
       });
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
     $$('.rise').forEach(function (el) { io.observe(el); });
-
-    var links = $$('.nav a');
-    var sections = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
-    var navIo = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        var id = en.target.id;
-        links.forEach(function (a) {
-          var on = a.getAttribute('href') === '#' + id;
-          a.classList.toggle('on', on);
-          if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-        });
-      });
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    sections.forEach(function (s) { navIo.observe(s); });
   }
 
   function bind() {

@@ -26,24 +26,7 @@
   button{cursor:pointer}
   .mono{font-family:var(--mono)}
 
-  /* ---------- top ---------- */
-  .top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:20px;
-    padding:10px 24px;border-bottom:1px solid var(--line);
-    background:rgba(8,9,11,.86);backdrop-filter:blur(12px);flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:10px;min-width:0}
-  .logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
-    font:800 11px var(--mono);letter-spacing:.08em;color:#08090B;
-    background:linear-gradient(135deg,var(--cyan),var(--mag));flex:0 0 auto}
-  .brand b{display:block;font-size:13px;letter-spacing:.02em}
-  .brand small{display:block;font-size:10px;color:var(--dim);margin-top:1px}
-  .top nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
-  .top nav a{font-size:12px;color:var(--dim);padding:6px 10px;border-radius:999px;border:1px solid transparent}
-  .top nav a:hover{color:var(--txt);background:rgba(255,255,255,.05)}
-  .top nav a.on{color:var(--cyan);border-color:rgba(168,199,250,.28);background:rgba(168,199,250,.08)}
-  .pool{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--dim);
-    padding:5px 10px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
-  .pool i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
-
+  /* ---------- top（站点顶栏样式见 site.css） ---------- */
   main{max-width:1240px;margin:0 auto;padding:26px 24px 90px}
 
   /* ---------- hero ---------- */
@@ -279,9 +262,6 @@
     .charts{grid-template-columns:1fr}
   }
   @media (max-width:680px){
-    .top{padding:9px 14px;gap:10px}
-    .top nav{order:3;width:100%;margin-left:0;overflow:auto;flex-wrap:nowrap}
-    .pool{margin-left:auto}
     main{padding:18px 12px 60px}
     .sec{padding:16px 14px 18px}
     .sec-head .side{display:none}
@@ -295,21 +275,20 @@
     .metrics{grid-template-columns:repeat(2,1fr)}
   }
 </style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 
-<header class="top">
-  <div class="brand">
-    <div class="logo">RAG</div>
-    <div><b>方案工作台</b><small>选路线 · 调参数 · 存方案 · 横向对比</small></div>
-  </div>
-  <nav>
+<header class="sitebar">
+  <a class="sitebar-brand" href="solutions.html">
+    <b>RAG 方案地图</b><span>方案工作台 · 茅台 2024 年报</span>
+  </a>
+  <nav class="sitebar-nav" aria-label="站点导航">
     <a href="solutions.html">方案全景</a>
     <a class="on" href="planner.html" aria-current="page">方案设计</a>
     <a href="viz.html">检索追踪</a>
     <a href="brief.html">一页说明</a>
   </nav>
-  <div class="pool"><i></i>茅台 2024 年报 · 本地推理</div>
 </header>
 
 <main>

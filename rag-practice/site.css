@@ -1,0 +1,55 @@
+/* 站点顶栏 —— 四个页面共用，保证标签永远在同一个位置（右上角） */
+.sitebar{
+  position:sticky; top:0; z-index:90;
+  display:flex; align-items:center; gap:16px;
+  height:54px; padding:0 18px;
+  background:rgba(11,13,16,.94);
+  border-bottom:1px solid #1D232B;
+  -webkit-backdrop-filter:saturate(140%) blur(10px);
+  backdrop-filter:saturate(140%) blur(10px);
+  font-family:inherit;
+}
+.sitebar-brand{
+  display:flex; align-items:baseline; gap:10px; min-width:0;
+  text-decoration:none; color:inherit;
+}
+.sitebar-brand b{
+  flex:0 0 auto; font-size:13px; font-weight:600; letter-spacing:.12em; line-height:1;
+  color:#E6EBF2; white-space:nowrap;
+}
+.sitebar-brand span{
+  font-size:11px; line-height:1; color:#7E8894; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis;
+}
+.sitebar-nav{
+  margin-left:auto; display:flex; align-items:center; gap:2px;
+  flex:0 0 auto; flex-wrap:nowrap;
+}
+.sitebar-nav a{
+  font-size:12px; line-height:1; color:#7E8894; text-decoration:none;
+  padding:7px 11px; border-radius:999px; border:1px solid transparent;
+  white-space:nowrap;
+}
+.sitebar-nav a:hover{color:#E6EBF2; background:rgba(255,255,255,.05)}
+.sitebar-nav a.on{
+  color:#A8C7FA; border-color:rgba(168,199,250,.28); background:rgba(168,199,250,.08);
+}
+.sitebar-nav a:focus-visible{outline:2px solid #A8C7FA; outline-offset:2px}
+
+@media (max-width:700px){
+  .sitebar{
+    height:auto; min-height:54px; flex-wrap:wrap;
+    padding:8px 12px 0; gap:4px 10px;
+  }
+  .sitebar-brand span{display:none}
+  .sitebar-nav{
+    width:100%; margin-left:0; justify-content:space-between;
+    overflow-x:auto; scrollbar-width:none; padding-bottom:8px;
+  }
+  .sitebar-nav::-webkit-scrollbar{display:none}
+  .sitebar-nav a{font-size:11.5px; padding:6px 9px}
+}
+
+@media print{
+  .sitebar{display:none!important}
+}

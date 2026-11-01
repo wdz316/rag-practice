@@ -276,7 +276,19 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       const active = html.match(/aria-current="page"/g) || [];
       eq(active.length, 1, `${page} 的当前页标记数量`);
       ok(!html.includes('chunks.html">全文切分'), `${page} 仍把全文切分当独立页`);
+      ok(html.includes('href="site.css"'), `${page} 没有引用共用顶栏样式`);
+      ok(/<header class="sitebar">/.test(html), `${page} 没有统一顶栏`);
+      const bar = html.match(/<nav class="sitebar-nav"[\s\S]*?<\/nav>/);
+      ok(bar, `${page} 缺少顶栏导航`);
+      eq((bar[0].match(/<a /g) || []).length, 4, `${page} 顶栏标签数量`);
     }
+    const css = fs.readFileSync(path.join(ROOT, 'site.css'), 'utf8');
+    ok(/\.sitebar\{[\s\S]*?position:sticky;\s*top:0/.test(css), 'site.css 顶栏不是 sticky 顶部');
+    ok(/\.sitebar-nav\{[\s\S]*?margin-left:auto/.test(css), 'site.css 顶栏标签未右对齐');
+    ok(/@media print\{[\s\S]*?\.sitebar\{display:none/.test(css), '打印时未隐藏顶栏');
+    const server = fs.readFileSync(path.join(ROOT, 'server.cjs'), 'utf8');
+    ok(server.includes("'site.css'"), 'server.cjs 静态白名单缺 site.css');
+    ok(server.includes("'.css': 'text/css"), 'server.cjs 未声明 css MIME');
     const chunks = fs.readFileSync(path.join(ROOT, 'chunks.html'), 'utf8');
     ok(chunks.includes('http-equiv="refresh"') && chunks.includes('viz.html#fulltext'),
       'chunks.html 应重定向到 viz.html#fulltext');
