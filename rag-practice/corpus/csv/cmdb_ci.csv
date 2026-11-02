@@ -1,0 +1,20 @@
+name,sys_class_name,environment,owner_group,owner,location,ip_address,os,install_status,depends_on,criticality,last_scan
+k8s-prod-01,Kubernetes Cluster,prod,平台组,张伟,主机房A,10.20.3.10,Linux,Operational,etcd-01;etcd-02;etcd-03,1,2025-03-11
+k8s-stg-01,Kubernetes Cluster,staging,平台组,李娜,主机房A,10.20.3.20,Linux,Operational,etcd-01,3,2025-03-27
+etcd-01,Database Instance,prod,平台组,张伟,主机房A,10.20.3.11,Linux,Operational,,1,2025-03-13
+etcd-02,Database Instance,prod,平台组,张伟,主机房A,10.20.3.12,Linux,Operational,,1,2025-03-12
+etcd-03,Database Instance,prod,平台组,张伟,主机房A,10.20.3.13,Linux,Degraded,,1,2025-03-25
+ansible-ctl-01,Configuration Management,prod,平台组,王强,主机房A,10.20.4.5,Linux,Operational,,2,2025-03-10
+gitlab-01,Application Server,prod,研发支持组,陈晨,主机房B,10.20.5.20,Linux,Operational,k8s-prod-01,2,2025-03-21
+nginx-edge-01,Load Balancer,prod,网络组,刘洋,DMZ,10.20.1.10,Linux,Operational,nginx-edge-02,1,2025-03-10
+nginx-edge-02,Load Balancer,prod,网络组,刘洋,DMZ,10.20.1.11,Linux,Operational,nginx-edge-01,1,2025-03-12
+prometheus-01,Monitoring,prod,平台组,赵敏,主机房A,10.20.6.8,Linux,Operational,k8s-prod-01,2,2025-03-28
+nas-backup-01,Storage,prod,基础设施组,孙浩,主机房B,10.20.7.30,Linux,Operational,,2,2025-03-28
+sap-erp-prd,SAP Application,prod,ERP 运维组,周涛,主机房C,10.30.2.15,Linux,Operational,sap-hana-01,1,2025-03-19
+sap-hana-01,Database,prod,ERP 运维组,周涛,主机房C,10.30.2.16,Linux,Operational,,1,2025-03-17
+snow-mid-01,ServiceNow MID Server,prod,ITSM 组,吴静,主机房A,10.20.8.12,Windows,Operational,,2,2025-03-12
+vpn-gw-01,Network,prod,网络组,刘洋,DMZ,10.20.1.1,-,Operational,ad-dc-01,1,2025-03-24
+ad-dc-01,Domain Controller,prod,基础设施组,孙浩,主机房A,10.20.9.10,Windows,Operational,ad-dc-02,1,2025-03-26
+ad-dc-02,Domain Controller,prod,基础设施组,孙浩,主机房A,10.20.9.11,Windows,Operational,ad-dc-01,1,2025-03-18
+exchange-01,Mail Server,prod,基础设施组,孙浩,主机房B,10.20.9.20,Windows,Operational,ad-dc-01,2,2025-03-16
+oracle-ebs-01,Database,prod,ERP 运维组,周涛,主机房C,10.30.2.20,Linux,Operational,,2,2025-03-20

@@ -10,6 +10,7 @@
  * 失败任一条 → exit 1。评测数字有变化时，同步改本文件底部的 FLOOR 与 EVAL.md（不许只改文档不改断言）。
  */
 const { execFileSync } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -225,6 +226,42 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     ok(/localStorage/.test(html) && /prefers-reduced-motion/.test(html) && /prefers-color-scheme/.test(html),
       '缺少阅读进度 / 减弱动画 / 明暗跟随');
     ok(/pushState/.test(html) && /popstate/.test(html), '缺少返回键支持');
+  });
+  check('模拟知识库语料：manifest 哈希一致 + 关系定义能落到真实列 + 悬空引用数量吻合', () => {
+    const base = path.join(ROOT, 'corpus');
+    const mf = path.join(base, 'manifest.json');
+    ok(fs.existsSync(mf), '缺少 corpus/manifest.json（先跑 node corpus/gen-corpus.cjs）');
+    const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+    ok(m.documents.length >= 10, '语料文档少于 10 份');
+    eq(m.datasets.length, 3, 'CSV 数据集数量');
+    for (const f of [...m.documents, ...m.images]) {
+      const p = path.join(base, f.path);
+      ok(fs.existsSync(p), `缺少 ${f.path}`);
+      const h = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+      eq(h, f.sha256, `${f.path} 哈希不一致（改完语料请重跑 gen-corpus.cjs）`);
+    }
+    const heads = {};
+    for (const d of m.datasets) {
+      const first = fs.readFileSync(path.join(base, d.path), 'utf8').split('\n')[0];
+      heads[d.id] = first.split(',').map((s) => s.trim());
+    }
+    for (const r of m.relations) {
+      const [fromTbl, fromCol] = r.from.split('.');
+      const toTbl = r.to.split('.')[0];
+      if (fromTbl === 'document') {
+        ok({ mentions_ci: 1, references: 1 }[fromCol] && m.documents.every((d) => Array.isArray(d[fromCol])),
+          `文档缺少字段 ${fromCol}`);
+      } else {
+        ok((heads[fromTbl] || []).includes(fromCol), `关系 ${r.from} 的来源列不存在`);
+      }
+      ok(heads[toTbl] || m.documents.some((d) => d.id === toTbl) || toTbl === 'document',
+        `关系 ${r.to} 的目标不存在`);
+    }
+    eq(m.quality_issues.dangling_ci_refs.length, 2, '悬空 CI 引用数量');
+    eq(m.quality_issues.dangling_kb_refs.length, 1, '悬空知识库引用数量');
+    eq(m.quality_issues.dangling_incident_refs.length, 2, '悬空工单引用数量');
+    ok(m.quality_issues.closed_without_notes >= 5, '应保留若干「已关闭但无关闭说明」的单');
+    ok(m.quality_issues.duplicate_incidents >= 1, '应保留至少一组重复单');
   });
   check('方案工作台：四步结构 + 5 种可用路线 + 自定义评测集', () => {
     const html = fs.readFileSync(path.join(ROOT, 'planner.html'), 'utf8');

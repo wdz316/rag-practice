@@ -1,0 +1,29 @@
+number,type,state,start_date,end_date,cmdb_ci,requested_by,assignment_group,short_description,risk,backout_plan,incident_ref
+CHG0202401,Emergency,Closed,2024-07-02 21:21:00,2024-07-03 01:15:00,k8s-prod-01,张敏,平台组,etcd 节点磁盘扩容,中,按 RB-ETCD-001 扩容后 defrag,INC0100299
+CHG0202402,Standard,Closed,2024-07-11 21:26:00,2024-07-12 00:31:00,k8s-prod-01,黄丽,平台组,Kubernetes 控制面补丁升级,高,逐节点 drain 后升级，异常则回滚快照,INC0100279
+CHG0202403,Normal,Closed,2024-07-20 21:58:00,2024-07-20 23:39:00,ansible-ctl-01,刘杰,平台组,Ansible 控制节点升级,低,保留旧版本目录，切换软链回滚,INC0100279
+CHG0202404,Emergency,Closed,2024-07-29 20:09:00,2024-07-29 21:37:00,gitlab-01,陈静,平台组,GitLab 版本升级,高,数据库快照回滚,
+CHG0202405,Normal,Review,2024-08-07 20:57:00,2024-08-07 22:47:00,nginx-edge-01,刘杰,平台组,负载均衡证书更换,中,保留旧证书文件，配置回切,INC0100282
+CHG0202406,Emergency,Closed,2024-08-16 21:33:00,2024-08-16 23:29:00,sap-hana-01,刘杰,平台组,SAP HANA 内存参数调整,高,参数文件备份，重启生效,
+CHG0202407,Normal,Scheduled,2024-08-25 20:11:00,2024-08-25 21:20:00,nas-backup-01,张敏,平台组,备份窗口调整,低,改回原 crontab,INC0100999
+CHG0202408,Standard,Scheduled,2024-09-03 21:20:00,2024-09-03 23:44:00,snow-mid-01,吴倩,平台组,ServiceNow MID Server 重装,中,保留原目录，停服回滚,INC0100319
+CHG0202409,Standard,Review,2024-09-12 20:00:00,2024-09-12 23:55:00,ad-dc-01,周鹏,平台组,AD 域控补丁,高,快照回滚,
+CHG0202410,Standard,Scheduled,2024-09-21 20:57:00,2024-09-22 00:19:00,prometheus-01,吴倩,平台组,监控采集频率下调,低,恢复原 scrape interval,
+CHG0202411,Normal,Review,2024-09-30 21:19:00,2024-10-01 00:02:00,k8s-prod-01,王芳,平台组,etcd 节点磁盘扩容,中,按 RB-ETCD-001 扩容后 defrag,
+CHG0202412,Normal,Closed,2024-10-09 20:24:00,2024-10-09 22:21:00,k8s-prod-01,周鹏,平台组,Kubernetes 控制面补丁升级,高,逐节点 drain 后升级，异常则回滚快照,
+CHG0202413,Normal,Scheduled,2024-10-18 21:47:00,2024-10-18 23:02:00,ansible-ctl-01,黄丽,平台组,Ansible 控制节点升级,低,保留旧版本目录，切换软链回滚,INC0100340
+CHG0202414,Normal,Closed,2024-10-27 21:04:00,2024-10-27 22:07:00,gitlab-01,刘杰,平台组,GitLab 版本升级,高,数据库快照回滚,
+CHG0202415,Normal,Closed,2024-11-05 20:16:00,2024-11-05 23:58:00,nginx-edge-01,赵磊,平台组,负载均衡证书更换,中,保留旧证书文件，配置回切,
+CHG0202416,Emergency,Closed,2024-11-14 21:47:00,2024-11-15 01:03:00,sap-hana-01,黄丽,平台组,SAP HANA 内存参数调整,高,参数文件备份，重启生效,INC0100317
+CHG0202417,Standard,Review,2024-11-23 20:20:00,2024-11-24 00:03:00,nas-backup-01,杨帆,平台组,备份窗口调整,低,改回原 crontab,INC0100290
+CHG0202418,Normal,Review,2024-12-02 20:59:00,2024-12-02 22:11:00,snow-mid-01,陈静,平台组,ServiceNow MID Server 重装,中,保留原目录，停服回滚,
+CHG0202419,Normal,Review,2024-12-11 20:25:00,2024-12-11 23:58:00,ad-dc-01,周鹏,平台组,AD 域控补丁,高,快照回滚,
+CHG0202420,Standard,Scheduled,2024-12-20 21:10:00,2024-12-21 00:35:00,prometheus-01,吴倩,平台组,监控采集频率下调,低,恢复原 scrape interval,INC0100888
+CHG0202421,Standard,Review,2024-12-29 20:21:00,2024-12-29 22:34:00,k8s-prod-01,赵磊,平台组,etcd 节点磁盘扩容,中,按 RB-ETCD-001 扩容后 defrag,INC0100322
+CHG0202422,Standard,Closed,2025-01-07 21:54:00,2025-01-07 22:57:00,k8s-prod-01,杨帆,平台组,Kubernetes 控制面补丁升级,高,逐节点 drain 后升级，异常则回滚快照,INC0100271
+CHG0202423,Emergency,Scheduled,2025-01-16 20:46:00,2025-01-16 22:23:00,ansible-ctl-01,吴倩,平台组,Ansible 控制节点升级,低,保留旧版本目录，切换软链回滚,
+CHG0202424,Normal,Scheduled,2025-01-25 21:01:00,2025-01-25 22:15:00,gitlab-01,杨帆,平台组,GitLab 版本升级,高,数据库快照回滚,INC0100325
+CHG0202425,Standard,Closed,2025-02-03 20:57:00,2025-02-04 00:24:00,nginx-edge-01,周鹏,平台组,负载均衡证书更换,中,保留旧证书文件，配置回切,
+CHG0202426,Standard,Scheduled,2025-02-12 21:59:00,2025-02-12 22:46:00,sap-hana-01,陈静,平台组,SAP HANA 内存参数调整,高,参数文件备份，重启生效,INC0100234
+CHG0202427,Normal,Review,2025-02-21 20:37:00,2025-02-21 23:18:00,nas-backup-01,王芳,平台组,备份窗口调整,低,改回原 crontab,
+CHG0202428,Normal,Closed,2025-03-02 21:11:00,2025-03-03 00:59:00,snow-mid-01,黄丽,平台组,ServiceNow MID Server 重装,中,保留原目录，停服回滚,

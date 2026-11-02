@@ -1,0 +1,575 @@
+{
+  "corpus": "corp-kb-demo",
+  "version": 1,
+  "generated_at": "2026-11-02T01:31:25.327Z",
+  "note": "模拟企业 IT 运维知识库。文档与图片来自公开仓库（CC-BY-4.0 / GPL-3.0），CSV 为按 ServiceNow 导出字段生成的合成数据，用于演示多源整合与关系构建。",
+  "sources": [
+    {
+      "id": "kubernetes-docs",
+      "kind": "real",
+      "origin": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "usage": "中英文排障文档与架构图"
+    },
+    {
+      "id": "ansible-docs",
+      "kind": "real",
+      "origin": "https://github.com/ansible/ansible-documentation",
+      "license": "GPL-3.0",
+      "usage": "playbook 与 handler 文档"
+    },
+    {
+      "id": "internal-wiki",
+      "kind": "synthetic",
+      "origin": "internal",
+      "license": "internal",
+      "usage": "内部 runbook 与变更制度，用于制造跨源引用"
+    },
+    {
+      "id": "servicenow-export",
+      "kind": "synthetic",
+      "origin": "schema: ServiceNow incident/change_request/cmdb_ci",
+      "license": "internal",
+      "usage": "工单、变更、CMDB 三张表"
+    }
+  ],
+  "documents": [
+    {
+      "id": "k8s-debug-cluster",
+      "path": "docs/k8s-debug-cluster.md",
+      "type": "markdown",
+      "lang": "en",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 13588,
+      "sha256": "ebf219562d6b8375f375809300447220b4c027bc404914cd14f2dfd77f9cb4e0",
+      "stats": {
+        "chars": 13588,
+        "cjk": 0,
+        "headings": 10,
+        "table_rows": 0,
+        "code_blocks": 8
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "k8s-debug-application",
+      "path": "docs/k8s-debug-application.md",
+      "type": "markdown",
+      "lang": "en",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 409,
+      "sha256": "3117b127ab7e5bd7b3c95c0dc2747d536ccea4211048fbe406778c07a8e0a7ff",
+      "stats": {
+        "chars": 409,
+        "cjk": 0,
+        "headings": 0,
+        "table_rows": 0,
+        "code_blocks": 0
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "k8s-debug-running-pod",
+      "path": "docs/k8s-debug-running-pod.md",
+      "type": "markdown",
+      "lang": "en",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 31245,
+      "sha256": "dee562baffe542d8c6db7bb85b2f4bef247ede19e0a4ec0bd02ff78867693e88",
+      "stats": {
+        "chars": 31245,
+        "cjk": 0,
+        "headings": 17,
+        "table_rows": 8,
+        "code_blocks": 65
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "k8s-pod-failure-reason",
+      "path": "docs/k8s-pod-failure-reason.md",
+      "type": "markdown",
+      "lang": "en",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 4998,
+      "sha256": "b43a3dad47d2428042e5a5d2b32c586fa1b0504cdcdfd9513874b8bfce35f57d",
+      "stats": {
+        "chars": 4998,
+        "cjk": 0,
+        "headings": 4,
+        "table_rows": 0,
+        "code_blocks": 2
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "k8s-architecture",
+      "path": "docs/k8s-architecture.md",
+      "type": "markdown",
+      "lang": "en",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "架构组",
+      "acl": [
+        "all"
+      ],
+      "synthetic": false,
+      "bytes": 10086,
+      "sha256": "0fd1fc2f5ff1e715c5ef99bfd040803f75ec17807c35c863c2b6890620cc3d10",
+      "stats": {
+        "chars": 10086,
+        "cjk": 0,
+        "headings": 22,
+        "table_rows": 0,
+        "code_blocks": 0
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "k8s-kubelet-config",
+      "path": "docs/k8s-kubelet-config.md",
+      "type": "markdown",
+      "lang": "en",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 11366,
+      "sha256": "c8e3463f648a33b769063fd5b74d7f52e041e42714d810b3cc13d0a5dec842de",
+      "stats": {
+        "chars": 11366,
+        "cjk": 0,
+        "headings": 7,
+        "table_rows": 0,
+        "code_blocks": 1
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "zh-k8s-debug-cluster",
+      "path": "docs/zh-k8s-debug-cluster.md",
+      "type": "markdown",
+      "lang": "zh",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 20352,
+      "sha256": "c780c397f784594eda453830878ad1057b0bbf4fd4f3d79a10cb488553bd5a16",
+      "stats": {
+        "chars": 17436,
+        "cjk": 1352,
+        "headings": 19,
+        "table_rows": 0,
+        "code_blocks": 8
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "zh-k8s-debug-pod",
+      "path": "docs/zh-k8s-debug-pod.md",
+      "type": "markdown",
+      "lang": "zh",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 43645,
+      "sha256": "5010d58dbda465454920ac1828383b8c9acdccc9b912580fb77a4d2a95cae0be",
+      "stats": {
+        "chars": 36611,
+        "cjk": 3218,
+        "headings": 31,
+        "table_rows": 16,
+        "code_blocks": 62
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "zh-k8s-architecture",
+      "path": "docs/zh-k8s-architecture.md",
+      "type": "markdown",
+      "lang": "zh",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "架构组",
+      "acl": [
+        "all"
+      ],
+      "synthetic": false,
+      "bytes": 19342,
+      "sha256": "a90ded264c0f6695ae87852d6d3c28028e594e3af4340c56f62341428f064e82",
+      "stats": {
+        "chars": 15370,
+        "cjk": 1834,
+        "headings": 36,
+        "table_rows": 0,
+        "code_blocks": 0
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "ansible-playbooks-intro",
+      "path": "docs/ansible-playbooks-intro.rst",
+      "type": "rst",
+      "lang": "en",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/ansible/ansible-documentation",
+      "license": "GPL-3.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 8915,
+      "sha256": "92e7c408330bc8c591f7496f147b217eebe75568fb128aa1320aa7bbd041420a",
+      "stats": {
+        "chars": 8915,
+        "cjk": 0,
+        "headings": 0,
+        "table_rows": 0,
+        "code_blocks": 0
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "ansible-handlers",
+      "path": "docs/ansible-handlers.rst",
+      "type": "rst",
+      "lang": "en",
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/ansible/ansible-documentation",
+      "license": "GPL-3.0",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": false,
+      "bytes": 10967,
+      "sha256": "9a1f2634e1f60634c0c5ec52d636864bbc936c9309ca246f341a88cdb52c7bc3",
+      "stats": {
+        "chars": 10967,
+        "cjk": 0,
+        "headings": 0,
+        "table_rows": 0,
+        "code_blocks": 0
+      },
+      "mentions_ci": [],
+      "references": []
+    },
+    {
+      "id": "runbook-etcd-latency",
+      "path": "docs/runbook-etcd-latency.md",
+      "type": "markdown",
+      "lang": "zh",
+      "source_system": "wiki",
+      "origin_url": "internal",
+      "license": "internal",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": true,
+      "bytes": 2771,
+      "sha256": "33abaaffada73c1083048f52b003927b8e16375f02aa647b64d7c0528e17b413",
+      "stats": {
+        "chars": 1635,
+        "cjk": 506,
+        "headings": 9,
+        "table_rows": 8,
+        "code_blocks": 2
+      },
+      "mentions_ci": [
+        "k8s-prod-01",
+        "etcd-01",
+        "etcd-02",
+        "etcd-03"
+      ],
+      "references": [
+        "RB-ETCD-001"
+      ]
+    },
+    {
+      "id": "runbook-k8s-node-notready",
+      "path": "docs/runbook-k8s-node-notready.md",
+      "type": "markdown",
+      "lang": "zh",
+      "source_system": "wiki",
+      "origin_url": "internal",
+      "license": "internal",
+      "owner": "平台组",
+      "acl": [
+        "platform",
+        "infra"
+      ],
+      "synthetic": true,
+      "bytes": 2073,
+      "sha256": "7c25da4837133b765b2e617f0abfbcf61a04b57152f89da9f33d906141c44ab3",
+      "stats": {
+        "chars": 1297,
+        "cjk": 350,
+        "headings": 6,
+        "table_rows": 14,
+        "code_blocks": 2
+      },
+      "mentions_ci": [
+        "k8s-prod-01",
+        "k8s-stg-01"
+      ],
+      "references": [
+        "KB-K8S-DEBUG-CLUSTER",
+        "RB-K8S-002",
+        "RB-ETCD-001"
+      ]
+    },
+    {
+      "id": "policy-change-management",
+      "path": "docs/policy-change-management.md",
+      "type": "markdown",
+      "lang": "zh",
+      "source_system": "wiki",
+      "origin_url": "internal",
+      "license": "internal",
+      "owner": "IT 服务管理办公室",
+      "acl": [
+        "all"
+      ],
+      "synthetic": true,
+      "bytes": 2616,
+      "sha256": "ecdb48dd46b9923b9c295bd5d569981a7f0a596800548b9678ed0e7da7744b66",
+      "stats": {
+        "chars": 1278,
+        "cjk": 600,
+        "headings": 8,
+        "table_rows": 14,
+        "code_blocks": 0
+      },
+      "mentions_ci": [],
+      "references": []
+    }
+  ],
+  "images": [
+    {
+      "id": "k8s-aggregation-auth",
+      "path": "images/k8s-aggregation-auth.png",
+      "type": "image",
+      "mime": "image/png",
+      "width": 1300,
+      "height": 1406,
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "架构组",
+      "acl": [
+        "all"
+      ],
+      "synthetic": false,
+      "bytes": 176104,
+      "sha256": "c5df8a11a77fc0596d5761da5dc2a6ab636683f62f25fc2281efb23f744b195f",
+      "caption": "聚合 API Server 的认证流程"
+    },
+    {
+      "id": "k8s-architecture",
+      "path": "images/k8s-architecture.png",
+      "type": "image",
+      "mime": "image/png",
+      "width": 2409,
+      "height": 1984,
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "架构组",
+      "acl": [
+        "all"
+      ],
+      "synthetic": false,
+      "bytes": 268126,
+      "sha256": "8a9d0868128bb9b2ca37300184f2f04b9c2afdad1b51da4a5f5f4ad7be927173",
+      "caption": "Kubernetes 集群架构：控制面与节点组件"
+    },
+    {
+      "id": "k8s-components",
+      "path": "images/k8s-components.png",
+      "type": "image",
+      "mime": "image/png",
+      "width": 1500,
+      "height": 685,
+      "source_system": "vendor-docs",
+      "origin_url": "https://github.com/kubernetes/website",
+      "license": "CC-BY-4.0",
+      "owner": "架构组",
+      "acl": [
+        "all"
+      ],
+      "synthetic": false,
+      "bytes": 155521,
+      "sha256": "8a4176c05fb88e005f4c62e0ae4bc0c4a54bc8df6531a744bcfadc9f871d1af0",
+      "caption": "Kubernetes 组件关系图"
+    }
+  ],
+  "datasets": [
+    {
+      "id": "incident",
+      "path": "csv/incident.csv",
+      "rows": 125,
+      "synthetic": true,
+      "encoding": "utf-8",
+      "note": "无 BOM，Excel 直接打开可能中文乱码"
+    },
+    {
+      "id": "cmdb_ci",
+      "path": "csv/cmdb_ci.csv",
+      "rows": 19,
+      "synthetic": true,
+      "encoding": "utf-8",
+      "note": "配置项主表"
+    },
+    {
+      "id": "change_request",
+      "path": "csv/change_request.csv",
+      "rows": 28,
+      "synthetic": true,
+      "encoding": "utf-8",
+      "note": "变更单"
+    }
+  ],
+  "relations": [
+    {
+      "from": "incident.cmdb_ci",
+      "to": "cmdb_ci.name",
+      "type": "affected_ci",
+      "cardinality": "N:1"
+    },
+    {
+      "from": "incident.kb_ref",
+      "to": "document.id",
+      "type": "suggested_kb",
+      "cardinality": "N:1"
+    },
+    {
+      "from": "incident.parent",
+      "to": "incident.number",
+      "type": "child_of",
+      "cardinality": "N:1"
+    },
+    {
+      "from": "change_request.cmdb_ci",
+      "to": "cmdb_ci.name",
+      "type": "changed_ci",
+      "cardinality": "N:1"
+    },
+    {
+      "from": "change_request.incident_ref",
+      "to": "incident.number",
+      "type": "caused_incident",
+      "cardinality": "N:1"
+    },
+    {
+      "from": "cmdb_ci.depends_on",
+      "to": "cmdb_ci.name",
+      "type": "depends_on",
+      "cardinality": "N:M"
+    },
+    {
+      "from": "document.mentions_ci",
+      "to": "cmdb_ci.name",
+      "type": "mentions",
+      "cardinality": "N:M"
+    }
+  ],
+  "quality_issues": {
+    "dangling_ci_refs": [
+      {
+        "incident": "INC0100242",
+        "ci": "k8s-prod-02"
+      },
+      {
+        "incident": "INC0100321",
+        "ci": "k8s-prod-02"
+      }
+    ],
+    "dangling_kb_refs": [
+      {
+        "incident": "INC0100319",
+        "kb": "kb-legacy-network-faq"
+      }
+    ],
+    "dangling_parent_refs": [],
+    "dangling_incident_refs": [
+      {
+        "change": "CHG0202407",
+        "incident": "INC0100999"
+      },
+      {
+        "change": "CHG0202420",
+        "incident": "INC0100888"
+      }
+    ],
+    "duplicate_incidents": 1,
+    "closed_without_notes": 6,
+    "missing_description": 3,
+    "resolved_before_opened": 2
+  }
+}
