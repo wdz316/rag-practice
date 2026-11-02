@@ -207,6 +207,25 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       ok(new RegExp(`'${page.replace('.', '\\.')}'`).test(src), `${page} 不在 allow 白名单`);
     }
   });
+  check('pdf-to-interactive-web 试做页：单文件离线 + 结构标记齐全 + 白名单可达', () => {
+    const file = path.join(ROOT, 'demo-moutai-p5-6.html');
+    ok(fs.existsSync(file), '缺少 demo-moutai-p5-6.html');
+    const html = fs.readFileSync(file, 'utf8');
+    ok(src.includes("'demo-moutai-p5-6.html'"), '试做页不在 allow 白名单');
+    ok(!/<script[^>]+src=/i.test(html), '试做页引用了外部脚本');
+    ok(!/<link[^>]+href=/i.test(html), '试做页引用了外部样式');
+    ok(!/(src|href)=["']https?:/i.test(html), '试做页引用了外链资源');
+    ok(/<section[^>]*data-hero/.test(html), '试做页缺少首屏 data-hero');
+    eq((html.match(/data-scene="/g) || []).length, 6, '试做页场景数');
+    ok((html.match(/data-guess/g) || []).length >= 2, '先猜再看不少于 2 处');
+    ok((html.match(/data-figure/g) || []).length >= 2, '主视觉不少于 2 幅');
+    ok(/data-quiz/.test(html), '缺少结尾自测');
+    ok((html.match(/data-cite="/g) || []).length >= 10, '出处角标少于 10 处');
+    ok(/(?:const|var|let)\s+SOURCES\s*=/.test(html), '缺少 SOURCES 事实账本');
+    ok(/localStorage/.test(html) && /prefers-reduced-motion/.test(html) && /prefers-color-scheme/.test(html),
+      '缺少阅读进度 / 减弱动画 / 明暗跟随');
+    ok(/pushState/.test(html) && /popstate/.test(html), '缺少返回键支持');
+  });
   check('方案工作台：四步结构 + 5 种可用路线 + 自定义评测集', () => {
     const html = fs.readFileSync(path.join(ROOT, 'planner.html'), 'utf8');
     for (const id of ['step1', 'step2', 'step3', 'step4']) {

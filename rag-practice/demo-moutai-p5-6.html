@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>茅台 2024：同一张表里的三行</title>
+<style>
+  :root{
+    --paper:#F7F3EA; --ink:#17140F; --sub:#5E574C; --faint:#8B8173;
+    --rule:#D9D1C0; --red:#9E2B25; --red-soft:rgba(158,43,37,.10); --gold:#8A6A2F;
+    --fs:17px; --maxw:840px;
+    --sans:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    --serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",SimSun,serif;
+    --mono:"SF Mono",Menlo,Consolas,"Courier New",monospace;
+  }
+  html[data-theme="dark"]{
+    --paper:#12100D; --ink:#EFE8DA; --sub:#A99E8D; --faint:#7C7365;
+    --rule:#2F2A23; --red:#E0664F; --red-soft:rgba(224,102,79,.14); --gold:#C9A063;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font:var(--fs)/1.78 var(--sans);
+    background-image:radial-gradient(circle at 12% 8%,rgba(138,106,47,.05),transparent 42%),
+                     radial-gradient(circle at 88% 4%,rgba(158,43,37,.045),transparent 38%);
+    background-attachment:fixed;
+  }
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+  /* ---------- 顶栏 ---------- */
+  .top{
+    position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;
+    padding:9px max(16px,calc((100vw - var(--maxw))/2));
+    background:var(--paper);border-bottom:1px solid var(--rule);
+  }
+  .top .brand{font-size:12.5px;letter-spacing:.06em;color:var(--sub);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .top .tools{margin-left:auto;display:flex;gap:4px;flex:0 0 auto}
+  .top button{
+    min-width:40px;min-height:34px;font:500 13px var(--sans);color:var(--ink);
+    background:transparent;border:1px solid var(--rule);border-radius:2px;cursor:pointer;
+  }
+  .top button:hover{border-color:var(--red);color:var(--red)}
+  #pbar{position:fixed;left:0;top:0;height:2px;background:var(--red);width:0;z-index:40;transition:width .1s linear}
+
+  /* ---------- 版心 ---------- */
+  main{max-width:var(--maxw);margin:0 auto;padding:36px 22px 80px}
+  section{scroll-margin-top:70px}
+  section[data-scene]{margin-top:52px;padding-top:4px}
+  h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:.01em}
+  h1{font-size:clamp(28px,5.4vw,44px);line-height:1.24;margin:14px 0 18px}
+  h2{font-size:clamp(21px,3.4vw,27px);line-height:1.35;margin:0 0 10px}
+  h3{font-size:16px;margin:18px 0 8px;color:var(--sub);font-weight:600}
+  p{margin:0 0 14px}
+  .lead{font-size:calc(var(--fs) + 1.5px);line-height:1.82}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase}
+  .sub{color:var(--sub);font-size:calc(var(--fs) - 2px)}
+
+  /* ---------- 角标 ---------- */
+  sup.cite{
+    display:inline-block;min-width:15px;height:15px;line-height:15px;padding:0 3px;margin-left:2px;
+    font:600 9.5px/15px var(--mono);text-align:center;color:var(--red);
+    background:var(--red-soft);border:1px solid color-mix(in srgb,var(--red) 35%,transparent);
+    border-radius:2px;cursor:pointer;vertical-align:super;user-select:none;
+  }
+  sup.cite:hover,sup.cite:focus-visible{background:var(--red);color:var(--paper);outline:none}
+
+  .tag{
+    display:inline-block;margin-left:4px;padding:1px 6px;border-radius:2px;
+    font:500 10.5px var(--sans);letter-spacing:.04em;
+    color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);
+    background:color-mix(in srgb,var(--gold) 8%,transparent);vertical-align:1px;
+  }
+
+  /* ---------- 首屏 ---------- */
+  .hero{border-bottom:1px solid var(--rule);padding-bottom:34px;margin-bottom:42px}
+  .hero .meta{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--faint);
+    letter-spacing:.05em;margin-bottom:8px}
+  .claim{border-left:3px solid var(--red);padding:2px 0 2px 16px;margin:22px 0 0;
+    font-family:var(--serif);font-size:calc(var(--fs) + 3px);line-height:1.7}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+  .chips button{
+    min-height:44px;padding:9px 15px;font:500 13.5px var(--sans);color:var(--ink);
+    background:transparent;border:1px solid var(--rule);border-radius:2px;cursor:pointer;
+  }
+  .chips button:hover{border-color:var(--red);color:var(--red)}
+  .chips button b{font-family:var(--mono);color:var(--red);margin-right:6px}
+
+  /* ---------- 图 ---------- */
+  figure{margin:26px 0 8px;padding:18px 18px 16px;border:1px solid var(--rule);
+    background:color-mix(in srgb,var(--ink) 2.5%,transparent);border-radius:3px}
+  figcaption{font-size:11.5px;letter-spacing:.06em;color:var(--faint);margin-bottom:16px;line-height:1.7}
+
+  /* 首屏三条线 */
+  .flow .fl{display:grid;grid-template-columns:82px 1fr 78px;align-items:center;gap:12px;min-height:44px}
+  .flow .fk{font-size:13px;color:var(--sub)}
+  .flow .ft{position:relative;height:18px;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:1px}
+  .flow .ft i{position:absolute;inset:0 auto 0 0;border-radius:1px;background:var(--sub)}
+  .flow .ft i.hot{background:var(--red)}
+  .flow .ft i.ink{background:var(--ink);opacity:.8}
+  .flow .fv{font:13px var(--mono);text-align:right;color:var(--sub)}
+  .flow .fv.hot{color:var(--red);font-weight:500}
+  .flow .fn{margin:6px 0 0 94px;font-size:11.5px;color:var(--faint);letter-spacing:.02em}
+
+  /* 比值柱 */
+  .plot{position:relative;display:flex;gap:18px;height:190px;align-items:stretch;margin:6px 0 10px}
+  .plot .refline{position:absolute;left:0;right:0;bottom:83.3%;border-top:1px dashed var(--red);opacity:.45}
+  .plot .refline span{position:absolute;left:0;bottom:3px;font:10.5px var(--mono);color:var(--red);opacity:.85}
+  .plot .col{position:relative;flex:1;height:100%}
+  .plot .col i{position:absolute;left:50%;transform:translateX(-50%);width:52%;max-width:86px;
+    bottom:0;height:var(--h);background:var(--red);border-radius:2px 2px 0 0}
+  .plot .col b{position:absolute;left:0;right:0;bottom:var(--h);transform:translateY(-6px);
+    text-align:center;font:600 13.5px var(--mono);color:var(--red)}
+  .years{display:flex;gap:18px}
+  .years span{flex:1;text-align:center;font:11px var(--mono);color:var(--faint)}
+
+  /* ---------- 同一把尺子 ---------- */
+  .ruler .grp{margin-bottom:16px}
+  .ruler .grp h3{display:flex;justify-content:space-between;align-items:baseline;
+    margin:0 0 6px;font-family:var(--sans);font-size:12.5px;letter-spacing:.05em;color:var(--sub)}
+  .ruler .grp h3 em{font:11px var(--mono);font-style:normal;color:var(--faint)}
+  .bar{display:grid;grid-template-columns:44px 1fr 92px;align-items:center;gap:10px;
+    min-height:34px;cursor:pointer;border:0;background:none;padding:0;width:100%;
+    font:inherit;color:inherit;text-align:left;border-radius:2px}
+  .bar:focus-visible{outline:1px solid var(--red);outline-offset:2px}
+  .bar .lab{font:11.5px var(--mono);color:var(--faint)}
+  .bar .track{position:relative;height:16px;background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:1px}
+  .bar .fill{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--sub);border-radius:1px;
+    transition:background .15s}
+  .bar .val{font:12.5px var(--mono);text-align:right;color:var(--sub)}
+  .bar:hover .fill,.bar.on .fill{background:var(--red)}
+  .bar:hover .val,.bar.on .val{color:var(--red)}
+  .readout{margin-top:6px;padding:10px 12px;border:1px dashed var(--rule);border-radius:2px;
+    font-size:12.5px;color:var(--sub);min-height:44px;display:flex;align-items:center}
+  .readout b{font-family:var(--mono);color:var(--ink);font-weight:500}
+
+  /* ---------- 增速 ---------- */
+  .speed{list-style:none;padding:0;margin:14px 0 6px}
+  .speed li{display:grid;grid-template-columns:112px 1fr 74px;align-items:center;gap:10px;min-height:36px}
+  .speed .n{font-size:13px;color:var(--sub)}
+  .speed .t{height:12px;background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:1px;position:relative}
+  .speed .f{position:absolute;inset:0 auto 0 0;background:var(--sub);border-radius:1px}
+  .speed .f.hot{background:var(--red)}
+  .speed .v{font:13px var(--mono);text-align:right}
+  .speed .v.hot{color:var(--red)}
+
+  /* ---------- 先猜再看 ---------- */
+  .guess{margin:18px 0 8px;padding:18px;border:1px solid var(--rule);border-radius:3px;
+    background:color-mix(in srgb,var(--ink) 2.5%,transparent)}
+  .guess p{margin:0 0 12px}
+  .guess .ctl{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .guess input[type=range]{flex:1 1 200px;min-width:160px;accent-color:var(--red);height:32px}
+  .guess output{font:600 22px var(--mono);color:var(--red);min-width:76px;text-align:right}
+  .guess button{min-height:44px;padding:0 18px;font:500 14px var(--sans);
+    border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:2px;cursor:pointer}
+  .guess button:disabled{opacity:.4;cursor:default}
+  .reveal{margin-top:14px;padding-top:12px;border-top:1px dashed var(--rule);font-size:15px}
+
+  /* ---------- 季度 ---------- */
+  .stack{display:flex;height:26px;border-radius:2px;overflow:hidden;margin:6px 0 4px}
+  .stack i{display:block;height:100%}
+  .stack i.q1{background:color-mix(in srgb,var(--ink) 18%,transparent)}
+  .stack i.q2{background:color-mix(in srgb,var(--ink) 38%,transparent)}
+  .stack i.q3{background:color-mix(in srgb,var(--ink) 62%,transparent)}
+  .stack i.q4{background:var(--red)}
+  .qrow{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center;margin-bottom:10px}
+  .qrow .qh{font-size:12px;color:var(--sub);letter-spacing:.04em}
+  .qlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:var(--faint);margin-top:12px}
+  .qlegend span{display:flex;align-items:center;gap:5px}
+  .qlegend b{width:9px;height:9px;border-radius:1px;display:inline-block}
+
+  /* ---------- 自测 ---------- */
+  .quiz ol{padding-left:20px;margin:12px 0 0}
+  .quiz li{margin-bottom:14px}
+  .quiz .opt{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}
+  .quiz .opt button{min-height:40px;padding:0 14px;font:13.5px var(--sans);
+    border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:2px;cursor:pointer}
+  .quiz .opt button:hover{border-color:var(--red)}
+  .quiz .opt button.ok{border-color:var(--red);background:var(--red-soft);color:var(--red)}
+  .quiz .opt button.no{opacity:.45;text-decoration:line-through}
+  .quiz .ans{font-size:13px;color:var(--sub);margin-top:7px}
+
+  /* ---------- 折叠 ---------- */
+  details{margin:26px 0 0;border-top:1px solid var(--rule);padding-top:14px}
+  summary{cursor:pointer;font-size:13.5px;color:var(--sub);letter-spacing:.03em;min-height:44px;
+    display:flex;align-items:center}
+  summary:hover{color:var(--red)}
+  .quote-block{margin:12px 0 0}
+  .quote-block dt{font:11px var(--mono);color:var(--faint);margin-top:14px}
+  .quote-block dd{margin:4px 0 0;font-size:13px;line-height:1.9;color:var(--sub);
+    padding-left:12px;border-left:2px solid var(--rule)}
+
+  /* ---------- 弹层 ---------- */
+  .veil{position:fixed;inset:0;background:rgba(15,12,9,.42);z-index:60;display:none}
+  .veil.on{display:block}
+  .pop{position:fixed;z-index:61;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:min(560px,calc(100vw - 28px));max-height:76vh;overflow:auto;
+    background:var(--paper);border:1px solid var(--rule);border-radius:3px;
+    box-shadow:0 18px 50px rgba(0,0,0,.22);padding:20px 22px;display:none}
+  .pop.on{display:block}
+  .pop .ph{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .pop .ph b{font:600 12px var(--mono);color:var(--red);letter-spacing:.06em}
+  .pop .ph button{margin-left:auto;min-width:44px;min-height:34px;border:1px solid var(--rule);
+    background:none;color:var(--sub);border-radius:2px;cursor:pointer;font:13px var(--sans)}
+  .pop .ph button:hover{color:var(--red);border-color:var(--red)}
+  .pop .ph button:focus{outline:none}
+  .pop .ph button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+  .pop .q{font-family:var(--serif);font-size:15px;line-height:1.95;padding:12px 14px;
+    background:color-mix(in srgb,var(--ink) 3%,transparent);border-radius:2px;margin:0 0 12px}
+  .pop .q b{display:block;font:600 12.5px var(--sans);letter-spacing:.04em;color:var(--faint);margin-bottom:8px}
+  .pop .q span{display:block;font-family:var(--mono);font-size:12.5px;line-height:1.9;
+    white-space:normal;word-break:break-word}
+  .pop .z{font-size:14px;line-height:1.8;color:var(--sub);margin:0}
+  .pop .pg{font-size:11.5px;color:var(--faint);margin-top:12px;letter-spacing:.04em}
+
+  #backBtn{position:fixed;right:16px;bottom:18px;z-index:35;min-height:44px;padding:0 16px;
+    font:500 13px var(--sans);color:var(--paper);background:var(--ink);border:0;border-radius:2px;
+    cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  #resume{position:fixed;left:16px;bottom:18px;z-index:35;min-height:44px;padding:0 16px;
+    font:500 13px var(--sans);color:var(--ink);background:var(--paper);
+    border:1px solid var(--ink);border-radius:2px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+
+  footer{margin-top:52px;padding-top:20px;border-top:1px solid var(--rule);
+    font-size:12px;line-height:1.9;color:var(--faint)}
+  footer p{margin:0 0 6px}
+
+  @media (max-width:560px){
+    :root{--fs:16px}
+    main{padding:26px 16px 96px}
+    .top button{min-width:44px;min-height:40px}
+    .bar{grid-template-columns:38px 1fr 70px;gap:8px;min-height:44px}
+    .flow .fl{grid-template-columns:70px 1fr 66px;gap:9px;min-height:46px}
+    .flow .fn{margin-left:79px}
+    .plot .col b{font-size:12.5px}
+    .speed li{grid-template-columns:86px 1fr 62px;gap:8px;min-height:42px}
+    .speed .n{font-size:12px}
+    .qrow{grid-template-columns:64px 1fr}
+    .pop{left:0;right:0;top:auto;bottom:0;transform:none;width:100%;max-height:82vh;
+      border-radius:8px 8px 0 0;border-left:0;border-right:0;border-bottom:0}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div id="pbar" aria-hidden="true"></div>
+
+<header class="top">
+  <span class="brand">贵州茅台 2024 年报 · 第 5–6 页</span>
+  <span class="tools">
+    <button id="fontDn" title="减小字号" aria-label="减小字号">A−</button>
+    <button id="fontUp" title="增大字号" aria-label="增大字号">A+</button>
+    <button id="themeBtn" title="切换明暗" aria-label="切换明暗">暗</button>
+  </span>
+</header>
+
+<main>
+
+  <!-- ============ 首屏 ============ -->
+  <section class="hero" data-hero>
+    <div class="meta">
+      <span>2024 年年度报告</span><span>第二节 七、九</span><span>单位：元 · 人民币</span>
+    </div>
+    <p class="kicker">同一张表里的三行</p>
+    <h1>利润涨了 15%，<br>现金涨了 39%</h1>
+
+    <p class="lead">
+      2024 年营业收入 1,708.99 亿元，同比 +15.71%<sup class="cite" data-cite="rev"></sup>；
+      归母净利润 862.28 亿元，同比 +15.38%<sup class="cite" data-cite="np"></sup>。
+      两个数都稳。但同一张表往下数三行，经营活动现金流量净额 924.64 亿元，
+      同比 +38.85%<sup class="cite" data-cite="cfo"></sup>。
+    </p>
+
+    <p class="claim">
+      收入、利润同步走，说明 2024 年没靠提利润率讲故事；<br>
+      真正变化的是现金回笼的速度。
+    </p>
+
+    <figure data-figure="flow">
+      <figcaption>三条线，同一把尺子 · 以 2024 年营业收入为满格（端点分别是 100% / 50.46% / 54.11%）</figcaption>
+      <div class="flow">
+        <div class="fl">
+          <span class="fk">营业收入</span>
+          <span class="ft"><i class="ink" style="width:100%"></i></span>
+          <span class="fv">1,708.99</span>
+        </div>
+        <div class="fl">
+          <span class="fk">归母净利</span>
+          <span class="ft"><i style="width:50.46%"></i></span>
+          <span class="fv">862.28</span>
+        </div>
+        <div class="fl">
+          <span class="fk">经营现金流</span>
+          <span class="ft"><i class="hot" style="width:54.11%"></i></span>
+          <span class="fv hot">924.64</span>
+        </div>
+        <p class="fn">单位：亿元。现金流和利润口径不同，长度只做量级对比。</p>
+      </div>
+    </figure>
+
+    <div class="chips">
+      <button data-go="s1"><b>01</b>放进同一把尺子</button>
+      <button data-go="s3"><b>03</b>每 1 元利润收回多少现金</button>
+      <button data-go="s5"><b>05</b>四个季度不一样重</button>
+    </div>
+  </section>
+
+  <!-- ============ 01 ============ -->
+  <section data-scene="1" id="s1">
+    <h2>01 · 把三行放进同一把尺子</h2>
+    <p class="sub">
+      九根柱子都按同一个刻度画：2024 年营业收入 = 100%。
+      净利润只到一半，经营现金流略超一半。<span class="tag" data-label="推算">推算</span>
+    </p>
+    <p class="sub">点任意一根，看它的精确金额和出处。</p>
+
+    <div class="ruler">
+      <div class="grp">
+        <h3><span>营业收入</span><em>+15.71%</em></h3>
+        <button class="bar" data-metric="营收" data-year="2022" data-exact="124,099,843,771.99" data-cite="rev">
+          <span class="lab">2022</span><span class="track"><i class="fill" style="--w:72.62%"></i></span><span class="val">1,241.00</span>
+        </button>
+        <button class="bar" data-metric="营收" data-year="2023" data-exact="147,693,604,994.14" data-cite="rev">
+          <span class="lab">2023</span><span class="track"><i class="fill" style="--w:86.42%"></i></span><span class="val">1,476.94</span>
+        </button>
+        <button class="bar" data-metric="营收" data-year="2024" data-exact="170,899,152,276.34" data-cite="rev">
+          <span class="lab">2024</span><span class="track"><i class="fill" style="--w:100%"></i></span><span class="val">1,708.99</span>
+        </button>
+      </div>
+      <div class="grp">
+        <h3><span>归属于上市公司股东的净利润</span><em>+15.38%</em></h3>
+        <button class="bar" data-metric="归母净利润" data-year="2022" data-exact="62,717,467,870.12" data-cite="np">
+          <span class="lab">2022</span><span class="track"><i class="fill" style="--w:36.70%"></i></span><span class="val">627.17</span>
+        </button>
+        <button class="bar" data-metric="归母净利润" data-year="2023" data-exact="74,734,071,550.75" data-cite="np">
+          <span class="lab">2023</span><span class="track"><i class="fill" style="--w:43.73%"></i></span><span class="val">747.34</span>
+        </button>
+        <button class="bar" data-metric="归母净利润" data-year="2024" data-exact="86,228,146,421.62" data-cite="np">
+          <span class="lab">2024</span><span class="track"><i class="fill" style="--w:50.46%"></i></span><span class="val">862.28</span>
+        </button>
+      </div>
+      <div class="grp">
+        <h3><span>经营活动产生的现金流量净额</span><em>+38.85%</em></h3>
+        <button class="bar" data-metric="经营现金流" data-year="2022" data-exact="36,698,595,830.03" data-cite="cfo">
+          <span class="lab">2022</span><span class="track"><i class="fill" style="--w:21.47%"></i></span><span class="val">366.99</span>
+        </button>
+        <button class="bar" data-metric="经营现金流" data-year="2023" data-exact="66,593,247,721.09" data-cite="cfo">
+          <span class="lab">2023</span><span class="track"><i class="fill" style="--w:38.96%"></i></span><span class="val">665.93</span>
+        </button>
+        <button class="bar" data-metric="经营现金流" data-year="2024" data-exact="92,463,692,168.43" data-cite="cfo">
+          <span class="lab">2024</span><span class="track"><i class="fill" style="--w:54.11%"></i></span><span class="val">924.64</span>
+        </button>
+      </div>
+      <div class="readout" id="readout" aria-live="polite">单位：亿元。<span>点一根柱子，这里显示它的元级原值。</span></div>
+    </div>
+  </section>
+
+  <!-- ============ 02 ============ -->
+  <section data-scene="2" id="s2">
+    <h2>02 · 谁的增速最快</h2>
+    <p class="sub">同一张表里，四个数一起比同比。经营现金流是唯一跑出两位数的。</p>
+
+    <ul class="speed">
+      <li><span class="n">经营现金流</span><span class="t"><i class="f hot" style="width:100%"></i></span><span class="v hot">+38.85%</span></li>
+      <li><span class="n">营业收入</span><span class="t"><i class="f" style="width:40.4%"></i></span><span class="v">+15.71%</span></li>
+      <li><span class="n">归母净利润</span><span class="t"><i class="f" style="width:39.6%"></i></span><span class="v">+15.38%</span></li>
+      <li><span class="n">总资产</span><span class="t"><i class="f" style="width:24.8%"></i></span><span class="v">+9.62%</span></li>
+    </ul>
+
+    <p>
+      收入和利润几乎并肩，差 0.33 个百分点<span class="tag" data-label="推算">推算</span>；
+      说明 2024 年的利润率没有明显变化。
+      <span class="tag" data-label="解读">解读</span>
+    </p>
+    <p class="sub">
+      补充两个底数：归母净资产 2,331.06 亿元（+8.09%）<sup class="cite" data-cite="na"></sup>，
+      总资产 2,989.45 亿元（+9.62%）<sup class="cite" data-cite="ta"></sup>。
+    </p>
+  </section>
+
+  <!-- ============ 03 ============ -->
+  <section data-scene="3" id="s3">
+    <h2>03 · 每 1 元利润，收回多少现金</h2>
+    <p class="sub">先猜 2022 年的答案。这个比值不写在年报里，得自己算。</p>
+
+    <div class="guess" data-guess>
+      <p>2022 年，公司每确认 1 元归母净利润，实际收回了多少经营现金？</p>
+      <div class="ctl">
+        <input type="range" id="g1" min="0" max="1.5" step="0.01" value="0.75"
+               aria-label="猜一个 0 到 1.5 之间的比值">
+        <output id="g1o" for="g1">0.75</output>
+        <button id="g1b">揭晓</button>
+      </div>
+      <p class="reveal" id="g1r" hidden>
+        原文里 2022 年经营现金流 366.99 亿元、归母净利润 627.17 亿元，相除得 <b>0.59</b>。
+        <span class="tag" data-label="推算">推算</span><br>
+        2023 年是 0.89，2024 年是 1.07。
+      </p>
+    </div>
+
+    <figure data-figure="ratio">
+      <figcaption>经营现金流 ÷ 归母净利润 · 三年走势，虚线是 1.00</figcaption>
+      <div class="plot" role="img" aria-label="比值从 2022 年 0.59 升到 2023 年 0.89、2024 年 1.07">
+        <span class="refline" aria-hidden="true"><span>1.00</span></span>
+        <div class="col" style="--h:49.2%"><b>0.59</b><i></i></div>
+        <div class="col" style="--h:74.2%"><b>0.89</b><i></i></div>
+        <div class="col" style="--h:89.2%"><b>1.07</b><i></i></div>
+      </div>
+      <div class="years"><span>2022</span><span>2023</span><span>2024</span></div>
+    </figure>
+
+    <p class="sub">
+      比值低于 1，不等于利润是假的，只说明当年回笼的现金慢于确认的收入；
+      两个口径本来就不同，不能直接相减。<span class="tag" data-label="解读">解读</span>
+    </p>
+  </section>
+
+  <!-- ============ 04 ============ -->
+  <section data-scene="4" id="s4">
+    <h2>04 · 每 100 元净资产，赚回多少</h2>
+    <p class="sub">第二个先猜：2024 年加权平均净资产收益率（ROE）。</p>
+
+    <div class="guess" data-guess>
+      <p>这一年，公司用股东的钱赚钱的效率，你猜是百分之几？</p>
+      <div class="ctl">
+        <input type="range" id="g2" min="0" max="60" step="0.5" value="20"
+               aria-label="猜一个 0 到 60 之间的百分比">
+        <output id="g2o" for="g2">20.0</output>
+        <button id="g2b">揭晓</button>
+      </div>
+      <p class="reveal" id="g2r" hidden>
+        <b>36.02%</b>，比 2023 年的 34.19% 高 1.83 个百分点；2022 年是 30.26%。
+        <sup class="cite" data-cite="roe"></sup>
+      </p>
+    </div>
+
+    <p>
+      同一页还给了一个更直观的数：基本每股收益 68.64 元<sup class="cite" data-cite="eps"></sup>，
+      2023 年 59.49 元。股本 12.56 亿元，三年一分没变<sup class="cite" data-cite="shares"></sup>——
+      每股收益的涨幅和净利润的涨幅（15.38%）几乎一样，因为分母没动。
+      <span class="tag" data-label="推算">推算</span>
+    </p>
+  </section>
+
+  <!-- ============ 05 ============ -->
+  <section data-scene="5" id="s5">
+    <h2>05 · 四个季度，不一样重</h2>
+    <p class="sub">第 6 页把全年拆成四段。收入最重的是第四季度，现金最重的也是它。</p>
+
+    <div class="qrow">
+      <span class="qh">营业收入</span>
+      <div class="stack" role="img" aria-label="四季度营业收入占比：26.79%、21.16%、22.73%、29.33%">
+        <i class="q1" style="width:26.79%"></i>
+        <i class="q2" style="width:21.16%"></i>
+        <i class="q3" style="width:22.73%"></i>
+        <i class="q4" style="width:29.33%"></i>
+      </div>
+    </div>
+    <div class="qrow">
+      <span class="qh">经营现金流</span>
+      <div class="stack" role="img" aria-label="四季度经营现金流占比：9.94%、29.67%、8.44%、51.96%">
+        <i class="q1" style="width:9.94%"></i>
+        <i class="q2" style="width:29.67%"></i>
+        <i class="q3" style="width:8.44%"></i>
+        <i class="q4" style="width:51.96%"></i>
+      </div>
+    </div>
+    <div class="qlegend">
+      <span><b style="background:color-mix(in srgb,var(--ink) 18%,transparent)"></b>Q1</span>
+      <span><b style="background:color-mix(in srgb,var(--ink) 38%,transparent)"></b>Q2</span>
+      <span><b style="background:color-mix(in srgb,var(--ink) 62%,transparent)"></b>Q3</span>
+      <span><b style="background:var(--red)"></b>Q4</span>
+    </div>
+
+    <p>
+      第四季度做了全年 29.33% 的收入<sup class="cite" data-cite="qrev"></sup>，
+      却回笼了 51.96% 的经营现金<sup class="cite" data-cite="qcfo"></sup>；
+      第三季度只有 78.00 亿元。四个季度的净利润分布要平得多：
+      27.91%、20.45%、22.19%、29.46%<span class="tag" data-label="推算">推算</span>。
+    </p>
+    <p class="sub">
+      年报第 6 页只列了这四个数，没写季节波动的原因；要解释得往下翻到管理层讨论。
+      <span class="tag" data-label="解读">解读</span>
+    </p>
+  </section>
+
+  <!-- ============ 06 ============ -->
+  <section data-scene="6" class="quiz" id="s6">
+    <h2>06 · 你答得上来吗</h2>
+    <p class="sub">三道题，答案都在上面。</p>
+    <div data-quiz>
+      <ol>
+        <li>
+          <span>2024 年归母净利润是多少？</span>
+          <div class="opt">
+            <button data-ok="0">627.17 亿元</button>
+            <button data-ok="1">862.28 亿元</button>
+            <button data-ok="0">924.64 亿元</button>
+          </div>
+          <p class="ans" hidden>862.28 亿元。627.17 是 2022 年，924.64 是经营现金流。<sup class="cite" data-cite="np"></sup></p>
+        </li>
+        <li>
+          <span>2024 年经营现金流同比增速是多少？</span>
+          <div class="opt">
+            <button data-ok="0">+15.71%</button>
+            <button data-ok="0">+15.38%</button>
+            <button data-ok="1">+38.85%</button>
+          </div>
+          <p class="ans" hidden>+38.85%。前两个分别是营业收入和归母净利润的增速。<sup class="cite" data-cite="cfo"></sup></p>
+        </li>
+        <li>
+          <span>2024 年末总资产是多少？</span>
+          <div class="opt">
+            <button data-ok="0">2,331.06 亿元</button>
+            <button data-ok="1">2,989.45 亿元</button>
+            <button data-ok="0">1,708.99 亿元</button>
+          </div>
+          <p class="ans" hidden>2,989.45 亿元。2,331.06 是归母净资产，1,708.99 是营业收入。<sup class="cite" data-cite="ta"></sup></p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ 原文 ============ -->
+  <details>
+    <summary>展开：这页用到的原文表格（第 5–6 页）</summary>
+    <dl class="quote-block">
+      <dt>第 5 页 · 主要会计数据（单位：元）</dt>
+      <dd>营业收入　170,899,152,276.34　147,693,604,994.14　15.71　124,099,843,771.99</dd>
+      <dd>归属于上市公司股东的净利润　86,228,146,421.62　74,734,071,550.75　15.38　62,717,467,870.12</dd>
+      <dd>经营活动产生的现金流量净额　92,463,692,168.43　66,593,247,721.09　38.85　36,698,595,830.03</dd>
+      <dd>归属于上市公司股东的净资产　233,105,984,399.47　215,668,571,607.43　8.09　197,480,041,239.46</dd>
+      <dd>总资产　298,944,579,918.70　272,699,660,092.25　9.62　254,500,826,096.02</dd>
+      <dd>股本　1,256,197,800.00　1,256,197,800.00　—　1,256,197,800.00</dd>
+      <dt>第 5 页 · 主要财务指标</dt>
+      <dd>基本每股收益（元／股）　68.64　59.49　15.38　49.93</dd>
+      <dd>加权平均净资产收益率（%）　36.02　34.19　增加 1.83 个百分点　30.26</dd>
+      <dt>第 6 页 · 2024 年分季度主要财务数据（单位：元）</dt>
+      <dd>营业收入　45,775,517,043.29　36,155,460,624.46　38,845,154,206.94　50,123,020,401.65</dd>
+      <dd>归属于上市公司股东的净利润　24,065,262,374.15　17,630,348,609.22　19,131,941,135.14　25,400,594,303.11</dd>
+      <dd>经营活动产生的现金流量净额　9,187,422,415.09　27,434,411,397.54　7,799,552,404.82　48,042,305,950.98</dd>
+      <dt>列序说明</dt>
+      <dd>前两张表为「2024 年 / 2023 年 / 同比增减 / 2022 年」；季度表为「Q1 / Q2 / Q3 / Q4」。</dd>
+    </dl>
+  </details>
+
+  <footer>
+    <p><b>范围</b>：贵州茅台 2024 年年度报告第 5–6 页（近三年主要会计数据、主要财务指标、分季度数据）。</p>
+    <p><b>没放进来</b>：非经常性损益明细、境内外会计准则差异说明、第三节管理层讨论与分析。</p>
+    <p><b>怎么算的</b>：亿元 = 原文元值 ÷ 100,000,000，四舍五入到两位小数；占比、比值、百分点差额均为推算，已在页面标注。</p>
+    <p><b>提醒</b>：关键数字请点角标回原文核对。本页是阅读辅助，不构成投资建议。</p>
+  </footer>
+</main>
+
+<div class="veil" id="veil"></div>
+<div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popTitle">
+  <div class="ph"><b id="popTitle">原文出处</b><span class="pg" id="popPage"></span><button id="popX">关闭</button></div>
+  <p class="q" id="popQuote"></p>
+  <p class="z" id="popZh"></p>
+</div>
+
+<button id="backBtn" hidden>回到刚才的位置</button>
+<button id="resume" hidden>接着上次读</button>
+
+<script>
+(function () {
+  "use strict";
+
+  var SOURCES = {
+    rev:    { page: 5, quote: "主要会计数据｜营业收入｜2024 年 170,899,152,276.34｜2023 年 147,693,604,994.14｜同比 15.71｜2022 年 124,099,843,771.99（单位：元）",
+              zh: "2024 年 1,708.99 亿元，2023 年 1,476.94 亿元，同比 +15.71%；2022 年 1,241.00 亿元。" },
+    np:     { page: 5, quote: "归属于上市公司股东的净利润｜86,228,146,421.62｜74,734,071,550.75｜15.38｜62,717,467,870.12",
+              zh: "2024 年 862.28 亿元，2023 年 747.34 亿元，同比 +15.38%；2022 年 627.17 亿元。" },
+    cfo:    { page: 5, quote: "经营活动产生的现金流量净额｜92,463,692,168.43｜66,593,247,721.09｜38.85｜36,698,595,830.03",
+              zh: "2024 年 924.64 亿元，2023 年 665.93 亿元，同比 +38.85%；2022 年 366.99 亿元。" },
+    na:     { page: 5, quote: "归属于上市公司股东的净资产｜233,105,984,399.47｜215,668,571,607.43｜8.09｜197,480,041,239.46",
+              zh: "2024 年末 2,331.06 亿元，2023 年末 2,156.69 亿元，同比 +8.09%；2022 年末 1,974.80 亿元。" },
+    ta:     { page: 5, quote: "总资产｜298,944,579,918.70｜272,699,660,092.25｜9.62｜254,500,826,096.02",
+              zh: "2024 年末 2,989.45 亿元，2023 年末 2,727.00 亿元，同比 +9.62%；2022 年末 2,545.01 亿元。" },
+    shares: { page: 5, quote: "股本｜1,256,197,800.00｜1,256,197,800.00｜—｜1,256,197,800.00",
+              zh: "股本 12.56 亿元，2022–2024 三年完全相同。" },
+    eps:    { page: 5, quote: "基本每股收益（元／股）｜68.64｜59.49｜15.38｜49.93",
+              zh: "2024 年每股 68.64 元，2023 年 59.49 元，同比 +15.38%；2022 年 49.93 元。" },
+    roe:    { page: 5, quote: "加权平均净资产收益率（%）｜36.02｜34.19｜增加 1.83 个百分点｜30.26",
+              zh: "2024 年 36.02%，2023 年 34.19%，增加 1.83 个百分点；2022 年 30.26%。" },
+    qrev:   { page: 6, quote: "2024 年分季度主要财务数据｜营业收入｜45,775,517,043.29｜36,155,460,624.46｜38,845,154,206.94｜50,123,020,401.65",
+              zh: "Q1 457.76 亿元、Q2 361.55 亿元、Q3 388.45 亿元、Q4 501.23 亿元。" },
+    qnp:    { page: 6, quote: "归属于上市公司股东的净利润｜24,065,262,374.15｜17,630,348,609.22｜19,131,941,135.14｜25,400,594,303.11",
+              zh: "Q1 240.65 亿元、Q2 176.30 亿元、Q3 191.32 亿元、Q4 254.01 亿元。" },
+    qcfo:   { page: 6, quote: "经营活动产生的现金流量净额｜9,187,422,415.09｜27,434,411,397.54｜7,799,552,404.82｜48,042,305,950.98",
+              zh: "Q1 91.87 亿元、Q2 274.34 亿元、Q3 78.00 亿元、Q4 480.42 亿元。" }
+  };
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var motionOK = function () { return !matchMedia("(prefers-reduced-motion: reduce)").matches; };
+
+  /* ---------- 角标编号 ---------- */
+  $$(".cite").forEach(function (el, i) {
+    el.textContent = String(i + 1);
+    el.setAttribute("role", "button");
+    el.setAttribute("tabindex", "0");
+    el.setAttribute("aria-label", "出处 " + (i + 1));
+  });
+
+  /* ---------- 出处弹层 ---------- */
+  var veil = $("#veil"), pop = $("#pop"), backBtn = $("#backBtn");
+  var returnY = null;
+
+  function openSource(id) {
+    var d = SOURCES[id];
+    if (!d) return;
+    returnY = scrollY;
+    $("#popPage").textContent = "第 " + d.page + " 页";
+    var q = $("#popQuote");
+    q.textContent = "";
+    d.quote.split("｜").forEach(function (seg, i) {
+      var el = document.createElement(i === 0 ? "b" : "span");
+      el.textContent = seg;
+      q.appendChild(el);
+    });
+    $("#popZh").textContent = d.zh;
+    veil.classList.add("on");
+    pop.classList.add("on");
+    $("#popX").focus();
+  }
+  function closePop() {
+    veil.classList.remove("on");
+    pop.classList.remove("on");
+    if (returnY != null) { scrollTo({ top: returnY, behavior: "auto" }); returnY = null; }
+  }
+  document.addEventListener("click", function (e) {
+    var c = e.target.closest ? e.target.closest(".cite") : null;
+    if (c) { e.preventDefault(); openSource(c.getAttribute("data-cite")); }
+  });
+  document.addEventListener("keydown", function (e) {
+    var c = e.target.closest ? e.target.closest(".cite") : null;
+    if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openSource(c.getAttribute("data-cite")); }
+  });
+  $("#popX").addEventListener("click", closePop);
+  veil.addEventListener("click", closePop);
+
+  /* ---------- 跳到场景 + 返回 ---------- */
+  var backStack = [];
+
+  function jumpTo(id) {
+    backStack.push(scrollY);
+    try { history.pushState({ y: scrollY }, "", "#" + id); } catch (e) {}
+    var el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: motionOK() ? "smooth" : "auto" });
+    backBtn.hidden = false;
+  }
+
+  function goBack() {
+    var y = backStack.pop();
+    if (y != null) scrollTo({ top: y, behavior: motionOK() ? "smooth" : "auto" });
+    backBtn.hidden = backStack.length === 0;
+  }
+
+  backBtn.addEventListener("click", goBack);
+  addEventListener("popstate", function (e) {
+    if (e.state && e.state.y != null) { backStack.pop(); backBtn.hidden = backStack.length === 0; scrollTo(0, e.state.y); }
+  });
+  $$("[data-go]").forEach(function (b) {
+    b.addEventListener("click", function () { jumpTo(b.getAttribute("data-go")); });
+  });
+
+  /* ---------- 尺子读数 ---------- */
+  var readout = $("#readout");
+  $$(".bar").forEach(function (b) {
+    b.addEventListener("click", function () {
+      $$(".bar").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      var m = b.getAttribute("data-metric");
+      var y = b.getAttribute("data-year");
+      var ex = b.getAttribute("data-exact");
+      var ci = b.getAttribute("data-cite");
+      readout.innerHTML = "";
+      readout.appendChild(document.createTextNode(m + " · " + y + " 年 = "));
+      var strong = document.createElement("b");
+      strong.textContent = ex + " 元";
+      readout.appendChild(strong);
+      readout.appendChild(document.createTextNode("（单位：元）"));
+      var sup = document.createElement("sup");
+      sup.className = "cite";
+      sup.setAttribute("data-cite", ci);
+      sup.setAttribute("role", "button");
+      sup.setAttribute("tabindex", "0");
+      sup.textContent = "*";
+      readout.appendChild(sup);
+    });
+  });
+
+  /* ---------- 先猜再看 ---------- */
+  function wireGuess(id, out, btn, rev, fmt) {
+    var r = $(id), o = $(out), b = $(btn), rv = $(rev);
+    function sync() { o.textContent = fmt(r.value); }
+    r.addEventListener("input", sync);
+    sync();
+    b.addEventListener("click", function () {
+      rv.hidden = false;
+      b.disabled = true;
+      b.textContent = "已揭晓";
+    });
+  }
+  wireGuess("#g1", "#g1o", "#g1b", "#g1r", function (v) { return Number(v).toFixed(2); });
+  wireGuess("#g2", "#g2o", "#g2b", "#g2r", function (v) { return Number(v).toFixed(1); });
+
+  /* ---------- 自测 ---------- */
+  $$(".quiz li").forEach(function (li) {
+    var buttons = $$("button", li);
+    var ans = $(".ans", li);
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        buttons.forEach(function (x) { x.disabled = true; });
+        b.classList.add(b.getAttribute("data-ok") === "1" ? "ok" : "no");
+        if (b.getAttribute("data-ok") !== "1") {
+          var right = buttons.filter(function (x) { return x.getAttribute("data-ok") === "1"; })[0];
+          if (right) right.classList.add("ok");
+        }
+        if (ans) ans.hidden = false;
+      });
+    });
+  });
+
+  /* ---------- 字号 / 明暗 ---------- */
+  var root = document.documentElement;
+  var sizes = [15, 16, 17, 18, 19, 21];
+
+  function applySize(px) { root.style.setProperty("--fs", px + "px"); }
+  function savedSize() {
+    var v = parseInt(store.get("mt24.fs"), 10);
+    return sizes.indexOf(v) >= 0 ? v : 17;
+  }
+  applySize(savedSize());
+  $("#fontUp").addEventListener("click", function () {
+    var i = sizes.indexOf(parseInt(getComputedStyle(root).getPropertyValue("--fs"), 10));
+    var n = sizes[Math.min(sizes.length - 1, (i < 0 ? 2 : i) + 1)];
+    applySize(n); store.set("mt24.fs", String(n));
+  });
+  $("#fontDn").addEventListener("click", function () {
+    var i = sizes.indexOf(parseInt(getComputedStyle(root).getPropertyValue("--fs"), 10));
+    var n = sizes[Math.max(0, (i < 0 ? 2 : i) - 1)];
+    applySize(n); store.set("mt24.fs", String(n));
+  });
+
+  var themeBtn = $("#themeBtn");
+  function applyTheme(t) {
+    root.setAttribute("data-theme", t);
+    themeBtn.textContent = t === "dark" ? "明" : "暗";
+  }
+  function initialTheme() {
+    var t = store.get("mt24.theme");
+    if (t === "dark" || t === "light") return t;
+    return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  applyTheme(initialTheme());
+  themeBtn.addEventListener("click", function () {
+    var t = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    applyTheme(t); store.set("mt24.theme", t);
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (e) {
+    if (!store.get("mt24.theme")) applyTheme(e.matches ? "dark" : "light");
+  });
+
+  /* ---------- 进度 / 接着读 ---------- */
+  var pbar = $("#pbar");
+  var saveTimer = null;
+
+  function onScroll() {
+    var h = document.documentElement.scrollHeight - innerHeight;
+    pbar.style.width = (h > 0 ? (scrollY / h) * 100 : 0) + "%";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { store.set("mt24.pos", String(Math.round(scrollY))); }, 400);
+  }
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  var resume = $("#resume");
+  var savedPos = parseInt(store.get("mt24.pos") || "0", 10);
+  if (savedPos > 400) {
+    resume.hidden = false;
+    resume.addEventListener("click", function () {
+      scrollTo({ top: savedPos, behavior: motionOK() ? "smooth" : "auto" });
+      resume.hidden = true;
+    });
+    setTimeout(function () { resume.hidden = true; }, 9000);
+  }
+
+  /* ---------- 键盘 ---------- */
+  var scenes = $$("[data-scene]");
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closePop(); return; }
+    var tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "button" || tag === "textarea") return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    var idx = 0, best = Infinity;
+    scenes.forEach(function (s, i) {
+      var d = Math.abs(s.getBoundingClientRect().top - 70);
+      if (d < best) { best = d; idx = i; }
+    });
+    var next = scenes[idx + (e.key === "ArrowRight" ? 1 : -1)];
+    if (next) { e.preventDefault(); next.scrollIntoView({ behavior: motionOK() ? "smooth" : "auto" }); }
+  });
+})();
+</script>
+</body>
+</html>
