@@ -263,6 +263,28 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     ok(m.quality_issues.closed_without_notes >= 5, '应保留若干「已关闭但无关闭说明」的单');
     ok(m.quality_issues.duplicate_incidents >= 1, '应保留至少一组重复单');
   });
+  check('知识库导入器：记录/切块/关系/悬空一致，构建可复现且产物不过期', () => {
+    const corpusDir = path.join(ROOT, 'corpus');
+    const { buildLibrary } = require(path.join(corpusDir, 'ingest.cjs'));
+    const lib = buildLibrary(corpusDir);
+    eq(lib.records.length, 189, '记录总数');
+    eq(lib.stats.by_kind.document, 14, '文档数');
+    eq(lib.stats.by_kind.incident, 125, '工单数');
+    eq(lib.stats.by_kind.ci, 19, '资产数');
+    eq(lib.stats.by_kind.change, 28, '变更数');
+    eq(lib.stats.by_kind.image, 3, '图片数');
+    ok(lib.stats.chunk_max_chars <= 600, `单块超过上限：${lib.stats.chunk_max_chars}`);
+    eq(lib.stats.dangling, 5, '悬空边数量');
+    eq(lib.stats.edges, 258, '关系边数量');
+    ok(lib.records.every((r) => r.id && r.text && r.chunks.length > 0), '存在空记录或空块');
+    const docs = lib.records.filter((r) => r.kind === 'document');
+    ok(docs.every((d) => d.chunks.every((c) => c.heading_path.length > 0)), '有文档块丢失标题路径');
+    ok(!docs.some((d) => d.chunks.some((c) => /<!--|\{\{[<%]/.test(c.text))), '块里残留注释或 shortcode');
+    const again = buildLibrary(corpusDir);
+    eq(again.content_hash, lib.content_hash, '同一输入两次构建结果不一致');
+    const disk = JSON.parse(fs.readFileSync(path.join(corpusDir, 'library.json'), 'utf8'));
+    eq(disk.content_hash, lib.content_hash, 'library.json 已过期（重跑 node corpus/ingest.cjs）');
+  });
   check('方案工作台：四步结构 + 5 种可用路线 + 自定义评测集', () => {
     const html = fs.readFileSync(path.join(ROOT, 'planner.html'), 'utf8');
     for (const id of ['step1', 'step2', 'step3', 'step4']) {
