@@ -358,7 +358,9 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       ok(/<header class="sitebar">/.test(html), `${page} 没有统一顶栏`);
       const bar = html.match(/<nav class="sitebar-nav"[\s\S]*?<\/nav>/);
       ok(bar, `${page} 缺少顶栏导航`);
-      eq((bar[0].match(/<a /g) || []).length, 4, `${page} 顶栏标签数量`);
+      eq((bar[0].match(/<a /g) || []).length, 5, `${page} 顶栏标签数量`);
+      ok(bar[0].includes('href="import.html"'), `${page} 顶栏缺少导入体检入口`);
+      ok(bar[0].includes('aria-current="page"'), `${page} 顶栏缺少当前页标记`);
     }
     const css = fs.readFileSync(path.join(ROOT, 'site.css'), 'utf8');
     ok(/\.sitebar\{[\s\S]*?position:sticky;\s*top:0/.test(css), 'site.css 顶栏不是 sticky 顶部');
@@ -439,6 +441,72 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     eq(golden.items.filter((x) => x.reject).length, 2, '拒答题数');
     eq(golden.items.filter((x) => !x.reject && Array.isArray(x.gold) && x.gold.length).length, 13, '有答案题数');
     eq(new Set(golden.items.map((x) => x.id)).size, 15, 'id 唯一');
+  });
+  check('导入体检：可复现 + 报告不过期 + 切块零丢失 + 磁盘对账 + 字段覆盖', () => {
+    const corpusDir = path.join(ROOT, 'corpus');
+    const { buildReport } = require(path.join(corpusDir, 'audit.cjs'));
+
+    // ① 确定性：同一输入两次构建哈希一致（generated_at 不参与哈希）
+    const a = buildReport(corpusDir);
+    const b = buildReport(corpusDir);
+    eq(a.content_hash, b.content_hash, '两次体检 content_hash 不一致（有非确定性输入）');
+
+    // ② 落盘报告不能过期：页面读到的是旧数据就会骗人
+    const onDiskReport = JSON.parse(fs.readFileSync(path.join(corpusDir, 'import-report.json'), 'utf8'));
+    eq(onDiskReport.content_hash, a.content_hash, 'import-report.json 已过期，先跑 node corpus/audit.cjs');
+
+    // ③ 切块零丢失：块可回查、拼接逐字一致、字符残差为 0
+    eq(a.totals.unlocatable, 0, '有块无法在原文定位');
+    eq(a.totals.locatable, a.totals.doc_chunks, '可定位块数不等于文档块总数');
+    eq(a.totals.docs_intact, a.totals.by_kind_files.document, '有文档的块拼接与原文不一致');
+    eq(a.totals.lost_chars, 0, '有字符没进块');
+    eq(a.totals.lost_paragraphs, 0, '有段落没进块');
+    for (const d of a.chunking.docs) {
+      ok(d.status === 'ok' || d.status === 'too_short', `${d.path} 状态异常：${d.status}`);
+      ok(d.chunks > 0, `${d.path} 没有产出块`);
+      ok(d.content_intact && d.unlocatable.length === 0, `${d.path} 切块校验未通过`);
+    }
+    // 短文档是已知缺口（列表页/占位页），必须被显式计数，不能静默放过
+    eq(a.chunking.docs.filter((d) => d.status === 'too_short').length, 1, '过短文档数量');
+
+    // ④ 磁盘 vs 清单：漏登 / 丢失 / 不支持都必须为 0
+    eq(a.disk.unregistered.length, 0, '磁盘有未登记文件：' + a.disk.unregistered.join('、'));
+    eq(a.disk.missing.length, 0, '清单登记的文件在磁盘上缺失：' + a.disk.missing.join('、'));
+    eq(a.disk.unsupported.length, 0, '出现当前不支持的格式：' + a.disk.unsupported.join('、'));
+    eq(a.files.length, 20, '文件行数');
+    eq(a.totals.by_kind_files.document, 14, '文档数');
+    eq(a.totals.by_kind_files.image, 3, '图片数');
+    eq(a.totals.by_kind_files.dataset, 3, '表格数');
+    eq(a.files.length, a.totals.by_kind_files.document + a.totals.by_kind_files.image + a.totals.by_kind_files.dataset,
+      '按类型文件数之和与总数不符');
+
+    // ⑤ 行标识唯一，且带类型前缀（页面抽屉靠 uid 定位）
+    const uids = a.files.map((f) => f.uid);
+    eq(new Set(uids).size, uids.length, '文件 uid 有重复');
+    for (const f of a.files) {
+      ok(f.uid === f.kind + ':' + f.id, `${f.path} 的 uid 不是 kind:id`);
+      ok(f.bytes > 0 && typeof f.size_label === 'string', `${f.path} 缺大小信息`);
+      ok(typeof f.source_system === 'string', `${f.path} 缺来源字段`);
+      ok(Array.isArray(f.warnings), `${f.path} 告警不是数组`);
+    }
+
+    // ⑥ 字段覆盖：表里的列要么进正文、要么明确标成只在元数据
+    const inc = a.fields.find((f) => f.id === 'incident');
+    ok(inc, '缺 incident 字段报告');
+    for (const col of ['opened_at', 'kb_ref']) ok(inc.columns_meta_only.includes(col), `incident.${col} 应判为 meta_only`);
+    ok(inc.columns_text.includes('state'), 'incident.state 应判为进了正文');
+    for (const ds of a.fields) {
+      const sum = ds.columns_text.length + ds.columns_meta_only.length + ds.columns_partial.length
+        + ds.columns_undetermined.length + ds.columns_empty.length;
+      eq(sum, ds.columns.length, `${ds.id} 列分类数不等于列数`);
+    }
+
+    // ⑦ 页面存在且真的走接口，不是写死数据
+    const html = fs.readFileSync(path.join(ROOT, 'import.html'), 'utf8');
+    ok(html.includes('/api/import-report'), 'import.html 未接入 /api/import-report');
+    ok(html.includes('rebuild=1'), 'import.html 缺少重新体检入口');
+    ok(html.includes('data-uid'), 'import.html 文件行缺少 uid 标识');
+    ok(src.includes("'import.html'"), 'server.cjs 静态白名单缺 import.html');
   });
 
   // ───────────────────── 汇总 ─────────────────────

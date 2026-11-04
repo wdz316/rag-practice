@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>导入体检 · 文件 / 记录 / 切块 逐层对账</title>
+<link rel="stylesheet" href="site.css">
+<style>
+  :root{
+    --bg:#08090B; --panel:#0F1114; --panel2:#13161A; --panel3:#171B20;
+    --line:rgba(255,255,255,.075); --line2:rgba(255,255,255,.14);
+    --txt:#E9EBEF; --dim:#8B909A; --dim2:#757C87;
+    --cyan:#A8C7FA; --amber:#E0B47A; --mag:#C9A7FF; --green:#7ED0A7; --red:#F08A8A;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+    --sans:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    --r:14px; --r-sm:9px; --r-xs:6px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 var(--sans);
+    background-image:radial-gradient(900px 500px at 8% -8%,rgba(168,199,250,.09),transparent 60%),
+                     radial-gradient(700px 460px at 96% 0%,rgba(201,167,255,.06),transparent 55%);
+    background-attachment:fixed}
+  a{color:var(--cyan);text-decoration:none}
+  button,input,select{font:inherit}
+  button{cursor:pointer}
+  .mono{font-family:var(--mono)}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+  main{max-width:1280px;margin:0 auto;padding:26px 24px 96px}
+
+  /* ---------- hero ---------- */
+  .hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr);gap:34px;align-items:end;padding:10px 0 28px}
+  .kicker{font:700 10px var(--mono);letter-spacing:.2em;color:var(--cyan);margin-bottom:12px}
+  .hero h1{font-size:clamp(26px,3.4vw,40px);line-height:1.14;letter-spacing:-.035em;margin:0 0 14px;font-weight:720}
+  .hero h1 em{font-style:normal;color:var(--cyan)}
+  .hero p{max-width:640px;margin:0;color:var(--dim);font-size:13.5px;line-height:1.8}
+  .hero p code{font:11.5px var(--mono);color:var(--txt);background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px}
+
+  /* ---------- 流水线 ---------- */
+  .pipe{border:1px solid var(--line);border-radius:var(--r);background:linear-gradient(180deg,var(--panel2),#0C0E11);padding:14px 16px}
+  .pipe-head{font:700 9.5px var(--mono);letter-spacing:.16em;color:var(--amber);margin-bottom:10px}
+  .pipe-row{display:flex;align-items:center;gap:8px}
+  .pipe-node{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:var(--r-xs);padding:8px 9px;background:#0B0D10}
+  .pipe-node b{display:block;font:700 16px/1.1 var(--mono);color:var(--txt);letter-spacing:-.02em}
+  .pipe-node span{display:block;font-size:10px;color:var(--dim2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pipe-arrow{flex:0 0 auto;color:var(--dim2);font:12px var(--mono)}
+  .pipe-foot{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+  .pipe-foot span{font:10px var(--mono);color:var(--dim2)}
+  .pipe-foot b{color:var(--dim);font-weight:600}
+
+  /* ---------- KPI ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:0 0 20px}
+  .kpi{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);padding:12px 13px 11px;position:relative;overflow:hidden}
+  .kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--line2)}
+  .kpi.ok::after{background:rgba(126,208,167,.65)}
+  .kpi.warn::after{background:rgba(224,180,122,.7)}
+  .kpi.bad::after{background:rgba(240,138,138,.8)}
+  .kpi dt{font-size:10.5px;color:var(--dim2);margin:0 0 5px;line-height:1.4}
+  .kpi dd{margin:0;font:700 20px/1.1 var(--mono);letter-spacing:-.03em;color:var(--txt)}
+  .kpi dd small{font:10px var(--mono);color:var(--dim2);letter-spacing:0;margin-left:3px}
+  .kpi .sub{font:9.5px var(--mono);color:var(--dim2);margin-top:4px}
+
+  /* ---------- section ---------- */
+  .sec{border:1px solid var(--line);border-radius:var(--r);background:linear-gradient(180deg,var(--panel),#0C0E11);
+    padding:20px 22px 22px;margin:0 0 16px;scroll-margin-top:78px}
+  .sec-head{display:flex;align-items:flex-start;gap:13px;padding-bottom:14px;margin-bottom:16px;
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .sec-head .num{font:700 10.5px var(--mono);color:var(--amber);border:1px solid rgba(224,180,122,.35);
+    background:rgba(224,180,122,.07);border-radius:6px;padding:4px 7px;margin-top:1px}
+  .sec-head h2{font-size:16.5px;margin:0;letter-spacing:-.01em}
+  .sec-head p{margin:4px 0 0;color:var(--dim);font-size:12px;max-width:820px;line-height:1.7}
+  .sec-head .side{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+  /* ---------- 控件 ---------- */
+  .btn{border:1px solid var(--line2);background:#0B0D10;color:var(--dim);border-radius:999px;
+    padding:6px 13px;font-size:11.5px;transition:all .15s;white-space:nowrap}
+  .btn:hover{color:var(--txt);border-color:var(--dim)}
+  .btn.on{color:#08090B;background:var(--cyan);border-color:var(--cyan);font-weight:700}
+  .btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .search{background:#0B0D10;border:1px solid var(--line2);border-radius:999px;color:var(--txt);
+    padding:6px 12px;font-size:11.5px;outline:0;min-width:170px}
+  .search:focus{border-color:rgba(168,199,250,.55)}
+
+  /* ---------- 表格 ---------- */
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-sm);background:#0B0D10}
+  table{border-collapse:collapse;width:100%;font-size:11.5px}
+  thead th{position:sticky;top:0;z-index:2;background:#101317;text-align:left;font-weight:650;color:var(--dim2);
+    font-size:10px;letter-spacing:.04em;padding:8px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+  tbody td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.045);vertical-align:middle}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr.clickable{cursor:pointer}
+  tbody tr.clickable:hover{background:rgba(255,255,255,.028)}
+  tbody tr.sel{background:rgba(168,199,250,.08)}
+  td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .fname{display:flex;flex-direction:column;gap:2px;min-width:190px}
+  .fname b{font-weight:600;font-size:11.5px;color:var(--txt);word-break:break-all}
+  .fname span{font:9.5px var(--mono);color:var(--dim2)}
+  .tag{display:inline-block;font:9px var(--mono);padding:1px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--dim);white-space:nowrap}
+  .tag.ok{color:var(--green);border-color:rgba(126,208,167,.32);background:rgba(126,208,167,.07)}
+  .tag.warn{color:var(--amber);border-color:rgba(224,180,122,.32);background:rgba(224,180,122,.07)}
+  .tag.bad{color:var(--red);border-color:rgba(240,138,138,.32);background:rgba(240,138,138,.07)}
+  .tag.info{color:var(--cyan);border-color:rgba(168,199,250,.3);background:rgba(168,199,250,.07)}
+  .tag.mute{color:var(--dim2)}
+  .tiny{font:10px var(--mono);color:var(--dim2)}
+  .muted{color:var(--dim2)}
+
+  /* ---------- 结论 ---------- */
+  .findings{display:flex;flex-direction:column;gap:7px}
+  .finding{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;align-items:start;
+    border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:11px 13px}
+  .finding .lv{font:700 9px var(--mono);letter-spacing:.1em;text-align:center;padding:3px 0;border-radius:4px;border:1px solid var(--line2);color:var(--dim)}
+  .finding.ok .lv{color:var(--green);border-color:rgba(126,208,167,.35);background:rgba(126,208,167,.08)}
+  .finding.warn .lv{color:var(--amber);border-color:rgba(224,180,122,.35);background:rgba(224,180,122,.08)}
+  .finding.bad .lv{color:var(--red);border-color:rgba(240,138,138,.35);background:rgba(240,138,138,.08)}
+  .finding.info .lv{color:var(--cyan);border-color:rgba(168,199,250,.3);background:rgba(168,199,250,.07)}
+  .finding b{display:block;font-size:12.5px;font-weight:650;line-height:1.5}
+  .finding p{margin:3px 0 0;font-size:11.5px;color:var(--dim);line-height:1.7}
+
+  /* ---------- 磁盘对账 ---------- */
+  .disk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}
+  .disk-card{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:13px 14px}
+  .disk-card h3{margin:0;font-size:11.5px;font-weight:650;display:flex;align-items:center;gap:7px}
+  .disk-card h3 em{font:700 15px var(--mono);font-style:normal;margin-left:auto}
+  .disk-card.ok h3 em{color:var(--green)}
+  .disk-card.warn h3 em{color:var(--amber)}
+  .disk-card.bad h3 em{color:var(--red)}
+  .disk-card p{margin:7px 0 0;font-size:11px;color:var(--dim);line-height:1.65}
+  .disk-card ul{margin:8px 0 0;padding-left:16px;font:10.5px/1.7 var(--mono);color:var(--dim);word-break:break-all}
+  .disk-card li::marker{color:var(--dim2)}
+
+  /* ---------- 字符流水 ---------- */
+  .flow{display:grid;gap:6px;margin:0 0 16px}
+  .flow-row{display:grid;grid-template-columns:132px minmax(0,1fr) 92px;gap:12px;align-items:center}
+  .flow-label{font-size:11px;color:var(--dim);text-align:right}
+  .flow-track{height:16px;border-radius:4px;background:rgba(255,255,255,.04);overflow:hidden;position:relative}
+  .flow-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,rgba(168,199,250,.55),rgba(168,199,250,.25))}
+  .flow-fill.dim{background:linear-gradient(90deg,rgba(224,180,122,.45),rgba(224,180,122,.18))}
+  .flow-fill.mute{background:linear-gradient(90deg,rgba(255,255,255,.16),rgba(255,255,255,.06))}
+  .flow-val{font:10.5px var(--mono);color:var(--dim);text-align:right;white-space:nowrap}
+  .flow-note{grid-column:2 / 4;font-size:10.5px;color:var(--dim2);margin-top:-1px}
+
+  .hist{display:flex;align-items:flex-end;gap:8px;height:78px;margin:4px 0 0;padding:0 2px}
+  .hist-col{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;min-width:0}
+  .hist-bar{background:linear-gradient(180deg,rgba(168,199,250,.5),rgba(168,199,250,.16));border-radius:3px 3px 0 0;min-height:2px}
+  .hist-col b{font:9.5px var(--mono);color:var(--dim);text-align:center}
+  .hist-col span{font:8.5px var(--mono);color:var(--dim2);text-align:center;white-space:nowrap;overflow:hidden}
+  .hist-wrap{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:12px 14px 10px;margin:0 0 16px}
+  .hist-title{font:700 9.5px var(--mono);letter-spacing:.14em;color:var(--amber);margin-bottom:6px}
+
+  /* ---------- 字段覆盖 ---------- */
+  .ds{ border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:13px 15px;margin:0 0 10px}
+  .ds-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+  .ds-head b{font-size:12.5px}
+  .ds-head .tiny{margin-left:auto}
+  .col-chips{display:flex;gap:5px;flex-wrap:wrap}
+  .col{font:10px var(--mono);padding:3px 7px;border-radius:5px;border:1px solid var(--line2);color:var(--dim)}
+  .col.text{color:var(--green);border-color:rgba(126,208,167,.3);background:rgba(126,208,167,.06)}
+  .col.meta_only{color:var(--amber);border-color:rgba(224,180,122,.32);background:rgba(224,180,122,.07)}
+  .col.undetermined{color:var(--dim2)}
+  .col.empty{color:var(--dim2);border-style:dashed}
+  .col.partial{color:var(--mag);border-color:rgba(201,167,255,.3);background:rgba(201,167,255,.06)}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:10.5px;color:var(--dim2);margin:2px 0 14px}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+  /* ---------- 完整性 ---------- */
+  .warn-list{display:grid;gap:5px}
+  .warn-row{display:grid;grid-template-columns:190px minmax(0,1fr) 44px;gap:12px;align-items:center}
+  .warn-code{font:10.5px var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .warn-track{height:8px;border-radius:999px;background:rgba(255,255,255,.05);overflow:hidden}
+  .warn-fill{height:100%;border-radius:999px;background:rgba(224,180,122,.55)}
+  .warn-count{font:10.5px var(--mono);color:var(--dim);text-align:right}
+
+  /* ---------- 抽屉 ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(4,5,7,.62);backdrop-filter:blur(2px);z-index:100;display:none}
+  .scrim.show{display:block}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,94vw);z-index:101;background:#0C0E11;
+    border-left:1px solid var(--line2);transform:translateX(102%);transition:transform .22s ease;
+    display:flex;flex-direction:column;box-shadow:-24px 0 60px rgba(0,0,0,.45)}
+  .drawer.show{transform:none}
+  .drawer-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .drawer-head h2{margin:0;font-size:14px;line-height:1.4;word-break:break-all}
+  .drawer-head .tiny{margin-top:3px}
+  .drawer-close{margin-left:auto;flex:0 0 auto;border:1px solid var(--line2);background:#0B0D10;color:var(--dim);
+    border-radius:8px;width:28px;height:28px;line-height:1;font-size:15px}
+  .drawer-close:hover{color:var(--txt)}
+  .drawer-body{padding:16px 18px 40px;overflow-y:auto}
+  .dl{display:grid;grid-template-columns:104px minmax(0,1fr);gap:7px 14px;margin:0 0 16px}
+  .dl dt{font-size:11px;color:var(--dim2)}
+  .dl dd{margin:0;font-size:11.5px;color:var(--txt);word-break:break-all}
+  .dl dd.mono{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+  .subbar{font:700 9.5px var(--mono);letter-spacing:.14em;color:var(--amber);margin:18px 0 9px;padding-bottom:6px;border-bottom:1px dashed var(--line)}
+  .minigrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .mini{border:1px solid var(--line);border-radius:var(--r-xs);background:var(--panel2);padding:8px 10px}
+  .mini span{display:block;font-size:10px;color:var(--dim2)}
+  .mini b{display:block;font:700 13px var(--mono);letter-spacing:-.02em;margin-top:2px}
+
+  .empty-note{border:1px dashed var(--line2);border-radius:var(--r-sm);padding:12px 14px;font-size:11.5px;color:var(--dim);line-height:1.7}
+  .err{border:1px solid rgba(240,138,138,.32);background:rgba(240,138,138,.06);border-radius:var(--r-sm);padding:14px 16px;font-size:12px;color:var(--txt)}
+  .err code{font:11px var(--mono);background:rgba(0,0,0,.35);padding:1px 5px;border-radius:4px}
+  .foot{margin-top:26px;font-size:11px;color:var(--dim2);line-height:1.8}
+
+  @media (max-width:880px){
+    .hero{grid-template-columns:1fr;gap:22px}
+    main{padding:18px 14px 80px}
+    .sec{padding:16px 14px 18px}
+    .flow-row{grid-template-columns:104px minmax(0,1fr) 74px;gap:8px}
+    .warn-row{grid-template-columns:130px minmax(0,1fr) 38px}
+  }
+</style>
+</head>
+<body>
+
+<header class="sitebar">
+  <a class="sitebar-brand" href="solutions.html">
+    <b>RAG · IMPORT AUDIT</b><span>文件 → 记录 → 块 · 逐层对账</span>
+  </a>
+  <nav class="sitebar-nav" aria-label="站点导航">
+    <a href="solutions.html">方案全景</a>
+    <a href="planner.html">方案设计</a>
+    <a href="viz.html">检索追踪</a>
+    <a href="brief.html">一页说明</a>
+    <a class="on" href="import.html" aria-current="page">导入体检</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="heroTitle">
+    <div>
+      <div class="kicker">IMPORT AUDIT · CORP-KB-DEMO</div>
+      <h1 id="heroTitle">先看导入有没有漏，<br>再谈<em>检索准不准</em></h1>
+      <p>这一页不评价回答质量，只回答一个更前置的问题：<b>源头的文件，是不是都进来了、都切对了</b>。四层对账——磁盘上的文件、清单里登记的文件、合成后的记录、切分后的块——每一层都给出数字和差集。
+        数据来自 <code>corpus/import-report.json</code>，由 <code>node corpus/audit.cjs</code> 生成。</p>
+    </div>
+    <div class="pipe" aria-label="导入流水线">
+      <div class="pipe-head">PIPELINE</div>
+      <div class="pipe-row">
+        <div class="pipe-node"><b id="pDisk">—</b><span>磁盘文件</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node"><b id="pRegistered">—</b><span>清单登记</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node"><b id="pRecords">—</b><span>合成记录</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node"><b id="pChunks">—</b><span>切分块</span></div>
+      </div>
+      <div class="pipe-foot">
+        <span>漏 <b id="pMissing">—</b></span>
+        <span>断 <b id="pGone">—</b></span>
+        <span>丢字 <b id="pLost">—</b></span>
+        <span>悬空边 <b id="pDangling">—</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="关键指标" class="kpis" id="kpis"></section>
+
+  <section class="sec" id="sec-findings">
+    <div class="sec-head">
+      <span class="num">01</span>
+      <div>
+        <h2>体检结论</h2>
+        <p>每条都由下面的数字算出，不是写死的文案。绿色是通过项，黄色是需要你知道但不必现在处理的缺口，红色是必须修的。</p>
+      </div>
+      <div class="side"><span class="tiny" id="generatedAt"></span></div>
+    </div>
+    <div class="findings" id="findings"></div>
+  </section>
+
+  <section class="sec" id="sec-files">
+    <div class="sec-head">
+      <span class="num">02</span>
+      <div>
+        <h2>文件清单</h2>
+        <p>每个登记文件的体积、来源、许可、可见范围，以及它合成出多少条记录、切出多少块、连了多少条关系。点任意一行看明细。</p>
+      </div>
+      <div class="side">
+        <input class="search" id="fileSearch" type="search" placeholder="搜路径 / 来源 / 许可" aria-label="搜索文件">
+        <div class="chips" id="kindChips" role="group" aria-label="按类型筛选">
+          <button class="btn on" data-kind="all">全部</button>
+          <button class="btn" data-kind="document">文档</button>
+          <button class="btn" data-kind="image">图片</button>
+          <button class="btn" data-kind="dataset">表</button>
+        </div>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table id="fileTable">
+        <caption class="sr-only">导入文件清单与合成状态</caption>
+        <thead>
+          <tr>
+            <th scope="col">文件</th>
+            <th scope="col">类型</th>
+            <th scope="col" class="num">大小</th>
+            <th scope="col">来源 / 许可</th>
+            <th scope="col">可见范围</th>
+            <th scope="col" class="num">记录</th>
+            <th scope="col" class="num">块</th>
+            <th scope="col" class="num">关系 出/入</th>
+            <th scope="col">状态</th>
+          </tr>
+        </thead>
+        <tbody id="fileBody"></tbody>
+      </table>
+    </div>
+    <p class="tiny" style="margin:10px 0 0">记录 = 合成后的可检索单元（1 个文件可产出多条，如 1 个 CSV 出 125 条工单）；块 = 实际的检索粒度。</p>
+  </section>
+
+  <section class="sec" id="sec-disk">
+    <div class="sec-head">
+      <span class="num">03</span>
+      <div>
+        <h2>磁盘 ↔ 清单 对账</h2>
+        <p>最容易被忽略的一层：<b>文件在目录里，但清单没登记</b>，导入器会当成不存在，一路静默跳过。反过来，清单登记了但文件被移走，导入会直接断在这里。</p>
+      </div>
+    </div>
+    <div class="disk-grid" id="diskGrid"></div>
+  </section>
+
+  <section class="sec" id="sec-chunk">
+    <div class="sec-head">
+      <span class="num">04</span>
+      <div>
+        <h2>切分校验 · 原文 vs 块</h2>
+        <p>校验三件事：① 每个块都能在原文里原样找到（没有凭空造块）；② 所有块按顺序去空白拼接后，与"原文去掉标题行"逐字相同（没丢字、没重复、没乱序）；③ 被剥离的部分都有名有姓（标题、注释、shortcode），不是不明损耗。</p>
+      </div>
+      <div class="side">
+        <button class="btn" id="onlyBad" aria-pressed="false">只看有差异的</button>
+      </div>
+    </div>
+
+    <div class="flow" id="charFlow"></div>
+    <div class="hist-wrap">
+      <div class="hist-title">块长分布（全部 <span id="histTotal">—</span> 块）</div>
+      <div class="hist" id="chunkHist"></div>
+    </div>
+
+    <div class="tbl-wrap">
+      <table id="chunkTable">
+        <caption class="sr-only">逐文档切分校验</caption>
+        <thead>
+          <tr>
+            <th scope="col">文档</th>
+            <th scope="col" class="num">原文</th>
+            <th scope="col" class="num">去噪后</th>
+            <th scope="col" class="num">剥离：标题</th>
+            <th scope="col" class="num">剥离：注释</th>
+            <th scope="col" class="num">块字符</th>
+            <th scope="col" class="num">可检索率</th>
+            <th scope="col" class="num">块数</th>
+            <th scope="col">回查 / 拼接</th>
+            <th scope="col" class="num">长度 最短–最长</th>
+          </tr>
+        </thead>
+        <tbody id="chunkBody"></tbody>
+      </table>
+    </div>
+    <p class="tiny" style="margin:10px 0 0">可检索率 = 块内字符 ÷ 原文非空白字符。标题进 <span class="mono">heading_path</span>、注释按噪声清掉，所以这个数不会到 100%；<b>关键是每一分都能解释</b>。</p>
+  </section>
+
+  <section class="sec" id="sec-fields">
+    <div class="sec-head">
+      <span class="num">05</span>
+      <div>
+        <h2>表字段覆盖 · 哪些值进了可检索文本</h2>
+        <p>CSV 一行合成一条记录，但不是每一列都写进了可检索正文。只在元数据里的列，结构化过滤（按时间、按单号）仍然可用，<b>但关键词和向量检索命中不了</b>。</p>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i style="background:rgba(126,208,167,.7)"></i>进正文</span>
+      <span><i style="background:rgba(224,180,122,.75)"></i>仅元数据</span>
+      <span><i style="background:rgba(201,167,255,.7)"></i>部分进正文</span>
+      <span><i style="background:rgba(255,255,255,.22)"></i>值太短无法判定</span>
+      <span><i style="background:transparent;border:1px dashed rgba(255,255,255,.35)"></i>整列为空</span>
+    </div>
+    <div id="fieldsWrap"></div>
+  </section>
+
+  <section class="sec" id="sec-integrity">
+    <div class="sec-head">
+      <span class="num">06</span>
+      <div>
+        <h2>关系与告警</h2>
+        <p>合成阶段留下的问题：悬空的引用（指向库里不存在的东西）和质量告警。这些不修也不会让导入失败，但会让检索在特定问题上必然答错。</p>
+      </div>
+      <div class="side"><span class="tiny" id="integritySide"></span></div>
+    </div>
+    <div class="warn-list" id="warnList"></div>
+    <div class="subbar" style="margin-top:20px">悬空边（保留并标记 dangling，不删除）</div>
+    <div class="tbl-wrap">
+      <table id="danglingTable">
+        <caption class="sr-only">悬空关系边</caption>
+        <thead><tr><th scope="col">从</th><th scope="col">关系</th><th scope="col">到（不在库中）</th></tr></thead>
+        <tbody id="danglingBody"></tbody>
+      </table>
+    </div>
+    <div class="foot" id="boundaryNote"></div>
+  </section>
+
+  <section class="sec" id="sec-run">
+    <div class="sec-head">
+      <span class="num">07</span>
+      <div>
+        <h2>重新体检</h2>
+        <p>改了语料（加文件、改 manifest、重跑生成器）之后，点这里重算，不必重启服务。</p>
+      </div>
+      <div class="side"><button class="btn on" id="rebuild">重新体检</button></div>
+    </div>
+    <div id="rebuildOut" class="tiny" role="status" aria-live="polite"></div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <h2 id="drawerTitle">文件明细</h2>
+      <div class="tiny" id="drawerSub"></div>
+    </div>
+    <button class="drawer-close" id="drawerClose" aria-label="关闭明细">×</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<script>
+(function () {
+  'use strict';
+
+  var state = { report: null, kind: 'all', q: '', onlyBad: false, selected: null };
+  var $ = function (id) { return document.getElementById(id); };
+
+  var NUM = function (n) { return n == null ? '—' : Number(n).toLocaleString('en-US'); };
+  var PCT = function (x) { return (x * 100).toFixed(x >= 0.999 ? 0 : 1) + '%'; };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var KIND = { document: '文档', image: '图片', dataset: '表' };
+  var STATUS = {
+    ok: ['通过', 'ok'], too_short: ['过短', 'warn'], needs_ocr: ['待 OCR', 'warn'],
+    missing: ['缺失', 'bad'], hash_mismatch: ['哈希不符', 'bad'],
+  };
+  var LEVEL = { ok: '通过', info: '提示', warn: '注意', bad: '必须修' };
+  var WHERE = {
+    text: ['进正文', 'text'], meta_only: ['仅元数据', 'meta_only'], partial: ['部分进正文', 'partial'],
+    undetermined: ['值太短', 'undetermined'], empty: ['整列为空', 'empty'],
+  };
+
+  function render(report) {
+    state.report = report;
+    var t = report.totals;
+    $('pDisk').textContent = NUM(report.disk.on_disk);
+    $('pRegistered').textContent = NUM(report.disk.registered);
+    $('pRecords').textContent = NUM(t.records);
+    $('pChunks').textContent = NUM(t.chunks);
+    $('pMissing').textContent = NUM(t.unregistered);
+    $('pGone').textContent = NUM(t.missing);
+    $('pLost').textContent = NUM(t.lost_chars);
+    $('pDangling').textContent = NUM(t.dangling);
+    $('generatedAt').textContent = '体检于 ' + new Date(report.generated_at).toLocaleString('zh-CN', { hour12: false }) + ' · hash ' + report.content_hash.slice(0, 10);
+    $('rebuildOut').innerHTML = '当前报告 <span class="mono">' + esc(report.content_hash) + '</span>';
+
+    renderKpis(report);
+    renderFindings(report);
+    renderFiles();
+    renderDisk(report);
+    renderChunk(report);
+    renderFields(report);
+    renderIntegrity(report);
+    renderBoundary(report);
+  }
+
+  /* ---------------- KPI ---------------- */
+  function renderKpis(report) {
+    var t = report.totals;
+    var size = report.by_type.map(function (x) { return x.key + ' ' + x.size_label; }).join(' · ');
+    var kpis = [
+      { k: '登记文件', v: NUM(t.files), sub: t.by_kind_files.document + ' 文档 · ' + t.by_kind_files.image + ' 图片 · ' + t.by_kind_files.dataset + ' 表', cls: 'ok' },
+      { k: '内容体积', v: t.size_label, sub: size, cls: '' },
+      { k: '合成记录', v: NUM(t.records), sub: '一行/一份 → 一条记录', cls: 'ok' },
+      { k: '切分块', v: NUM(t.chunks), sub: '实际检索粒度', cls: 'ok' },
+      { k: '块可回查', v: PCT(t.locatable_ratio), sub: NUM(t.locatable) + ' / ' + NUM(t.doc_chunks) + ' 块', cls: t.unlocatable ? 'bad' : 'ok' },
+      { k: '拼接一致', v: t.docs_intact + '/' + t.by_kind_files.document, sub: '去空白逐字比对', cls: t.docs_intact === t.by_kind_files.document ? 'ok' : 'bad' },
+      { k: '未登记文件', v: NUM(t.unregistered), sub: t.unregistered ? '会被静默跳过' : '清单与磁盘一致', cls: t.unregistered ? 'bad' : 'ok' },
+      { k: '悬空引用', v: NUM(t.dangling), sub: '保留并标记', cls: t.dangling ? 'warn' : 'ok' },
+    ];
+    $('kpis').innerHTML = kpis.map(function (x) {
+      return '<dl class="kpi ' + x.cls + '"><dt>' + esc(x.k) + '</dt><dd>' + esc(x.v) + '</dd><div class="sub">' + esc(x.sub) + '</div></dl>';
+    }).join('');
+  }
+
+  /* ---------------- 结论 ---------------- */
+  function renderFindings(report) {
+    $('findings').innerHTML = report.findings.map(function (f) {
+      return '<div class="finding ' + f.level + '"><span class="lv">' + (LEVEL[f.level] || f.level) + '</span>' +
+        '<div><b>' + esc(f.title) + '</b><p>' + esc(f.detail) + '</p></div></div>';
+    }).join('');
+  }
+
+  /* ---------------- 文件表 ---------------- */
+  function renderFiles() {
+    var report = state.report;
+    var q = state.q.toLowerCase();
+    var rows = report.files.filter(function (f) {
+      if (state.kind !== 'all' && f.kind !== state.kind) return false;
+      if (!q) return true;
+      return (f.path + ' ' + f.source_system + ' ' + f.license + ' ' + f.id).toLowerCase().indexOf(q) >= 0;
+    });
+    var body = $('fileBody');
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="9" class="muted" style="padding:18px">没有匹配的文件</td></tr>';
+    } else {
+      body.innerHTML = rows.map(function (f) {
+        var st = STATUS[f.status] || [f.status, 'mute'];
+        var warnTag = f.warnings.length ? ' <span class="tag warn">' + f.warnings.length + ' 告警</span>' : '';
+        return '<tr class="clickable" data-uid="' + esc(f.uid) + '" tabindex="0" role="button" aria-label="查看 ' + esc(f.path) + ' 明细">' +
+          '<td><div class="fname"><b>' + esc(f.path) + '</b><span>' + esc(f.id) + '</span></div></td>' +
+          '<td><span class="tag mute">' + esc(KIND[f.kind] || f.kind) + '</span></td>' +
+          '<td class="num">' + esc(f.size_label) + '</td>' +
+          '<td><div class="fname"><b style="font-weight:400;font-size:10.5px">' + esc(f.source_system || '—') + '</b><span>' + esc(f.license || '—') + '</span></div></td>' +
+          '<td><span class="tiny">' + esc((f.acl || []).join(' / ') || '—') + '</span></td>' +
+          '<td class="num">' + NUM(f.records) + '</td>' +
+          '<td class="num">' + NUM(f.chunks) + '</td>' +
+          '<td class="num">' + NUM(f.edges_out) + ' / ' + NUM(f.edges_in) + '</td>' +
+          '<td><span class="tag ' + st[1] + '">' + esc(st[0]) + '</span>' + warnTag + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+    Array.prototype.forEach.call(body.querySelectorAll('tr[data-uid]'), function (tr) {
+      tr.addEventListener('click', function () { openDetail(tr.getAttribute('data-uid')); });
+      tr.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(tr.getAttribute('data-uid')); }
+      });
+    });
+  }
+
+  $('kindChips').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-kind]');
+    if (!b) return;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    state.kind = b.getAttribute('data-kind');
+    renderFiles();
+  });
+  $('fileSearch').addEventListener('input', function () { state.q = this.value.trim(); renderFiles(); });
+
+  /* ---------------- 磁盘对账 ---------------- */
+  function renderDisk(report) {
+    var d = report.disk;
+    var cards = [
+      {
+        cls: d.unregistered.length ? 'warn' : 'ok', title: '已登记且在盘', n: d.registered - d.missing.length,
+        p: '清单与目录一致。' + (d.unregistered.length ? '' : '没有发现"文件躺着但没人管"的情况。'),
+        list: [],
+      },
+      {
+        cls: d.unregistered.length ? 'bad' : 'ok', title: '在盘但未登记', n: d.unregistered.length,
+        p: d.unregistered.length ? '这些文件不会被导入，也不会有任何报错——最危险的一类遗漏。' : '空。若往目录里新丢文件而没登记，会立刻出现在这里。',
+        list: d.unregistered,
+      },
+      {
+        cls: d.missing.length ? 'bad' : 'ok', title: '登记但不在盘', n: d.missing.length,
+        p: d.missing.length ? '清单指向了不存在的文件，导入会直接失败。' : '空。清单里的每个路径都能打开。',
+        list: d.missing,
+      },
+      {
+        cls: d.unsupported.length ? 'warn' : 'ok', title: '类型不支持', n: d.unsupported.length,
+        p: d.unsupported.length ? '看得见、但没有解析器，等于漏。' : '当前语料全是已支持格式（.md / .rst / .txt / .csv / .png）。',
+        list: d.unsupported,
+      },
+    ];
+    $('diskGrid').innerHTML = cards.map(function (c) {
+      return '<div class="disk-card ' + c.cls + '"><h3>' + esc(c.title) + '<em>' + NUM(c.n) + '</em></h3>' +
+        '<p>' + esc(c.p) + '</p>' +
+        (c.list.length ? '<ul>' + c.list.slice(0, 8).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  /* ---------------- 切分校验 ---------------- */
+  function renderChunk(report) {
+    var t = report.totals;
+    var steps = [
+      { label: '原文字符', v: t.raw_chars, cls: '', note: '所有文档的正文（含 frontmatter 与注释），去掉空白后计' },
+      { label: '− frontmatter', v: t.frontmatter_chars, cls: 'dim', note: 'YAML 头：标题、权重等，进元数据不进块' },
+      { label: '− 注释 / shortcode', v: t.stripped_chars, cls: 'dim', note: 'HTML 注释、Hugo shortcode、rst 锚点（其中部分是英文原文）' },
+      { label: '− 标题行', v: t.heading_chars, cls: 'dim', note: '标题被剥进 heading_path，块正文里没有它们' },
+      { label: '= 块内字符', v: t.chunk_chars, cls: 'mute', note: '真正可被检索的字符，占原文 ' + PCT(t.doc_searchable_ratio) },
+    ];
+    var max = t.raw_chars || 1;
+    $('charFlow').innerHTML = steps.map(function (s) {
+      var w = Math.max(1, (s.v / max) * 100);
+      return '<div class="flow-row"><div class="flow-label">' + esc(s.label) + '</div>' +
+        '<div class="flow-track"><div class="flow-fill ' + s.cls + '" style="width:' + w.toFixed(2) + '%"></div></div>' +
+        '<div class="flow-val">' + NUM(s.v) + '</div>' +
+        '<div class="flow-note">' + esc(s.note) + '</div></div>';
+    }).join('');
+
+    var hist = t.chunk_hist || [];
+    var hmax = Math.max.apply(null, hist.map(function (h) { return h.count; }).concat([1]));
+    $('histTotal').textContent = NUM(t.chunks);
+    $('chunkHist').innerHTML = hist.map(function (h) {
+      return '<div class="hist-col"><b>' + NUM(h.count) + '</b>' +
+        '<div class="hist-bar" style="height:' + Math.max(2, (h.count / hmax) * 54).toFixed(0) + 'px"></div>' +
+        '<span>' + esc(h.label) + '</span></div>';
+    }).join('');
+
+    var docs = report.chunking.docs.slice().sort(function (a, b) {
+      var ab = (a.locatable < a.chunks || !a.content_intact) ? 1 : 0;
+      var bb = (b.locatable < b.chunks || !b.content_intact) ? 1 : 0;
+      return bb - ab || (a.path < b.path ? -1 : 1);
+    });
+    if (state.onlyBad) docs = docs.filter(function (d) { return d.locatable < d.chunks || !d.content_intact || d.lost_paragraphs > 0; });
+    var body = $('chunkBody');
+    if (!docs.length) {
+      body.innerHTML = '<tr><td colspan="10" class="muted" style="padding:18px">没有差异项 —— 所有文档的块都能回查、拼接一致。</td></tr>';
+    } else {
+      body.innerHTML = docs.map(function (d) {
+        var intact = d.content_intact && d.locatable === d.chunks && d.lost_paragraphs === 0;
+        return '<tr>' +
+          '<td><div class="fname"><b>' + esc(d.path) + '</b><span>' + esc(d.id) + '</span></div></td>' +
+          '<td class="num">' + NUM(d.raw_chars) + '</td>' +
+          '<td class="num">' + NUM(d.cleaned_chars) + '</td>' +
+          '<td class="num">' + NUM(d.heading_chars) + '<span class="tiny"> ×' + d.heading_count + '</span></td>' +
+          '<td class="num">' + NUM(d.stripped_chars) + (d.english_comment_chars ? '<span class="tiny"> 含英文 ' + NUM(d.english_comment_chars) + '</span>' : '') + '</td>' +
+          '<td class="num">' + NUM(d.chunk_chars) + '</td>' +
+          '<td class="num">' + PCT(d.searchable_ratio) + '</td>' +
+          '<td class="num">' + NUM(d.chunks) + '</td>' +
+          '<td>' + (d.locatable === d.chunks ? '<span class="tag ok">回查 ' + d.chunks + '/' + d.chunks + '</span>' : '<span class="tag bad">回查 ' + d.locatable + '/' + d.chunks + '</span>') +
+          (d.content_intact ? ' <span class="tag ok">拼接一致</span>' : ' <span class="tag bad">拼接有差异</span>') +
+          (d.lost_paragraphs ? ' <span class="tag bad">丢 ' + d.lost_paragraphs + ' 段</span>' : '') +
+          (d.duplicate_chunks ? ' <span class="tag warn">重复 ' + d.duplicate_chunks + '</span>' : '') +
+          '</td>' +
+          '<td class="num">' + NUM(d.chunk_min) + '–' + NUM(d.chunk_max) + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+    $('onlyBad').classList.toggle('on', state.onlyBad);
+    $('onlyBad').setAttribute('aria-pressed', state.onlyBad ? 'true' : 'false');
+  }
+  $('onlyBad').addEventListener('click', function () { state.onlyBad = !state.onlyBad; renderChunk(state.report); });
+
+  /* ---------------- 字段覆盖 ---------------- */
+  function renderFields(report) {
+    $('fieldsWrap').innerHTML = report.fields.map(function (ds) {
+      var counts = {};
+      ds.columns.forEach(function (c) { counts[c.where] = (counts[c.where] || 0) + 1; });
+      var summary = Object.keys(WHERE).filter(function (k) { return counts[k]; })
+        .map(function (k) { return WHERE[k][0] + ' ' + counts[k]; }).join(' · ');
+      return '<div class="ds"><div class="ds-head"><b>' + esc(ds.id) + '</b>' +
+        '<span class="tiny">' + esc(ds.path) + '</span>' +
+        '<span class="tiny">' + NUM(ds.rows) + ' 行 → ' + NUM(ds.records) + ' 条记录 · ' + NUM(ds.chunks) + ' 块 · 记录均长 ' + NUM(ds.record_chars_avg) + ' 字符</span>' +
+        '</div><div class="col-chips">' +
+        ds.columns.map(function (c) {
+          var w = WHERE[c.where] || [c.where, ''];
+          var title = c.name + '：有值 ' + c.nonempty + ' 行，可判定 ' + c.checked + '，命中 ' + c.checked_found + '（' + w[0] + '）';
+          return '<span class="col ' + w[1] + '" title="' + esc(title) + '">' + esc(c.name) + '</span>';
+        }).join('') +
+        '</div><p class="tiny" style="margin:9px 0 0">' + esc(summary) +
+        (ds.columns_meta_only.length ? ' — <span style="color:var(--amber)">检索不到：' + esc(ds.columns_meta_only.join('、')) + '</span>' : '') +
+        (ds.empty_description_rows ? ' · 空描述 ' + ds.empty_description_rows + ' 行' : '') +
+        '</p></div>';
+    }).join('');
+  }
+
+  /* ---------------- 完整性 ---------------- */
+  function renderIntegrity(report) {
+    var w = report.integrity.warnings_by_code || {};
+    var entries = Object.keys(w).map(function (k) { return { code: k, n: w[k] }; }).sort(function (a, b) { return b.n - a.n; });
+    var max = Math.max.apply(null, entries.map(function (e) { return e.n; }).concat([1]));
+    var samples = {};
+    (report.integrity.warning_samples || []).forEach(function (s) { samples[s.code] = s.subjects.join('、'); });
+    $('warnList').innerHTML = entries.length ? entries.map(function (e) {
+      return '<div class="warn-row" title="' + esc(samples[e.code] || '') + '">' +
+        '<div class="warn-code">' + esc(e.code) + '</div>' +
+        '<div class="warn-track"><div class="warn-fill" style="width:' + ((e.n / max) * 100).toFixed(1) + '%"></div></div>' +
+        '<div class="warn-count">' + e.n + '</div></div>';
+    }).join('') : '<div class="muted tiny">没有告警</div>';
+    $('integritySide').textContent = report.integrity.edges + ' 条边 / ' + report.integrity.warnings + ' 条告警 / ' + report.integrity.dangling.length + ' 条悬空';
+
+    $('danglingBody').innerHTML = report.integrity.dangling.length ? report.integrity.dangling.map(function (e) {
+      return '<tr><td class="mono" style="font-size:10.5px">' + esc(e.from) + '</td>' +
+        '<td><span class="tag warn">' + esc(e.type) + '</span></td>' +
+        '<td class="mono" style="font-size:10.5px;color:var(--amber)">' + esc(e.to) + '</td></tr>';
+    }).join('') : '<tr><td colspan="3" class="muted" style="padding:14px">没有悬空引用</td></tr>';
+  }
+
+  function renderBoundary(report) {
+    var types = (report.config && report.config.supported_ext || []).join(' ');
+    $('boundaryNote').innerHTML =
+      '<b>这一页不覆盖什么：</b>① 图片只校验了体积、尺寸和 caption 存在，<b>没有做 OCR</b>，图内文字是否可检索未验证；' +
+      '② 表格只校验"值有没有进正文"，不校验数值本身是否正确；' +
+      '③ 没有权限表（ACL 只是字符串，没有"用户 → 可见范围"的映射）；' +
+      '④ 没有增量导入（无 updated_at，重导只能全量）。支持格式：<span class="mono">' + esc(types) + '</span>。';
+  }
+
+  /* ---------------- 抽屉明细 ---------------- */
+  function openDetail(uid) {
+    var report = state.report;
+    var f = report.files.filter(function (x) { return x.uid === uid; })[0];
+    if (!f) return;
+    state.selected = uid;
+    Array.prototype.forEach.call(document.querySelectorAll('#fileBody tr'), function (tr) {
+      tr.classList.toggle('sel', tr.getAttribute('data-uid') === uid);
+    });
+    $('drawerTitle').textContent = f.path;
+    $('drawerSub').textContent = (KIND[f.kind] || f.kind) + ' · ' + (f.size_label) + ' · ' + (f.source_system || '—');
+
+    var doc = (report.chunking.docs || []).filter(function (d) { return d.id === f.id; })[0];
+    var ds = (report.fields || []).filter(function (d) { return d.id === f.id; })[0];
+    var img = (report.images || []).filter(function (d) { return d.id === f.id; })[0];
+    var st = STATUS[f.status] || [f.status, 'mute'];
+    var h = '';
+
+    h += '<dl class="dl">';
+    h += '<dt>状态</dt><dd><span class="tag ' + st[1] + '">' + esc(st[0]) + '</span>' +
+      (f.sha256_ok === false ? ' <span class="tag bad">sha256 不符</span>' : f.sha256_ok === true ? ' <span class="tag ok">sha256 一致</span>' : '') + '</dd>';
+    h += '<dt>来源</dt><dd>' + esc(f.source_system || '—') + (f.synthetic ? ' <span class="tag info">合成</span>' : ' <span class="tag ok">真实</span>') +
+      (f.origin ? '<br><span class="tiny mono">' + esc(f.origin) + '</span>' : '') + '</dd>';
+    h += '<dt>许可</dt><dd>' + esc(f.license || '—') + '</dd>';
+    h += '<dt>可见范围</dt><dd class="mono">' + esc((f.acl || []).join(' / ') || '—') + '</dd>';
+    h += '<dt>所有人</dt><dd>' + esc(f.owner || '—') + '</dd>';
+    h += '<dt>体积</dt><dd class="mono">' + NUM(f.bytes) + ' B <span class="muted">(' + esc(f.size_label) + ')</span></dd>';
+    h += '<dt>合成结果</dt><dd>' + NUM(f.records) + ' 条记录 · ' + NUM(f.chunks) + ' 块 · 关系出 ' + NUM(f.edges_out) + ' / 入 ' + NUM(f.edges_in) + '</dd>';
+    if (f.record_ids && f.record_ids.length) {
+      h += '<dt>记录 ID</dt><dd class="mono">' + esc(f.record_ids.slice(0, 6).join('、')) + (f.record_ids.length > 6 ? ' …共 ' + f.record_ids.length + ' 条' : '') + '</dd>';
+    }
+    h += '</dl>';
+
+    if (doc) {
+      h += '<div class="subbar">切分校验</div>';
+      h += '<div class="minigrid">' +
+        mini('原文（去空白）', NUM(doc.raw_chars)) +
+        mini('去噪后', NUM(doc.cleaned_chars)) +
+        mini('块内字符', NUM(doc.chunk_chars)) +
+        mini('可检索率', PCT(doc.searchable_ratio)) +
+        mini('块数', NUM(doc.chunks)) +
+        mini('块长 最短/均/最长', doc.chunk_min + ' / ' + doc.chunk_avg + ' / ' + doc.chunk_max) +
+        mini('可回查', doc.locatable + ' / ' + doc.chunks) +
+        mini('拼接一致', doc.content_intact ? '是' : '否') +
+        mini('标题剥离', NUM(doc.heading_chars) + '（' + doc.heading_count + ' 个）') +
+        mini('注释 / shortcode', NUM(doc.stripped_chars)) +
+        mini('frontmatter', NUM(doc.frontmatter_chars)) +
+        mini('字符残差', NUM(doc.residual_chars)) +
+        '</div>';
+      if (doc.english_comment_chars) {
+        h += '<p class="tiny" style="margin:9px 0 0;color:var(--amber)">注释里有 ' + NUM(doc.english_comment_chars) + ' 个英文原文字符（Hugo 双语约定），清洗时被删，未进块。</p>';
+      }
+      if (doc.unlocatable && doc.unlocatable.length) {
+        h += '<p class="tiny" style="margin:9px 0 0;color:var(--red)">' + doc.unlocatable.length + ' 个块在原文里定位不到：' +
+          esc(doc.unlocatable.slice(0, 3).map(function (u) { return u.id + ' ' + u.head; }).join(' | ')) + '</p>';
+      }
+      if (doc.divergence) {
+        h += '<p class="tiny" style="margin:9px 0 0;color:var(--red)">拼接在偏移 ' + doc.divergence.at + ' 处开始不一致：<br>原文 <span class="mono">' +
+          esc(doc.divergence.expected) + '</span><br>块 <span class="mono">' + esc(doc.divergence.actual) + '</span></p>';
+      }
+      if (doc.lost_paragraph_samples && doc.lost_paragraph_samples.length) {
+        h += '<p class="tiny" style="margin:9px 0 0;color:var(--red)">丢失段落样例：' + esc(doc.lost_paragraph_samples.map(function (p) { return p.head; }).join(' | ')) + '</p>';
+      }
+    }
+
+    if (img) {
+      h += '<div class="subbar">图片</div>';
+      h += '<div class="minigrid">' + mini('尺寸', (img.width || '?') + '×' + (img.height || '?')) +
+        mini('caption 字符', NUM(img.caption_chars)) + mini('可检索块', NUM(img.chunks)) +
+        mini('OCR', '未做') + '</div>';
+      if (img.caption) h += '<p class="tiny" style="margin:9px 0 0">caption：' + esc(img.caption) + '</p>';
+    }
+
+    if (ds) {
+      h += '<div class="subbar">字段覆盖</div>';
+      h += '<p class="tiny" style="margin:0 0 8px">' + NUM(ds.rows) + ' 行 → ' + NUM(ds.records) + ' 条记录，记录均长 ' + NUM(ds.record_chars_avg) + ' 字符（最短 ' + NUM(ds.record_chars_min) + ' / 最长 ' + NUM(ds.record_chars_max) + '）</p>';
+      h += '<div class="col-chips">' + ds.columns.map(function (c) {
+        var w = WHERE[c.where] || [c.where, ''];
+        return '<span class="col ' + w[1] + '" title="有值 ' + c.nonempty + ' 行 / 可判定 ' + c.checked + ' / 命中 ' + c.checked_found + '">' + esc(c.name) + '</span>';
+      }).join('') + '</div>';
+    }
+
+    if (f.warnings && f.warnings.length) {
+      h += '<div class="subbar">告警</div><ul class="tiny" style="margin:0;padding-left:16px;line-height:1.9">' +
+        f.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
+    }
+
+    $('drawerBody').innerHTML = h;
+    $('drawer').classList.add('show');
+    $('drawer').setAttribute('aria-hidden', 'false');
+    $('scrim').classList.add('show');
+    $('drawerClose').focus();
+  }
+  function mini(k, v) { return '<div class="mini"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
+
+  function closeDetail() {
+    $('drawer').classList.remove('show');
+    $('drawer').setAttribute('aria-hidden', 'true');
+    $('scrim').classList.remove('show');
+    state.selected = null;
+    Array.prototype.forEach.call(document.querySelectorAll('#fileBody tr'), function (tr) { tr.classList.remove('sel'); });
+  }
+  $('scrim').addEventListener('click', closeDetail);
+  $('drawerClose').addEventListener('click', closeDetail);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDetail(); });
+
+  /* ---------------- 重新体检 ---------------- */
+  $('rebuild').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '体检中…';
+    $('rebuildOut').textContent = '正在重新读取语料并切块…';
+    fetch('/api/import-report?rebuild=1', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (rep) {
+        render(rep);
+        $('rebuildOut').innerHTML = '已重新体检 · <span class="mono">' + esc(rep.content_hash) + '</span> · ' +
+          new Date(rep.generated_at).toLocaleTimeString('zh-CN', { hour12: false });
+      })
+      .catch(function (e) {
+        $('rebuildOut').innerHTML = '<span style="color:var(--red)">重新体检失败：' + esc(e.message) + '</span>';
+      })
+      .then(function () { btn.disabled = false; btn.textContent = '重新体检'; });
+  });
+
+  /* ---------------- 启动 ---------------- */
+  fetch('/api/import-report', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(render)
+    .catch(function (e) {
+      $('findings').innerHTML = '<div class="err"><b>读不到体检报告。</b><br>' +
+        '页面通过 <code>/api/import-report</code> 取数，直接双击打开 HTML 时没有后端。请先运行 <code>node server.cjs</code>，' +
+        '再打开 <code>http://localhost:8080/import.html</code>；或先执行 <code>node corpus/audit.cjs</code> 生成 import-report.json。<br>' +
+        '<span class="tiny" style="color:var(--dim2)">错误：' + esc(e.message) + '</span></div>';
+      $('kpis').innerHTML = '';
+    });
+})();
+</script>
+</body>
+</html>

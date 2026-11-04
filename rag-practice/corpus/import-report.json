@@ -1,0 +1,2013 @@
+{
+ "corpus": "corp-kb-demo",
+ "config": {
+  "max_chunk": 600,
+  "min_chunk": 80,
+  "supported_ext": [
+   ".md",
+   ".markdown",
+   ".rst",
+   ".txt",
+   ".csv",
+   ".png"
+  ]
+ },
+ "totals": {
+  "files": 20,
+  "by_kind_files": {
+   "document": 14,
+   "image": 3,
+   "dataset": 3
+  },
+  "bytes": 826432,
+  "size_label": "807.1 KB",
+  "records": 189,
+  "chunks": 493,
+  "doc_chunks": 318,
+  "locatable": 318,
+  "unlocatable": 0,
+  "locatable_ratio": 1,
+  "docs_intact": 14,
+  "raw_chars": 134790,
+  "chunk_chars": 98259,
+  "doc_searchable_ratio": 0.729,
+  "lost_chars": 0,
+  "lost_paragraphs": 0,
+  "heading_chars": 4138,
+  "stripped_chars": 31638,
+  "frontmatter_chars": 755,
+  "edges": 258,
+  "dangling": 5,
+  "warnings": 21,
+  "unregistered": 0,
+  "missing": 0,
+  "unsupported": 0,
+  "chunk_hist": [
+   {
+    "label": "<100",
+    "count": 35
+   },
+   {
+    "label": "100–200",
+    "count": 210
+   },
+   {
+    "label": "200–300",
+    "count": 48
+   },
+   {
+    "label": "300–500",
+    "count": 72
+   },
+   {
+    "label": "500–600",
+    "count": 128
+   },
+   {
+    "label": "600+",
+    "count": 0
+   }
+  ]
+ },
+ "by_type": [
+  {
+   "key": "dataset",
+   "files": 3,
+   "bytes": 44308,
+   "records": 172,
+   "chunks": 172,
+   "size_label": "43.3 KB"
+  },
+  {
+   "key": "document",
+   "files": 14,
+   "bytes": 182373,
+   "records": 14,
+   "chunks": 318,
+   "size_label": "178.1 KB"
+  },
+  {
+   "key": "image",
+   "files": 3,
+   "bytes": 599751,
+   "records": 3,
+   "chunks": 3,
+   "size_label": "585.7 KB"
+  }
+ ],
+ "by_source": [
+  {
+   "key": "servicenow",
+   "files": 3,
+   "bytes": 44308,
+   "records": 172,
+   "chunks": 172,
+   "size_label": "43.3 KB"
+  },
+  {
+   "key": "vendor-docs",
+   "files": 14,
+   "bytes": 774664,
+   "records": 14,
+   "chunks": 298,
+   "size_label": "756.5 KB"
+  },
+  {
+   "key": "wiki",
+   "files": 3,
+   "bytes": 7460,
+   "records": 3,
+   "chunks": 23,
+   "size_label": "7.3 KB"
+  }
+ ],
+ "by_license": [
+  {
+   "key": "internal",
+   "files": 6,
+   "bytes": 51768,
+   "records": 175,
+   "chunks": 195,
+   "size_label": "50.6 KB"
+  },
+  {
+   "key": "CC-BY-4.0",
+   "files": 12,
+   "bytes": 754782,
+   "records": 12,
+   "chunks": 252,
+   "size_label": "737.1 KB"
+  },
+  {
+   "key": "GPL-3.0",
+   "files": 2,
+   "bytes": 19882,
+   "records": 2,
+   "chunks": 46,
+   "size_label": "19.4 KB"
+  }
+ ],
+ "files": [
+  {
+   "id": "change_request",
+   "uid": "dataset:change_request",
+   "path": "csv/change_request.csv",
+   "kind": "dataset",
+   "type": "csv",
+   "bytes": 4688,
+   "size_label": "4.6 KB",
+   "source_system": "servicenow",
+   "origin": "schema: ServiceNow 导出字段",
+   "license": "internal",
+   "acl": [
+    "itsm",
+    "infra"
+   ],
+   "owner": "ITSM 组",
+   "synthetic": true,
+   "status": "ok",
+   "sha256_ok": null,
+   "records": 28,
+   "record_ids": [],
+   "chunks": 28,
+   "chars": 3772,
+   "raw_chars": 4688,
+   "rows": 28,
+   "cjk": null,
+   "edges_out": 42,
+   "edges_in": 0,
+   "warnings": []
+  },
+  {
+   "id": "cmdb_ci",
+   "uid": "dataset:cmdb_ci",
+   "path": "csv/cmdb_ci.csv",
+   "kind": "dataset",
+   "type": "csv",
+   "bytes": 2220,
+   "size_label": "2.2 KB",
+   "source_system": "servicenow",
+   "origin": "schema: ServiceNow 导出字段",
+   "license": "internal",
+   "acl": [
+    "itsm",
+    "infra"
+   ],
+   "owner": "ITSM 组",
+   "synthetic": true,
+   "status": "ok",
+   "sha256_ok": null,
+   "records": 19,
+   "record_ids": [],
+   "chunks": 19,
+   "chars": 1807,
+   "raw_chars": 2220,
+   "rows": 19,
+   "cjk": null,
+   "edges_out": 13,
+   "edges_in": 170,
+   "warnings": []
+  },
+  {
+   "id": "incident",
+   "uid": "dataset:incident",
+   "path": "csv/incident.csv",
+   "kind": "dataset",
+   "type": "csv",
+   "bytes": 37400,
+   "size_label": "36.5 KB",
+   "source_system": "servicenow",
+   "origin": "schema: ServiceNow 导出字段",
+   "license": "internal",
+   "acl": [
+    "itsm",
+    "infra"
+   ],
+   "owner": "ITSM 组",
+   "synthetic": true,
+   "status": "ok",
+   "sha256_ok": null,
+   "records": 125,
+   "record_ids": [],
+   "chunks": 125,
+   "chars": 18450,
+   "raw_chars": 37400,
+   "rows": 125,
+   "cjk": null,
+   "edges_out": 197,
+   "edges_in": 19,
+   "warnings": [
+    "incident_closed_without_notes",
+    "incident_closed_without_notes",
+    "incident_missing_description",
+    "resolved_before_opened",
+    "incident_missing_description",
+    "incident_missing_description",
+    "incident_closed_without_notes",
+    "incident_closed_without_notes",
+    "incident_closed_without_notes",
+    "incident_closed_without_notes",
+    "resolved_before_opened",
+    "duplicate_incident"
+   ]
+  },
+  {
+   "id": "ansible-handlers",
+   "uid": "document:ansible-handlers",
+   "path": "docs/ansible-handlers.rst",
+   "kind": "document",
+   "type": "rst",
+   "bytes": 10967,
+   "size_label": "10.7 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/ansible/ansible-documentation",
+   "license": "GPL-3.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:ansible-handlers"
+   ],
+   "chunks": 25,
+   "chars": 8556,
+   "raw_chars": 8596,
+   "cjk": 0,
+   "edges_out": 0,
+   "edges_in": 6,
+   "warnings": []
+  },
+  {
+   "id": "ansible-playbooks-intro",
+   "uid": "document:ansible-playbooks-intro",
+   "path": "docs/ansible-playbooks-intro.rst",
+   "kind": "document",
+   "type": "rst",
+   "bytes": 8915,
+   "size_label": "8.7 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/ansible/ansible-documentation",
+   "license": "GPL-3.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:ansible-playbooks-intro"
+   ],
+   "chunks": 21,
+   "chars": 7171,
+   "raw_chars": 7337,
+   "cjk": 0,
+   "edges_out": 0,
+   "edges_in": 6,
+   "warnings": []
+  },
+  {
+   "id": "k8s-architecture",
+   "uid": "document:k8s-architecture",
+   "path": "docs/k8s-architecture.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 10086,
+   "size_label": "9.8 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "all"
+   ],
+   "owner": "架构组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:k8s-architecture"
+   ],
+   "chunks": 24,
+   "chars": 7557,
+   "raw_chars": 8742,
+   "cjk": 0,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": []
+  },
+  {
+   "id": "k8s-debug-application",
+   "uid": "document:k8s-debug-application",
+   "path": "docs/k8s-debug-application.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 409,
+   "size_label": "409 B",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "too_short",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:k8s-debug-application"
+   ],
+   "chunks": 1,
+   "chars": 245,
+   "raw_chars": 353,
+   "cjk": 0,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": [
+    "doc_too_short"
+   ]
+  },
+  {
+   "id": "k8s-debug-cluster",
+   "uid": "document:k8s-debug-cluster",
+   "path": "docs/k8s-debug-cluster.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 13588,
+   "size_label": "13.3 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:k8s-debug-cluster"
+   ],
+   "chunks": 30,
+   "chars": 10134,
+   "raw_chars": 10415,
+   "cjk": 0,
+   "edges_out": 0,
+   "edges_in": 6,
+   "warnings": []
+  },
+  {
+   "id": "k8s-debug-running-pod",
+   "uid": "document:k8s-debug-running-pod",
+   "path": "docs/k8s-debug-running-pod.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 31245,
+   "size_label": "30.5 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:k8s-debug-running-pod"
+   ],
+   "chunks": 69,
+   "chars": 24615,
+   "raw_chars": 25317,
+   "cjk": 0,
+   "edges_out": 0,
+   "edges_in": 7,
+   "warnings": []
+  },
+  {
+   "id": "k8s-kubelet-config",
+   "uid": "document:k8s-kubelet-config",
+   "path": "docs/k8s-kubelet-config.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 11366,
+   "size_label": "11.1 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:k8s-kubelet-config"
+   ],
+   "chunks": 23,
+   "chars": 8801,
+   "raw_chars": 9088,
+   "cjk": 0,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": []
+  },
+  {
+   "id": "k8s-pod-failure-reason",
+   "uid": "document:k8s-pod-failure-reason",
+   "path": "docs/k8s-pod-failure-reason.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 4998,
+   "size_label": "4.9 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:k8s-pod-failure-reason"
+   ],
+   "chunks": 10,
+   "chars": 3899,
+   "raw_chars": 4152,
+   "cjk": 0,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": []
+  },
+  {
+   "id": "policy-change-management",
+   "uid": "document:policy-change-management",
+   "path": "docs/policy-change-management.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 2616,
+   "size_label": "2.6 KB",
+   "source_system": "wiki",
+   "origin": "internal",
+   "license": "internal",
+   "acl": [
+    "all"
+   ],
+   "owner": "IT 服务管理办公室",
+   "synthetic": true,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:policy-change-management"
+   ],
+   "chunks": 8,
+   "chars": 1073,
+   "raw_chars": 1073,
+   "cjk": 600,
+   "edges_out": 0,
+   "edges_in": 12,
+   "warnings": []
+  },
+  {
+   "id": "runbook-etcd-latency",
+   "uid": "document:runbook-etcd-latency",
+   "path": "docs/runbook-etcd-latency.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 2771,
+   "size_label": "2.7 KB",
+   "source_system": "wiki",
+   "origin": "internal",
+   "license": "internal",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": true,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:runbook-etcd-latency"
+   ],
+   "chunks": 9,
+   "chars": 1394,
+   "raw_chars": 1394,
+   "cjk": 506,
+   "edges_out": 4,
+   "edges_in": 14,
+   "warnings": []
+  },
+  {
+   "id": "runbook-k8s-node-notready",
+   "uid": "document:runbook-k8s-node-notready",
+   "path": "docs/runbook-k8s-node-notready.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 2073,
+   "size_label": "2.0 KB",
+   "source_system": "wiki",
+   "origin": "internal",
+   "license": "internal",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": true,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:runbook-k8s-node-notready"
+   ],
+   "chunks": 6,
+   "chars": 1089,
+   "raw_chars": 1089,
+   "cjk": 350,
+   "edges_out": 2,
+   "edges_in": 13,
+   "warnings": []
+  },
+  {
+   "id": "zh-k8s-architecture",
+   "uid": "document:zh-k8s-architecture",
+   "path": "docs/zh-k8s-architecture.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 19342,
+   "size_label": "18.9 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "all"
+   ],
+   "owner": "架构组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:zh-k8s-architecture"
+   ],
+   "chunks": 19,
+   "chars": 4180,
+   "raw_chars": 13568,
+   "cjk": 1834,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": []
+  },
+  {
+   "id": "zh-k8s-debug-cluster",
+   "uid": "document:zh-k8s-debug-cluster",
+   "path": "docs/zh-k8s-debug-cluster.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 20352,
+   "size_label": "19.9 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:zh-k8s-debug-cluster"
+   ],
+   "chunks": 27,
+   "chars": 7716,
+   "raw_chars": 13715,
+   "cjk": 1352,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": []
+  },
+  {
+   "id": "zh-k8s-debug-pod",
+   "uid": "document:zh-k8s-debug-pod",
+   "path": "docs/zh-k8s-debug-pod.md",
+   "kind": "document",
+   "type": "markdown",
+   "bytes": 43645,
+   "size_label": "42.6 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "platform",
+    "infra"
+   ],
+   "owner": "平台组",
+   "synthetic": false,
+   "status": "ok",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "doc:zh-k8s-debug-pod"
+   ],
+   "chunks": 46,
+   "chars": 15967,
+   "raw_chars": 29951,
+   "cjk": 3218,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": []
+  },
+  {
+   "id": "k8s-aggregation-auth",
+   "uid": "image:k8s-aggregation-auth",
+   "path": "images/k8s-aggregation-auth.png",
+   "kind": "image",
+   "type": "png",
+   "bytes": 176104,
+   "size_label": "172.0 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "all"
+   ],
+   "owner": "架构组",
+   "synthetic": false,
+   "status": "needs_ocr",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "img:k8s-aggregation-auth"
+   ],
+   "chunks": 1,
+   "chars": 16,
+   "raw_chars": 176104,
+   "cjk": null,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": [
+    "image_needs_ocr"
+   ],
+   "caption": "聚合 API Server 的认证流程",
+   "width": 1300,
+   "height": 1406
+  },
+  {
+   "id": "k8s-architecture",
+   "uid": "image:k8s-architecture",
+   "path": "images/k8s-architecture.png",
+   "kind": "image",
+   "type": "png",
+   "bytes": 268126,
+   "size_label": "261.8 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "all"
+   ],
+   "owner": "架构组",
+   "synthetic": false,
+   "status": "needs_ocr",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "img:k8s-architecture"
+   ],
+   "chunks": 1,
+   "chars": 23,
+   "raw_chars": 268126,
+   "cjk": null,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": [
+    "image_needs_ocr"
+   ],
+   "caption": "Kubernetes 集群架构：控制面与节点组件",
+   "width": 2409,
+   "height": 1984
+  },
+  {
+   "id": "k8s-components",
+   "uid": "image:k8s-components",
+   "path": "images/k8s-components.png",
+   "kind": "image",
+   "type": "png",
+   "bytes": 155521,
+   "size_label": "151.9 KB",
+   "source_system": "vendor-docs",
+   "origin": "https://github.com/kubernetes/website",
+   "license": "CC-BY-4.0",
+   "acl": [
+    "all"
+   ],
+   "owner": "架构组",
+   "synthetic": false,
+   "status": "needs_ocr",
+   "sha256_ok": true,
+   "records": 1,
+   "record_ids": [
+    "img:k8s-components"
+   ],
+   "chunks": 1,
+   "chars": 15,
+   "raw_chars": 155521,
+   "cjk": null,
+   "edges_out": 0,
+   "edges_in": 0,
+   "warnings": [
+    "image_needs_ocr"
+   ],
+   "caption": "Kubernetes 组件关系图",
+   "width": 1500,
+   "height": 685
+  }
+ ],
+ "disk": {
+  "on_disk": 20,
+  "registered": 20,
+  "unregistered": [],
+  "missing": [],
+  "unsupported": [],
+  "infra": [
+   "audit.cjs",
+   "gen-corpus.cjs",
+   "import-report.json",
+   "ingest.cjs",
+   "library.json",
+   "manifest.json",
+   "README.md"
+  ]
+ },
+ "chunking": {
+  "docs": [
+   {
+    "id": "k8s-debug-cluster",
+    "path": "docs/k8s-debug-cluster.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 13588,
+    "sha256_ok": true,
+    "raw_chars": 10415,
+    "frontmatter_chars": 118,
+    "cleaned_chars": 10134,
+    "stripped_chars": 163,
+    "comment_chars": 26,
+    "comment_blocks": 2,
+    "english_comment_chars": 0,
+    "heading_chars": 186,
+    "heading_count": 9,
+    "chunk_chars": 9948,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9552,
+    "chunks": 30,
+    "locatable": 30,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 28,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 52,
+    "chunk_max": 599,
+    "chunk_avg": 432
+   },
+   {
+    "id": "k8s-debug-application",
+    "path": "docs/k8s-debug-application.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "too_short",
+    "bytes": 409,
+    "sha256_ok": true,
+    "raw_chars": 353,
+    "frontmatter_chars": 108,
+    "cleaned_chars": 245,
+    "stripped_chars": 0,
+    "comment_chars": 0,
+    "comment_blocks": 0,
+    "english_comment_chars": 0,
+    "heading_chars": 0,
+    "heading_count": 0,
+    "chunk_chars": 245,
+    "residual_chars": 0,
+    "searchable_ratio": 0.6941,
+    "chunks": 1,
+    "locatable": 1,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 1,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 285,
+    "chunk_max": 285,
+    "chunk_avg": 285
+   },
+   {
+    "id": "k8s-debug-running-pod",
+    "path": "docs/k8s-debug-running-pod.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 31245,
+    "sha256_ok": true,
+    "raw_chars": 25317,
+    "frontmatter_chars": 68,
+    "cleaned_chars": 24615,
+    "stripped_chars": 634,
+    "comment_chars": 15,
+    "comment_blocks": 1,
+    "english_comment_chars": 0,
+    "heading_chars": 748,
+    "heading_count": 16,
+    "chunk_chars": 23867,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9427,
+    "chunks": 69,
+    "locatable": 69,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 154,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 46,
+    "chunk_max": 596,
+    "chunk_avg": 426
+   },
+   {
+    "id": "k8s-pod-failure-reason",
+    "path": "docs/k8s-pod-failure-reason.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 4998,
+    "sha256_ok": true,
+    "raw_chars": 4152,
+    "frontmatter_chars": 69,
+    "cleaned_chars": 3899,
+    "stripped_chars": 184,
+    "comment_chars": 27,
+    "comment_blocks": 2,
+    "english_comment_chars": 0,
+    "heading_chars": 72,
+    "heading_count": 2,
+    "chunk_chars": 3827,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9217,
+    "chunks": 10,
+    "locatable": 10,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 24,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 96,
+    "chunk_max": 593,
+    "chunk_avg": 460
+   },
+   {
+    "id": "k8s-architecture",
+    "path": "docs/k8s-architecture.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 10086,
+    "sha256_ok": true,
+    "raw_chars": 8742,
+    "frontmatter_chars": 108,
+    "cleaned_chars": 7557,
+    "stripped_chars": 1077,
+    "comment_chars": 0,
+    "comment_blocks": 0,
+    "english_comment_chars": 0,
+    "heading_chars": 449,
+    "heading_count": 21,
+    "chunk_chars": 7108,
+    "residual_chars": 0,
+    "searchable_ratio": 0.8131,
+    "chunks": 24,
+    "locatable": 24,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 39,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 109,
+    "chunk_max": 592,
+    "chunk_avg": 342
+   },
+   {
+    "id": "k8s-kubelet-config",
+    "path": "docs/k8s-kubelet-config.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 11366,
+    "sha256_ok": true,
+    "raw_chars": 9088,
+    "frontmatter_chars": 107,
+    "cleaned_chars": 8801,
+    "stripped_chars": 180,
+    "comment_chars": 44,
+    "comment_blocks": 3,
+    "english_comment_chars": 0,
+    "heading_chars": 199,
+    "heading_count": 5,
+    "chunk_chars": 8602,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9465,
+    "chunks": 23,
+    "locatable": 23,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 36,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 100,
+    "chunk_max": 598,
+    "chunk_avg": 465
+   },
+   {
+    "id": "zh-k8s-debug-cluster",
+    "path": "docs/zh-k8s-debug-cluster.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 20352,
+    "sha256_ok": true,
+    "raw_chars": 13715,
+    "frontmatter_chars": 61,
+    "cleaned_chars": 7716,
+    "stripped_chars": 5938,
+    "comment_chars": 5809,
+    "comment_blocks": 19,
+    "english_comment_chars": 5783,
+    "heading_chars": 280,
+    "heading_count": 9,
+    "chunk_chars": 7436,
+    "residual_chars": 0,
+    "searchable_ratio": 0.5422,
+    "chunks": 27,
+    "locatable": 27,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 29,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 32,
+    "chunk_max": 599,
+    "chunk_avg": 367
+   },
+   {
+    "id": "zh-k8s-debug-pod",
+    "path": "docs/zh-k8s-debug-pod.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 43645,
+    "sha256_ok": true,
+    "raw_chars": 29951,
+    "frontmatter_chars": 38,
+    "cleaned_chars": 15967,
+    "stripped_chars": 13946,
+    "comment_chars": 13384,
+    "comment_blocks": 82,
+    "english_comment_chars": 12107,
+    "heading_chars": 443,
+    "heading_count": 15,
+    "chunk_chars": 15524,
+    "residual_chars": 0,
+    "searchable_ratio": 0.5183,
+    "chunks": 46,
+    "locatable": 46,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 136,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 46,
+    "chunk_max": 596,
+    "chunk_avg": 418
+   },
+   {
+    "id": "zh-k8s-architecture",
+    "path": "docs/zh-k8s-architecture.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 19342,
+    "sha256_ok": true,
+    "raw_chars": 13568,
+    "frontmatter_chars": 78,
+    "cleaned_chars": 4180,
+    "stripped_chars": 9310,
+    "comment_chars": 8269,
+    "comment_blocks": 25,
+    "english_comment_chars": 8216,
+    "heading_chars": 584,
+    "heading_count": 21,
+    "chunk_chars": 3596,
+    "residual_chars": 0,
+    "searchable_ratio": 0.265,
+    "chunks": 19,
+    "locatable": 19,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 34,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 47,
+    "chunk_max": 583,
+    "chunk_avg": 203
+   },
+   {
+    "id": "ansible-playbooks-intro",
+    "path": "docs/ansible-playbooks-intro.rst",
+    "kind": "document",
+    "type": "rst",
+    "status": "ok",
+    "bytes": 8915,
+    "sha256_ok": true,
+    "raw_chars": 7337,
+    "frontmatter_chars": 0,
+    "cleaned_chars": 7171,
+    "stripped_chars": 166,
+    "comment_chars": 0,
+    "comment_blocks": 0,
+    "english_comment_chars": 0,
+    "heading_chars": 325,
+    "heading_count": 9,
+    "chunk_chars": 6846,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9331,
+    "chunks": 21,
+    "locatable": 21,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 37,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 37,
+    "chunk_max": 582,
+    "chunk_avg": 396
+   },
+   {
+    "id": "ansible-handlers",
+    "path": "docs/ansible-handlers.rst",
+    "kind": "document",
+    "type": "rst",
+    "status": "ok",
+    "bytes": 10967,
+    "sha256_ok": true,
+    "raw_chars": 8596,
+    "frontmatter_chars": 0,
+    "cleaned_chars": 8556,
+    "stripped_chars": 40,
+    "comment_chars": 0,
+    "comment_blocks": 0,
+    "english_comment_chars": 0,
+    "heading_chars": 585,
+    "heading_count": 13,
+    "chunk_chars": 7971,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9273,
+    "chunks": 25,
+    "locatable": 25,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 57,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 106,
+    "chunk_max": 599,
+    "chunk_avg": 408
+   },
+   {
+    "id": "runbook-etcd-latency",
+    "path": "docs/runbook-etcd-latency.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 2771,
+    "sha256_ok": true,
+    "raw_chars": 1394,
+    "frontmatter_chars": 0,
+    "cleaned_chars": 1394,
+    "stripped_chars": 0,
+    "comment_chars": 0,
+    "comment_blocks": 0,
+    "english_comment_chars": 0,
+    "heading_chars": 113,
+    "heading_count": 9,
+    "chunk_chars": 1281,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9189,
+    "chunks": 9,
+    "locatable": 9,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 12,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 7,
+    "chunk_max": 343,
+    "chunk_avg": 164
+   },
+   {
+    "id": "runbook-k8s-node-notready",
+    "path": "docs/runbook-k8s-node-notready.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 2073,
+    "sha256_ok": true,
+    "raw_chars": 1089,
+    "frontmatter_chars": 0,
+    "cleaned_chars": 1089,
+    "stripped_chars": 0,
+    "comment_chars": 0,
+    "comment_blocks": 0,
+    "english_comment_chars": 0,
+    "heading_chars": 82,
+    "heading_count": 6,
+    "chunk_chars": 1007,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9247,
+    "chunks": 6,
+    "locatable": 6,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 9,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 122,
+    "chunk_max": 437,
+    "chunk_avg": 196
+   },
+   {
+    "id": "policy-change-management",
+    "path": "docs/policy-change-management.md",
+    "kind": "document",
+    "type": "markdown",
+    "status": "ok",
+    "bytes": 2616,
+    "sha256_ok": true,
+    "raw_chars": 1073,
+    "frontmatter_chars": 0,
+    "cleaned_chars": 1073,
+    "stripped_chars": 0,
+    "comment_chars": 0,
+    "comment_blocks": 0,
+    "english_comment_chars": 0,
+    "heading_chars": 72,
+    "heading_count": 8,
+    "chunk_chars": 1001,
+    "residual_chars": 0,
+    "searchable_ratio": 0.9329,
+    "chunks": 8,
+    "locatable": 8,
+    "unlocatable": [],
+    "content_intact": true,
+    "divergence": null,
+    "paragraphs": 10,
+    "lost_paragraphs": 0,
+    "lost_paragraph_samples": [],
+    "empty_chunks": 0,
+    "overlong_chunks": 0,
+    "duplicate_chunks": 0,
+    "duplicate_samples": [],
+    "chunk_min": 87,
+    "chunk_max": 262,
+    "chunk_avg": 145
+   }
+  ]
+ },
+ "fields": [
+  {
+   "id": "incident",
+   "path": "csv/incident.csv",
+   "rows": 125,
+   "rows_declared": 125,
+   "records": 125,
+   "chunks": 125,
+   "text_chars": 18450,
+   "columns": [
+    {
+     "name": "number",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 125,
+     "checked_found": 125,
+     "where": "text"
+    },
+    {
+     "name": "opened_at",
+     "nonempty": 125,
+     "found": 0,
+     "checked": 125,
+     "checked_found": 0,
+     "where": "meta_only"
+    },
+    {
+     "name": "caller_id",
+     "nonempty": 125,
+     "found": 0,
+     "checked": 125,
+     "checked_found": 0,
+     "where": "meta_only"
+    },
+    {
+     "name": "short_description",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 125,
+     "checked_found": 125,
+     "where": "text"
+    },
+    {
+     "name": "description",
+     "nonempty": 122,
+     "found": 122,
+     "checked": 122,
+     "checked_found": 122,
+     "where": "text"
+    },
+    {
+     "name": "category",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 107,
+     "checked_found": 107,
+     "where": "text"
+    },
+    {
+     "name": "subcategory",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 107,
+     "checked_found": 107,
+     "where": "text"
+    },
+    {
+     "name": "assignment_group",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 125,
+     "checked_found": 125,
+     "where": "text"
+    },
+    {
+     "name": "assigned_to",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 125,
+     "checked_found": 125,
+     "where": "text"
+    },
+    {
+     "name": "cmdb_ci",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 125,
+     "checked_found": 125,
+     "where": "text"
+    },
+    {
+     "name": "priority",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 0,
+     "checked_found": 0,
+     "where": "undetermined"
+    },
+    {
+     "name": "urgency",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 0,
+     "checked_found": 0,
+     "where": "undetermined"
+    },
+    {
+     "name": "impact",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 0,
+     "checked_found": 0,
+     "where": "undetermined"
+    },
+    {
+     "name": "state",
+     "nonempty": 125,
+     "found": 125,
+     "checked": 123,
+     "checked_found": 123,
+     "where": "text"
+    },
+    {
+     "name": "resolved_at",
+     "nonempty": 112,
+     "found": 0,
+     "checked": 112,
+     "checked_found": 0,
+     "where": "meta_only"
+    },
+    {
+     "name": "close_code",
+     "nonempty": 111,
+     "found": 0,
+     "checked": 111,
+     "checked_found": 0,
+     "where": "meta_only"
+    },
+    {
+     "name": "close_notes",
+     "nonempty": 106,
+     "found": 106,
+     "checked": 106,
+     "checked_found": 106,
+     "where": "text"
+    },
+    {
+     "name": "kb_ref",
+     "nonempty": 65,
+     "found": 0,
+     "checked": 65,
+     "checked_found": 0,
+     "where": "meta_only"
+    },
+    {
+     "name": "parent",
+     "nonempty": 7,
+     "found": 7,
+     "checked": 7,
+     "checked_found": 7,
+     "where": "text"
+    },
+    {
+     "name": "caused_by_change",
+     "nonempty": 0,
+     "found": 0,
+     "checked": 0,
+     "checked_found": 0,
+     "where": "empty"
+    }
+   ],
+   "columns_text": [
+    "number",
+    "short_description",
+    "description",
+    "category",
+    "subcategory",
+    "assignment_group",
+    "assigned_to",
+    "cmdb_ci",
+    "state",
+    "close_notes",
+    "parent"
+   ],
+   "columns_meta_only": [
+    "opened_at",
+    "caller_id",
+    "resolved_at",
+    "close_code",
+    "kb_ref"
+   ],
+   "columns_partial": [],
+   "columns_undetermined": [
+    "priority",
+    "urgency",
+    "impact"
+   ],
+   "columns_empty": [
+    "caused_by_change"
+   ],
+   "record_chars_avg": 162,
+   "record_chars_min": 92,
+   "record_chars_max": 210,
+   "empty_description_rows": 3
+  },
+  {
+   "id": "cmdb_ci",
+   "path": "csv/cmdb_ci.csv",
+   "rows": 19,
+   "rows_declared": 19,
+   "records": 19,
+   "chunks": 19,
+   "text_chars": 1807,
+   "columns": [
+    {
+     "name": "name",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 19,
+     "checked_found": 19,
+     "where": "text"
+    },
+    {
+     "name": "sys_class_name",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 19,
+     "checked_found": 19,
+     "where": "text"
+    },
+    {
+     "name": "environment",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 19,
+     "checked_found": 19,
+     "where": "text"
+    },
+    {
+     "name": "owner_group",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 19,
+     "checked_found": 19,
+     "where": "text"
+    },
+    {
+     "name": "owner",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 19,
+     "checked_found": 19,
+     "where": "text"
+    },
+    {
+     "name": "location",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 16,
+     "checked_found": 16,
+     "where": "text"
+    },
+    {
+     "name": "ip_address",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 19,
+     "checked_found": 19,
+     "where": "text"
+    },
+    {
+     "name": "os",
+     "nonempty": 19,
+     "found": 1,
+     "checked": 18,
+     "checked_found": 0,
+     "where": "meta_only"
+    },
+    {
+     "name": "install_status",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 19,
+     "checked_found": 19,
+     "where": "text"
+    },
+    {
+     "name": "depends_on",
+     "nonempty": 11,
+     "found": 11,
+     "checked": 11,
+     "checked_found": 11,
+     "where": "text"
+    },
+    {
+     "name": "criticality",
+     "nonempty": 19,
+     "found": 19,
+     "checked": 0,
+     "checked_found": 0,
+     "where": "undetermined"
+    },
+    {
+     "name": "last_scan",
+     "nonempty": 19,
+     "found": 0,
+     "checked": 19,
+     "checked_found": 0,
+     "where": "meta_only"
+    }
+   ],
+   "columns_text": [
+    "name",
+    "sys_class_name",
+    "environment",
+    "owner_group",
+    "owner",
+    "location",
+    "ip_address",
+    "install_status",
+    "depends_on"
+   ],
+   "columns_meta_only": [
+    "os",
+    "last_scan"
+   ],
+   "columns_partial": [],
+   "columns_undetermined": [
+    "criticality"
+   ],
+   "columns_empty": [],
+   "record_chars_avg": 100,
+   "record_chars_min": 86,
+   "record_chars_max": 121,
+   "empty_description_rows": 0
+  },
+  {
+   "id": "change_request",
+   "path": "csv/change_request.csv",
+   "rows": 28,
+   "rows_declared": 28,
+   "records": 28,
+   "chunks": 28,
+   "text_chars": 3772,
+   "columns": [
+    {
+     "name": "number",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "type",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "state",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "start_date",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "end_date",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "cmdb_ci",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "requested_by",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "assignment_group",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "short_description",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "risk",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 0,
+     "checked_found": 0,
+     "where": "undetermined"
+    },
+    {
+     "name": "backout_plan",
+     "nonempty": 28,
+     "found": 28,
+     "checked": 28,
+     "checked_found": 28,
+     "where": "text"
+    },
+    {
+     "name": "incident_ref",
+     "nonempty": 14,
+     "found": 0,
+     "checked": 14,
+     "checked_found": 0,
+     "where": "meta_only"
+    }
+   ],
+   "columns_text": [
+    "number",
+    "type",
+    "state",
+    "start_date",
+    "end_date",
+    "cmdb_ci",
+    "requested_by",
+    "assignment_group",
+    "short_description",
+    "backout_plan"
+   ],
+   "columns_meta_only": [
+    "incident_ref"
+   ],
+   "columns_partial": [],
+   "columns_undetermined": [
+    "risk"
+   ],
+   "columns_empty": [],
+   "record_chars_avg": 146,
+   "record_chars_min": 125,
+   "record_chars_max": 158,
+   "empty_description_rows": 0
+  }
+ ],
+ "images": [
+  {
+   "id": "k8s-aggregation-auth",
+   "path": "images/k8s-aggregation-auth.png",
+   "kind": "image",
+   "status": "needs_ocr",
+   "type": "image",
+   "bytes": 176104,
+   "sha256_ok": true,
+   "width": 1300,
+   "height": 1406,
+   "caption": "聚合 API Server 的认证流程",
+   "caption_chars": 16,
+   "chunks": 1,
+   "text_chars": 16,
+   "needs_ocr": true
+  },
+  {
+   "id": "k8s-architecture",
+   "path": "images/k8s-architecture.png",
+   "kind": "image",
+   "status": "needs_ocr",
+   "type": "image",
+   "bytes": 268126,
+   "sha256_ok": true,
+   "width": 2409,
+   "height": 1984,
+   "caption": "Kubernetes 集群架构：控制面与节点组件",
+   "caption_chars": 23,
+   "chunks": 1,
+   "text_chars": 23,
+   "needs_ocr": true
+  },
+  {
+   "id": "k8s-components",
+   "path": "images/k8s-components.png",
+   "kind": "image",
+   "status": "needs_ocr",
+   "type": "image",
+   "bytes": 155521,
+   "sha256_ok": true,
+   "width": 1500,
+   "height": 685,
+   "caption": "Kubernetes 组件关系图",
+   "caption_chars": 15,
+   "chunks": 1,
+   "text_chars": 15,
+   "needs_ocr": true
+  }
+ ],
+ "integrity": {
+  "edges": 258,
+  "edges_by_type": {
+   "affected_ci": 125,
+   "suggested_kb": 65,
+   "child_of": 7,
+   "changed_ci": 28,
+   "caused_incident": 14,
+   "depends_on": 13,
+   "mentions": 6
+  },
+  "dangling": [
+   {
+    "from": "inc:INC0100242",
+    "to": "ci:k8s-prod-02",
+    "type": "affected_ci"
+   },
+   {
+    "from": "inc:INC0100319",
+    "to": "doc:kb-legacy-network-faq",
+    "type": "suggested_kb"
+   },
+   {
+    "from": "inc:INC0100321",
+    "to": "ci:k8s-prod-02",
+    "type": "affected_ci"
+   },
+   {
+    "from": "chg:CHG0202407",
+    "to": "inc:INC0100999",
+    "type": "caused_incident"
+   },
+   {
+    "from": "chg:CHG0202420",
+    "to": "inc:INC0100888",
+    "type": "caused_incident"
+   }
+  ],
+  "warnings": 21,
+  "warnings_by_code": {
+   "doc_too_short": 1,
+   "image_needs_ocr": 3,
+   "incident_closed_without_notes": 6,
+   "incident_missing_description": 3,
+   "resolved_before_opened": 2,
+   "duplicate_incident": 1,
+   "dangling_edge": 5
+  },
+  "warning_samples": [
+   {
+    "code": "doc_too_short",
+    "count": 1,
+    "subjects": [
+     "doc:k8s-debug-application"
+    ]
+   },
+   {
+    "code": "image_needs_ocr",
+    "count": 3,
+    "subjects": [
+     "img:k8s-aggregation-auth",
+     "img:k8s-architecture",
+     "img:k8s-components"
+    ]
+   },
+   {
+    "code": "incident_closed_without_notes",
+    "count": 6,
+    "subjects": [
+     "inc:INC0100244",
+     "inc:INC0100252",
+     "inc:INC0100286",
+     "inc:INC0100287",
+     "inc:INC0100294",
+     "inc:INC0100308"
+    ]
+   },
+   {
+    "code": "incident_missing_description",
+    "count": 3,
+    "subjects": [
+     "inc:INC0100255",
+     "inc:INC0100272",
+     "inc:INC0100286"
+    ]
+   },
+   {
+    "code": "resolved_before_opened",
+    "count": 2,
+    "subjects": [
+     "inc:INC0100271",
+     "inc:INC0100355"
+    ]
+   },
+   {
+    "code": "duplicate_incident",
+    "count": 1,
+    "subjects": [
+     "inc:INC0100355"
+    ]
+   },
+   {
+    "code": "dangling_edge",
+    "count": 5,
+    "subjects": [
+     "inc:INC0100242 -[affected_ci]-> ci:k8s-prod-02",
+     "inc:INC0100319 -[suggested_kb]-> doc:kb-legacy-network-faq",
+     "inc:INC0100321 -[affected_ci]-> ci:k8s-prod-02",
+     "chg:CHG0202407 -[caused_incident]-> inc:INC0100999",
+     "chg:CHG0202420 -[caused_incident]-> inc:INC0100888"
+    ]
+   }
+  ]
+ },
+ "findings": [
+  {
+   "level": "ok",
+   "title": "清单与磁盘一致",
+   "detail": "20 个内容文件全部登记，没有漏导的文件"
+  },
+  {
+   "level": "info",
+   "title": "当前格式覆盖",
+   "detail": "支持 .md / .rst / .txt / .csv / .png；.pdf / .docx / .pptx / .eml 等需另加解析器"
+  },
+  {
+   "level": "ok",
+   "title": "切块没有丢内容",
+   "detail": "318 块全部能在原文定位；逐块去空白拼接后与原文逐字一致，字符残差 0"
+  },
+  {
+   "level": "info",
+   "title": "4,138 个标题字符不在块正文里",
+   "detail": "标题被剥进 heading_path（共 143 个标题）。只按块正文做关键词/向量检索时，标题里的词检索不到。"
+  },
+  {
+   "level": "info",
+   "title": "31,638 个字符在解析阶段被清掉",
+   "detail": "HTML 注释、Hugo shortcode、rst 锚点。不清会把标题和正文挤开，但清掉的部分不可检索（目前都不当正文用）。"
+  },
+  {
+   "level": "warn",
+   "title": "26,106 个字符是注释里的英文原文",
+   "detail": "Kubernetes 中文页用 <!-- --> 包住英文原文（Hugo 双语约定），清洗时被一起删了。要做中英跨语言检索，这部分现在是缺的。"
+  },
+  {
+   "level": "warn",
+   "title": "厂商文档与内部资产零关联",
+   "detail": "11 份外部文档 mentions_ci 合计 0 条 —— 官方文档不会写你的主机名，这层关系只能靠人工登记或 LLM 抽取"
+  },
+  {
+   "level": "warn",
+   "title": "工单挂知识 65/125",
+   "detail": "覆盖率 52%。没挂知识的单没有正样本，\"工单→知识推荐\"只能在剩下这部分上评估。"
+  },
+  {
+   "level": "warn",
+   "title": "8 个表字段只在元数据里",
+   "detail": "可检索文本里没有这些值，关键词/向量检索命中不了（结构过滤仍可用）：incident.opened_at、incident.caller_id、incident.resolved_at、incident.close_code、incident.kb_ref、cmdb_ci.os、cmdb_ci.last_scan、change_request.incident_ref"
+  },
+  {
+   "level": "warn",
+   "title": "3 张图片只有 caption 可检索",
+   "detail": "图内文字未 OCR，纯文本检索一定漏：images/k8s-aggregation-auth.png、images/k8s-architecture.png、images/k8s-components.png"
+  },
+  {
+   "level": "warn",
+   "title": "1 份文档过短",
+   "detail": "docs/k8s-debug-application.md（245 字符），多半是列表页或占位页"
+  },
+  {
+   "level": "warn",
+   "title": "5 条关系指向库外",
+   "detail": "悬空边被保留并标记 dangling（删掉就看不出\"工单指向已下线资产\"这件事）"
+  }
+ ],
+ "generated_at": "2026-11-04T01:00:14.838Z",
+ "content_hash": "fb35cce06cd15041ffb254a70e0477827ee86513c71cb188cb19b3a9a764e577"
+}

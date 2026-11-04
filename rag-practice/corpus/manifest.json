@@ -1,7 +1,7 @@
 {
   "corpus": "corp-kb-demo",
   "version": 1,
-  "generated_at": "2026-11-02T01:31:25.327Z",
+  "generated_at": "2026-11-03T01:35:16.323Z",
   "note": "模拟企业 IT 运维知识库。文档与图片来自公开仓库（CC-BY-4.0 / GPL-3.0），CSV 为按 ServiceNow 导出字段生成的合成数据，用于演示多源整合与关系构建。",
   "sources": [
     {
@@ -475,6 +475,7 @@
       "path": "csv/incident.csv",
       "rows": 125,
       "synthetic": true,
+      "source_system": "servicenow",
       "encoding": "utf-8",
       "note": "无 BOM，Excel 直接打开可能中文乱码"
     },
@@ -483,6 +484,7 @@
       "path": "csv/cmdb_ci.csv",
       "rows": 19,
       "synthetic": true,
+      "source_system": "servicenow",
       "encoding": "utf-8",
       "note": "配置项主表"
     },
@@ -491,6 +493,7 @@
       "path": "csv/change_request.csv",
       "rows": 28,
       "synthetic": true,
+      "source_system": "servicenow",
       "encoding": "utf-8",
       "note": "变更单"
     }

@@ -60,8 +60,8 @@ function cleanMarkup(s) {
     .trim();
 }
 
-/** Markdown：按 1–3 级标题分节，超长再按段落切 */
-function chunkMarkdown(body) {
+/** Markdown：按 1–3 级标题分节，超长再按段落切。headings 为出参，记录被剥离的标题（供审计对账） */
+function chunkMarkdown(body, headings = []) {
   const lines = cleanMarkup(body).split('\n');
   const sections = [];
   let stack = [];
@@ -80,6 +80,7 @@ function chunkMarkdown(body) {
       const level = m[1].length;
       stack = stack.filter((s) => s.level < level);
       stack.push({ level, title: m[2].replace(/\s*\{#[^}]*\}\s*$/, '').trim() });
+      headings.push({ level, text: line, title: stack[stack.length - 1].title });
     } else {
       buf.push(line);
     }
@@ -89,7 +90,7 @@ function chunkMarkdown(body) {
 }
 
 /** reStructuredText：用下划线标题切，退化到按段落 */
-function chunkRst(body) {
+function chunkRst(body, headings = []) {
   const lines = cleanMarkup(body).split('\n');
   const sections = [];
   let title = '';
@@ -109,6 +110,7 @@ function chunkRst(body) {
     if (line.trim() && isUnderline && !isOverline && line.length < 100) {
       flush();
       title = line.trim();
+      headings.push({ level: 1, text: line, underline: next, title });
       i += 1;
       continue;
     }
@@ -210,16 +212,24 @@ function toObjects({ header, rows }) {
   });
 }
 
+/** 一份文档 → frontmatter + 去噪正文 + 块。切块与审计共用这一条路径，避免两处规则漂移 */
+function parseDocument(rawText, type = 'markdown') {
+  const text = norm(rawText);
+  const isMd = type === 'markdown';
+  const { meta, body } = isMd ? splitFrontmatter(text) : { meta: {}, body: text };
+  const cleanBody = cleanMarkup(body);
+  const headings = [];
+  const chunks = isMd ? chunkMarkdown(cleanBody, headings) : chunkRst(cleanBody, headings);
+  return { meta, body: cleanBody, chunks, headings };
+}
+
 function buildDocumentRecords(corpusDir, manifest) {
   const recs = [];
   for (const d of manifest.documents) {
     const abs = path.join(corpusDir, d.path);
     const raw = fs.readFileSync(abs, 'utf8');
     const text = norm(raw);
-    const isMd = d.type === 'markdown';
-    const { meta, body } = isMd ? splitFrontmatter(text) : { meta: {}, body: text };
-    const cleanBody = cleanMarkup(body);
-    const chunks = isMd ? chunkMarkdown(cleanBody) : chunkRst(cleanBody);
+    const { meta, body: cleanBody, chunks } = parseDocument(text, d.type);
     const title = meta.title || d.id;
     recs.push({
       id: 'doc:' + d.id,
@@ -491,4 +501,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { buildLibrary, parseCsv, toObjects, chunkMarkdown, chunkRst, splitFrontmatter, detectLang };
+module.exports = { buildLibrary, parseCsv, toObjects, chunkMarkdown, chunkRst, splitFrontmatter, detectLang, cleanMarkup, parseDocument, MAX_CHUNK, MIN_CHUNK };

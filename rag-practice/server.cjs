@@ -929,7 +929,25 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ ok: true, id, name, files: files.length, chunks: chunks.length }));
       return;
     }
-    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html', 'solutions.html', 'demo-moutai-p5-6.html', 'chart.min.js', 'site.css']);
+    if (url.pathname === '/api/import-report' && req.method === 'GET') {
+      // 导入体检报告：默认读已生成的产物；?rebuild=1 现场重算（改了语料不必重启）
+      const dir = path.join(ROOT, 'corpus');
+      const file = path.join(dir, 'import-report.json');
+      const rebuild = url.searchParams.get('rebuild') === '1';
+      let body;
+      if (rebuild || !fs.existsSync(file)) {
+        const { buildReport } = require(path.join(dir, 'audit.cjs'));
+        const rep = buildReport(dir);
+        fs.writeFileSync(file, JSON.stringify(rep, null, 1), 'utf8');
+        body = JSON.stringify(rep);
+      } else {
+        body = fs.readFileSync(file, 'utf8');
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(body);
+      return;
+    }
+    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html', 'solutions.html', 'import.html', 'demo-moutai-p5-6.html', 'chart.min.js', 'site.css']);
     const name = decodeURIComponent(url.pathname.replace(/^\//, '')) || 'rag-dash.html';
     if (!allow.has(name)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] || 'text/plain', 'Cache-Control': 'no-store' });

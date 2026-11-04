@@ -365,9 +365,9 @@ const manifest = {
   ],
   documents, images,
   datasets: [
-    { id: 'incident', path: 'csv/incident.csv', rows: nInc, synthetic: true, encoding: 'utf-8', note: '无 BOM，Excel 直接打开可能中文乱码' },
-    { id: 'cmdb_ci', path: 'csv/cmdb_ci.csv', rows: nCi, synthetic: true, encoding: 'utf-8', note: '配置项主表' },
-    { id: 'change_request', path: 'csv/change_request.csv', rows: nChg, synthetic: true, encoding: 'utf-8', note: '变更单' },
+    { id: 'incident', path: 'csv/incident.csv', rows: nInc, synthetic: true, source_system: 'servicenow', encoding: 'utf-8', note: '无 BOM，Excel 直接打开可能中文乱码' },
+    { id: 'cmdb_ci', path: 'csv/cmdb_ci.csv', rows: nCi, synthetic: true, source_system: 'servicenow', encoding: 'utf-8', note: '配置项主表' },
+    { id: 'change_request', path: 'csv/change_request.csv', rows: nChg, synthetic: true, source_system: 'servicenow', encoding: 'utf-8', note: '变更单' },
   ],
   relations: [
     { from: 'incident.cmdb_ci', to: 'cmdb_ci.name', type: 'affected_ci', cardinality: 'N:1' },
