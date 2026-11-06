@@ -507,6 +507,26 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     ok(html.includes('rebuild=1'), 'import.html 缺少重新体检入口');
     ok(html.includes('data-uid'), 'import.html 文件行缺少 uid 标识');
     ok(src.includes("'import.html'"), 'server.cjs 静态白名单缺 import.html');
+
+    // ⑧ 窄屏版面：KPI / 磁盘卡不得出现 6+2、3+1 的孤行；长路径要能在连字符处断行
+    ok(/@media \(max-width:1180px\)\{[\s\S]*?\.kpis\{grid-template-columns:repeat\(4/.test(html),
+      'KPI 卡在 1000px 宽应排 4 列（否则最后一行只剩 2 张）');
+    ok(/\.disk-grid\{[^}]*repeat\(4/.test(html), '磁盘对账卡应为 4 列');
+    ok(/@media \(max-width:880px\)\{[\s\S]*?\.disk-grid\{grid-template-columns:repeat\(2/.test(html),
+      '磁盘对账卡在窄屏应降为 2 列');
+    ok(html.includes('<wbr>'), '文件路径缺少 <wbr> 断行点');
+    ok(/\.fname b\{[^}]*overflow-wrap:anywhere/.test(html), '文件名应在必要时才断行');
+
+    // ⑨ 页面内联脚本过语法门禁（与 chunks/viz 同口径）
+    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    ok(inline.length === 1, `import.html 内联脚本数量异常：${inline.length}`);
+    const tmp = path.join(require('os').tmpdir(), 'rag_import_inline.js');
+    fs.writeFileSync(tmp, inline[0][1]);
+    try {
+      execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });
+    } finally {
+      try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
+    }
   });
 
   // ───────────────────── 汇总 ─────────────────────

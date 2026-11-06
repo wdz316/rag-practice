@@ -95,7 +95,7 @@
   tbody tr.sel{background:rgba(168,199,250,.08)}
   td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
   .fname{display:flex;flex-direction:column;gap:2px;min-width:190px}
-  .fname b{font-weight:600;font-size:11.5px;color:var(--txt);word-break:break-all}
+  .fname b{font-weight:600;font-size:11.5px;color:var(--txt);word-break:normal;overflow-wrap:anywhere}
   .fname span{font:9.5px var(--mono);color:var(--dim2)}
   .tag{display:inline-block;font:9px var(--mono);padding:1px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--dim);white-space:nowrap}
   .tag.ok{color:var(--green);border-color:rgba(126,208,167,.32);background:rgba(126,208,167,.07)}
@@ -119,7 +119,7 @@
   .finding p{margin:3px 0 0;font-size:11.5px;color:var(--dim);line-height:1.7}
 
   /* ---------- 磁盘对账 ---------- */
-  .disk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}
+  .disk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
   .disk-card{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:13px 14px}
   .disk-card h3{margin:0;font-size:11.5px;font-weight:650;display:flex;align-items:center;gap:7px}
   .disk-card h3 em{font:700 15px var(--mono);font-style:normal;margin-left:auto}
@@ -201,10 +201,18 @@
   .err code{font:11px var(--mono);background:rgba(0,0,0,.35);padding:1px 5px;border-radius:4px}
   .foot{margin-top:26px;font-size:11px;color:var(--dim2);line-height:1.8}
 
+  /* 8 张 KPI 卡：窗口宽 1000～1180 时按 4 列排，避免 6+2 的孤行 */
+  @media (max-width:1180px){
+    .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:560px){
+    .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
   @media (max-width:880px){
     .hero{grid-template-columns:1fr;gap:22px}
     main{padding:18px 14px 80px}
     .sec{padding:16px 14px 18px}
+    .disk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .flow-row{grid-template-columns:104px minmax(0,1fr) 74px;gap:8px}
     .warn-row{grid-template-columns:130px minmax(0,1fr) 38px}
   }
@@ -515,7 +523,7 @@
         var st = STATUS[f.status] || [f.status, 'mute'];
         var warnTag = f.warnings.length ? ' <span class="tag warn">' + f.warnings.length + ' 告警</span>' : '';
         return '<tr class="clickable" data-uid="' + esc(f.uid) + '" tabindex="0" role="button" aria-label="查看 ' + esc(f.path) + ' 明细">' +
-          '<td><div class="fname"><b>' + esc(f.path) + '</b><span>' + esc(f.id) + '</span></div></td>' +
+          '<td><div class="fname"><b>' + esc(f.path).replace(/[/-]/g, function (m) { return m + '<wbr>'; }) + '</b><span>' + esc(f.id) + '</span></div></td>' +
           '<td><span class="tag mute">' + esc(KIND[f.kind] || f.kind) + '</span></td>' +
           '<td class="num">' + esc(f.size_label) + '</td>' +
           '<td><div class="fname"><b style="font-weight:400;font-size:10.5px">' + esc(f.source_system || '—') + '</b><span>' + esc(f.license || '—') + '</span></div></td>' +
