@@ -25,9 +25,12 @@ def asset_dtos(session: Session, assets: list[Asset]) -> list[dict]:
 
     group_ids = {asset.similarity_group_id for asset in assets if asset.similarity_group_id}
     group_sizes: dict[str, int] = {}
+    keepers: set[str] = set()
     if group_ids:
         for group in session.scalars(select(AssetGroup).where(AssetGroup.id.in_(group_ids))):
             group_sizes[group.id] = group.member_count
+            if group.keeper_asset_id:
+                keepers.add(group.keeper_asset_id)
 
     result: list[dict] = []
     for asset in assets:
@@ -50,6 +53,8 @@ def asset_dtos(session: Session, assets: list[Asset]) -> list[dict]:
                 "quality_score": asset.quality_score,
                 "is_primary": bool(asset.is_primary),
                 "similar_group_size": group_sizes.get(asset.similarity_group_id or "", 0),
+                # 相似组内只展示 keeper（画质最高那张），其余折叠
+                "is_similar_keeper": asset.id in keepers,
                 "thumb_url": signed_asset_path(asset.id, thumb_kind) if thumb_kind else None,
                 "original_available": "original" in files,
                 "error": asset.processing_error,

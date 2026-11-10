@@ -1,0 +1,396 @@
+/* 杂志排版：A4 固定页面，屏幕上是缩放后的纸页 */
+
+.magazine-shell {
+  --page-w: 210mm;
+  --margin: 22mm;
+  background: #e7e2d8;
+  min-height: 100vh;
+  padding: 0 0 60px;
+}
+
+.magazine-bar {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 18px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.magazine-bar .brand {
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.book {
+  display: grid;
+  justify-content: center;
+  gap: 24px;
+}
+
+.page {
+  position: relative;
+  width: var(--page-w);
+  min-height: 297mm;
+  height: 297mm;
+  padding: var(--margin);
+  background: #fffdf9;
+  box-shadow: 0 1px 2px rgba(27, 25, 23, 0.08), 0 18px 40px -24px rgba(27, 25, 23, 0.45);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10mm;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, var(--serif);
+  color: var(--ink);
+}
+
+.page .folio {
+  position: absolute;
+  bottom: 8mm;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: var(--ink-3);
+}
+
+.page .kicker {
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0;
+}
+
+.page .h1 {
+  font-size: 46px;
+  line-height: 1.15;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.page .h2 {
+  font-size: 30px;
+  line-height: 1.25;
+  font-weight: 400;
+  margin: 0;
+}
+
+.page .h3 {
+  font-size: 21px;
+  line-height: 1.4;
+  font-weight: 400;
+  margin: 0;
+}
+
+.page .lede {
+  font-size: 15px;
+  line-height: 1.95;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+.page .body {
+  font-size: 12.5px;
+  line-height: 2;
+  color: var(--ink-2);
+  margin: 0;
+  text-align: justify;
+}
+
+.page .rule {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 4mm 0;
+}
+
+.inferred {
+  border-bottom: 1px dotted rgba(180, 85, 45, 0.32);
+}
+
+/* 长段落不逐行画线（读起来像作业本）；标题不画线（那是编辑命名，不是事实断言）。
+   推断的提示交给页脚统一说明。 */
+.page .body .inferred,
+.page .lede .inferred,
+.page .h1 .inferred,
+.page .h2 .inferred {
+  border-bottom: 0;
+}
+
+.page-note {
+  position: absolute;
+  bottom: 8mm;
+  left: var(--margin);
+  font-family: var(--sans);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: rgba(131, 124, 113, 0.85);
+}
+
+/* 目录 */
+.schedule {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 3mm;
+}
+
+.schedule li {
+  display: grid;
+  grid-template-columns: 46mm 1fr;
+  gap: 6mm;
+  padding-bottom: 3mm;
+  border-bottom: 1px solid var(--rule);
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+
+.schedule .when {
+  color: var(--ink);
+}
+
+.schedule .what {
+  color: var(--ink-3);
+}
+
+/* 图片 */
+.photo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 图片作为可收缩的 flex 项：有图注时先缩图，而不是把整页顶出去
+   （否则图注那 14px 会让 Chrome 多分一页 —— 实测 23 页变 31 页的元凶之一） */
+.photo img {
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  object-fit: cover;
+  display: block;
+}
+
+.photo figcaption {
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+
+.photo--hero {
+  flex: 1;
+  min-height: 0;
+}
+
+.photo--full {
+  flex: 1;
+  min-height: 0;
+}
+
+.photo--half {
+  height: 105mm;
+  flex: none;
+}
+
+/* 网格图保持 4:3：正方形在 A4 上太高，一页会被顶出去 */
+.photo--grid img {
+  aspect-ratio: 4 / 3;
+  flex: none;
+}
+
+.grid {
+  display: grid;
+  gap: 3mm;
+}
+
+.grid--2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.grid--3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+/* 数据 */
+.facts {
+  display: flex;
+  gap: 14mm;
+  margin: 0;
+  padding: 6mm 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+
+.facts dt {
+  font-family: var(--sans);
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  order: 2;
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.1;
+  order: 1;
+}
+
+.facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 封面 */
+.page--cover {
+  justify-content: flex-start;
+  gap: 6mm;
+  padding-bottom: 16mm;
+}
+
+.page--cover .photo--hero {
+  margin-top: auto;
+}
+
+.page--cover .h1 {
+  font-size: 54px;
+}
+
+.page--cover .photo--hero {
+  height: 150mm;
+  flex: none;
+  margin: 0 calc(var(--margin) * -1);
+  width: calc(100% + var(--margin) * 2);
+}
+
+/* 每天的开篇：满版图 + 大号日序 */
+.page--day {
+  padding: 0;
+  justify-content: flex-end;
+}
+
+.page--day .photo--full {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.page--day .photo--full img {
+  flex: none;
+  height: 100%;
+}
+
+.page--day .photo--full::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 10, 8, 0) 40%, rgba(12, 10, 8, 0.72) 100%);
+}
+
+.page--day .kicker,
+.page--day .h2 {
+  position: relative;
+  color: #fff8ee;
+  margin: 0 var(--margin) 8mm;
+  z-index: 2;
+}
+
+.page--day .h2 {
+  font-size: 40px;
+  margin-bottom: 24mm;
+}
+
+.page--day .kicker {
+  color: rgba(255, 248, 238, 0.75);
+  margin-bottom: 4mm;
+}
+
+.page--day .folio {
+  color: rgba(255, 248, 238, 0.6);
+}
+
+/* 打印：每页严格一页 A4，不留浏览器默认页边距 */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #fff;
+  }
+
+  .magazine-shell,
+  .print-shell {
+    background: #fff;
+    padding: 0;
+  }
+
+  .book {
+    gap: 0;
+    display: block;
+  }
+
+  .page {
+    box-shadow: none;
+    /* 不能贴满 297mm：内容恰好等于页高时 Chrome 会再吐一页，
+       把整页内容挤到下一页（实测 23 页会变成 31 页）。留 7mm 余量。 */
+    height: 290mm;
+    min-height: 290mm;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .page:last-child {
+    break-after: auto;
+  }
+}
+
+.print-loading {
+  padding: 40px;
+  font-family: var(--mono);
+  color: var(--ink-3);
+}
+
+@media (max-width: 900px) {
+  .page {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 24px;
+    gap: 20px;
+  }
+
+  .page--cover .photo--hero,
+  .page--day .photo--full {
+    margin: 0;
+    width: 100%;
+    height: 60vw;
+    position: relative;
+  }
+
+  .page--day {
+    padding: 0 0 24px;
+  }
+
+  .page--day .kicker,
+  .page--day .h2 {
+    margin-left: 24px;
+    margin-right: 24px;
+  }
+}

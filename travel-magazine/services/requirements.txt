@@ -10,3 +10,6 @@ pytest==9.2.0
 httpx==0.28.1
 # Windows 没有系统 IANA 时区库，必须靠这个包提供 ZoneInfo 数据
 tzdata==2026.6
+# PDF 渲染：直接复用本机 Chrome/Edge，不额外下载 Chromium
+playwright==1.65.0
+pypdf==7.0.0

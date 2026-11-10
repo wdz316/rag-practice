@@ -44,6 +44,17 @@ class ClusterConfig:
     min_event_assets: int = 2
     conf_review_threshold: float = 0.60
 
+    # 代表图之间的最小 pHash 距离：低于这个值的候选直接跳过。
+    # 只靠「相似组去重」不够——同一次连拍里不同帧的 pHash 可能相距 10~20，
+    # 仍会让一页出现三张几乎一样的火锅特写（PRD §13.6 明确不允许）。
+    rep_min_distance: int = 14
+
+    # 稀疏素材：一天素材少于这个数时，按「上午/下午/晚上」成段，而不是硬切时间间隔。
+    # 39 张 / 6 天的真实素材实测：细切会得到 21 个单张事件，不是杂志是流水账。
+    sparse_day_max_assets: int = 12
+    # 稀疏模式下，相邻时段间隔小于该值就并成同一件事（分钟）
+    sparse_merge_min: float = 60.0
+
 
 DEFAULT_CLUSTER_CONFIG = ClusterConfig()
 

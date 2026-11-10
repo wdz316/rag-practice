@@ -234,16 +234,21 @@ function gateRedlines() {
 
 // ---------------------------------------------------------------- G4
 function gateBuildArtifacts() {
-  const pdfModule = path.join(ROOT, "services", "app", "render");
-  if (!fs.existsSync(pdfModule)) {
-    record(
-      "G4 build",
-      "skip",
-      "PDF 渲染属于阶段 4，当前未实现 — SKIP（不是通过）",
-    );
+  const renders = path.join(ROOT, "data", "renders");
+  const pdfs = fs.existsSync(renders)
+    ? fs.readdirSync(renders).filter((name) => name.endsWith(".pdf"))
+    : [];
+  if (pdfs.length === 0) {
+    record("G4 build", "skip", "还没有渲染过 PDF，无法校验产物 — SKIP（不是通过）");
     return;
   }
-  record("G4 build", "skip", "render 模块已存在但门禁断言尚未接入 — SKIP");
+  // 校验：PDF 页数必须等于 magazine_documents.page_count，否则就是排版被裁了
+  const python = pythonPath();
+  const check = run(python, ["verify/check_pdf.py"], {
+    env: { PYTHONUTF8: "1" },
+  });
+  const detail = (check.stdout || check.stderr || "").trim().split("\n").slice(-2).join(" ");
+  record("G4 build", check.status === 0, detail || `PDF 产物数 ${pdfs.length}`);
 }
 
 // ---------------------------------------------------------------- 输出

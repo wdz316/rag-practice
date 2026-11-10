@@ -43,20 +43,20 @@ def require_user(user: User | None = Depends(optional_user)) -> User:
 # 图片走签名 URL 而不是 Cookie：跨端口 <img> 请求更稳，也为阶段 4 的分享页复用同一套机制。
 
 
-def _capability_payload(asset_id: str, kind: str, expires: int) -> str:
-    return f"asset:{asset_id}:{kind}:{expires}"
+def _capability_payload(asset_id: str, kind: str, fmt: str, expires: int) -> str:
+    return f"asset:{asset_id}:{kind}:{fmt}:{expires}"
 
 
-def signed_asset_path(asset_id: str, kind: str) -> str:
+def signed_asset_path(asset_id: str, kind: str, fmt: str = "webp") -> str:
     settings = get_settings()
     expires = int(time.time()) + settings.asset_url_ttl_seconds
-    payload = _capability_payload(asset_id, kind, expires)
+    payload = _capability_payload(asset_id, kind, fmt, expires)
     signature = sign_capability(payload, settings.internal_hmac_secret)
-    return f"/api/assets/{asset_id}/file?kind={kind}&exp={expires}&sig={signature}"
+    return f"/api/assets/{asset_id}/file?kind={kind}&fmt={fmt}&exp={expires}&sig={signature}"
 
 
-def verify_asset_capability(asset_id: str, kind: str, expires: int, signature: str) -> bool:
+def verify_asset_capability(asset_id: str, kind: str, fmt: str, expires: int, signature: str) -> bool:
     if expires < int(time.time()):
         return False
-    payload = _capability_payload(asset_id, kind, expires)
+    payload = _capability_payload(asset_id, kind, fmt, expires)
     return verify_capability(payload, signature, get_settings().internal_hmac_secret)

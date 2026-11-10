@@ -125,6 +125,27 @@ score = 0.35q + 0.25c + 0.15d + 0.15n + 0.10r     # r = 模板槽位适配（横
 
 ---
 
+## 6.1 稀疏素材：按半天成段（真实素材逼出来的规则）
+
+一天素材少于 `sparse_day_max_assets`（默认 12）时，不再用上面的边界评分，改按
+「深夜 / 清晨 / 上午 / 中午 / 下午 / 傍晚 / 晚上」成段，相邻时段间隔 < `sparse_merge_min`（默认 60 分钟）再合并。
+
+理由（39 张真实素材实测）：一天只有 5–10 张时，按 45 分钟切分会切出 **21 个单张事件**——那是流水账不是杂志；
+按半天成段得到 14 个事件，接近人讲这一天的粒度。这类事件标 `algorithm_version='cluster-v1-sparse'`，
+来源不含糊。
+
+代价也要承认：同一天里不同活动的照片可能被并进同一段（实测 12-03 中午把「客栈藤篮 / 动物 / 竹林路 / 棕榈」并成了一段）。
+素材密度正常（每天十几张以上）时不会走这条路径。
+
+## 6.2 版面冗余 ≠ 相似图
+
+pHash 只能判断「整张图看起来像不像」，判断不了「同一锅换个角度拍的三张」。
+真实素材实测：那三张火锅特写两两 pHash 距离 **28~30**，算法认为彼此不同，读者只觉得重复。
+
+所以分两层解决：
+- **聚类层**：`rep_min_distance`（默认 14）保证代表图之间差异足够；
+- **排版层**：同一事件内，拍摄时间相隔 < 2 分钟的画面，一页最多出一张（`compose._page_photos`）。
+
 ## 7. 配置（唯一真源）
 
 `services/app/cluster/config.py` 定义 dataclass，默认值集中一处，并序列化进 `trips.cluster_config`：
@@ -158,6 +179,11 @@ class ClusterConfig:
     max_event_hours: float = 4.0
     min_event_assets: int = 2
     conf_review_threshold: float = 0.60
+    # 稀疏素材（阶段 2 实测新增）
+    sparse_day_max_assets: int = 12
+    sparse_merge_min: float = 60.0
+    # 代表图之间的最小差异
+    rep_min_distance: int = 14
 ```
 
 **所有阈值必须可注入**：`cluster_trip(trip, config=...)`，测试用极端配置驱动行为变化，而不是断言某一个魔法数字。

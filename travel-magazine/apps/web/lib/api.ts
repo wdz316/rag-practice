@@ -94,6 +94,42 @@ export const api = {
     request<Trip>("/api/trips", { method: "POST", body: JSON.stringify({ title, timezone }) }),
   assets: (tripId: string) =>
     request<{ total: number; items: Asset[]; summary: Summary }>(`/api/trips/${tripId}/assets`),
+  generate: (tripId: string) =>
+    request<{ document_id: string; page_count: number }>(`/api/trips/${tripId}/generate`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  magazine: (docId: string) => request<Magazine>(`/api/magazines/${docId}`),
+};
+
+export type Copy = { text: string; fact_level: string };
+
+export type Block =
+  | { type: "heading"; level: 1 | 2 | 3; text: Copy }
+  | { type: "kicker"; text: Copy }
+  | { type: "paragraph"; text: Copy }
+  | { type: "lede"; text: Copy }
+  | { type: "photo"; assetId: string; slot: "hero" | "full" | "half" | "third"; caption?: Copy }
+  | { type: "photoGrid"; assetIds: string[]; layout: string }
+  | { type: "facts"; items: { label: string; value: string }[] }
+  | { type: "list"; items: { label: string; text: string }[] }
+  | { type: "divider" };
+
+export type MagazinePage = {
+  index: number;
+  page_type: string;
+  blocks: Block[];
+  event_ids: string[] | null;
+};
+
+export type Magazine = {
+  id: string;
+  trip_id: string;
+  template_id: string;
+  status: string;
+  page_count: number;
+  pages: MagazinePage[];
+  images: Record<string, { url: string; width: number | null; height: number | null }>;
 };
 
 export function thumbUrl(asset: Asset): string | null {

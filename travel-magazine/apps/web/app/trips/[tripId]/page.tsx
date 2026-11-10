@@ -32,6 +32,7 @@ export default function TripPage() {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -200,6 +201,33 @@ export default function TripPage() {
       ) : null}
 
       <hr className="rule" />
+
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 22 }}>
+        <div>
+          <div className="kicker" style={{ marginBottom: 4 }}>
+            下一步
+          </div>
+          <div style={{ fontFamily: "var(--serif)", fontSize: 19 }}>
+            素材整理好了，排成一本杂志看看
+          </div>
+        </div>
+        <button
+          disabled={generating || (s?.images ?? 0) === 0}
+          onClick={async () => {
+            setGenerating(true);
+            setError(null);
+            try {
+              const result = await api.generate(tripId);
+              window.location.href = `/magazine/${result.document_id}`;
+            } catch {
+              setError("生成失败：先确认有素材，并且后端已启动。");
+              setGenerating(false);
+            }
+          }}
+        >
+          {generating ? "排版中…" : "生成杂志"}
+        </button>
+      </div>
 
       <div className="stats" style={{ marginBottom: 26 }}>
         {cards.map((card) => (

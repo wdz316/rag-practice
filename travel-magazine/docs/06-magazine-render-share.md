@@ -2,6 +2,12 @@
 
 对应 PRD §8 / §10。核心原则：**AI 只产出数据，排版由确定性渲染器负责**，模板受约束、不做自由拖拽。
 
+> **实现状态（阶段 4 的第一条纵切）**：
+> - compose 已实现：封面 / 概览（含目录与照片条）/ 每日开篇 / 事件跨页 / 结束页，一页最多 1 张大图 + 2 张小图；
+> - 渲染已实现：`/magazine/[docId]` 网页预览与 `/magazine/[docId]/print` 打印视图共用同一套 React 组件；
+> - PDF 已实现，但**用逐页截图合成**（192dpi），不是矢量打印 —— 原因见 §4 的实现备注；
+> - 分享链接、模板切换、撤销/重排仍未实现。
+
 ---
 
 ## 1. 单一真源：Block 数据结构
@@ -75,7 +81,13 @@ type Block =
 page.pdf(path=..., prefer_css_page_size=True, print_background=True, format='A4')
 ```
 
-- 生成后校验：`pdfinfo` 等价能力用 `pypdf` 读页数，必须等于 `magazine_documents.page_count`；不相等判 `failed` 并保留日志（宁可报错，也不交付错版）。
+- 生成后校验：`pypdf` 读页数，必须等于 `magazine_documents.page_count`；不相等判失败（宁可报错，也不交付错版）。这条已经接到门禁 G4 上。
+
+> **实现备注（为什么最终没用 `page.pdf()`）**：固定高度页面交给 Chrome 分页时，内容恰好等于页高、或图注多出 14px，
+> 都会让 23 页变成 31 页，而且是**静默**的（版面被裁一半，页数只多不少）。试过 296mm/290mm 高度、
+> `break-inside: avoid`、逐页打印再合并，仍有 8 页会翻倍。
+> 最终改为：逐页 `element.screenshot()`（deviceScaleFactor=2）→ Pillow 合成 PDF，页数严格等于页面数。
+> 代价是 PDF 文字不可选中/搜索。**阶段 4 收尾时换成自托管 Chromium + 矢量打印**，并用同样的页数校验兜底。
 - 产物写 `render_artifacts(kind='pdf')`，记录 `bytes` 与 `sha256`，下载走短期签名 URL。
 - 字体：捆绑开源字体（如 Noto Serif SC / Noto Sans SC 子集），不依赖系统字体，避免 PDF 缺字。
 - 中文字体子集化：`pyftsubset` 按实际用字裁剪，单文件从 ~10MB 降到 ~300KB，PDF 体积与加载时间显著下降。
