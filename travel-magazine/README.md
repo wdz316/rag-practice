@@ -44,7 +44,8 @@
 | [docs/06-magazine-render-share.md](docs/06-magazine-render-share.md) | Block 结构、模板、PDF 页数校验、分享投影 |
 | [docs/07-roadmap-gates.md](docs/07-roadmap-gates.md) | 阶段退出标准、四道门禁断言、验收归属 |
 | [docs/08-prd-v1.1.md](docs/08-prd-v1.1.md) | **V1.1 需求方案**：数据结构增量、事件识别规则、确认流程、缓存、质量指标、优先级、成本方法 |
-| [docs/09-jp-compliance.md](docs/09-jp-compliance.md) | 日本市场合规：APPI 义务映射、越境移転路径、供应商 12 项确认清单、数据流红线 |
+| [docs/09-jp-compliance.md](docs/09-jp-compliance.md) | 日本市场合规：APPI 义务映射、委託 vs 第三者提供、数据流红线、上线 Gate |
+| [docs/10-vendor-japan.md](docs/10-vendor-japan.md) | 日本区域供应商核实（2026-11）：Bedrock 三档路由、Azure 滥用监控、比较矩阵 |
 | [eval/README.md](eval/README.md) | 20 组真实素材的评测清单格式与跑法 |
 
 ---
