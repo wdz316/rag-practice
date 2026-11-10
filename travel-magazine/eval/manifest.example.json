@@ -1,0 +1,19 @@
+{
+  "trips": [
+    {
+      "id": "trip-01-example",
+      "category": "multi_day",
+      "source_dir": "D:/trips/replace-with-your-folder",
+      "timezone": "Asia/Tokyo",
+      "notes": "把 source_dir 换成你的真实素材目录；20 组按 PRD §13 分四类各 5 组",
+      "ground_truth": {
+        "day_count": 3,
+        "event_count": 12,
+        "duplicate_files": 0,
+        "no_time_files": 0,
+        "no_gps_files": 0,
+        "events": []
+      }
+    }
+  ]
+}

@@ -189,7 +189,7 @@ CREATE INDEX ix_event_assets_asset ON event_assets(asset_id);
 
 ```sql
 CREATE TABLE storage_objects (
-  key        TEXT PRIMARY KEY,      -- trips/{trip}/orig/{sha}/{filename}
+  key        TEXT PRIMARY KEY,      -- trips/{trip}/orig/{sha[:2]}/{sha}/original{ext}
   size       INTEGER NOT NULL,
   sha256     TEXT NOT NULL,
   ref_count  INTEGER NOT NULL DEFAULT 0,
@@ -210,6 +210,8 @@ CREATE TABLE asset_files (
 ```
 
 原文件与缩略图 key 前缀分离（`/orig/` 与 `/derived/`），便于 CDN/权限策略差异化，也便于门禁静态断言「AI 只能读 derived」（见 07 文档）。
+
+> **实现修正（阶段 0）**：原文件 key **只由内容哈希决定**（保留扩展名），不含原始文件名。否则「同一张照片改个名字再传一次」会落到两个对象上，去重就白做了。原始文件名保留在 `assets.file_name`，不影响追溯。
 
 ### 2.7 重复 / 相似组
 
@@ -401,11 +403,13 @@ CREATE TABLE share_links (
 | `captured_local` | 当地墙上时间（给用户看、给 Day 分组） |
 | `captured_tz_offset_min` | 来自 EXIF `OffsetTimeOriginal` / 视频元数据；没有就是 NULL |
 | `time_source` | 取值链：exif > video_meta > filename > mtime > unknown |
-| `time_confidence` | exif=1.0；filename=0.8；mtime=0.3；unknown=0 |
+| `time_confidence` | exif=1.0；filename=0.8；mtime=0.2；unknown=0 |
 
-- 有 local 但无 offset 时：用 `trip.timezone` 推断，并把 `time_confidence` 乘 0.9。
+> **实现修正（阶段 0）**：`mtime` 只记录来源，**不写 `captured_at`**。文件修改时间会被拷贝、U 盘、云同步改写，拿它当拍摄时间就等于编造。这类素材 `captured_at IS NULL`，进待确认组。
+
+- 有 local 但无 offset 时：用 `trip.timezone` 推断，并把 `time_confidence` 乘 0.9；连 trip 时区都没有时按「当地墙上时间≈UTC」排序，`tz_offset_min` 保持 NULL，置信度 0.6（不声明偏移）。
 - 跨时区旅行会让 local 时间出现「倒流」。检测到 `captured_local` 相对前一张倒退 > 2h 时，写 `time_conflict` flag，但不修改原值。
-- `mtime` 只作为最后兜底，且 `time_source='mtime'` 的素材默认进「待确认组」，不参与事件切分的主时间轴（避免 U 盘拷贝污染）。
+- `time_source='mtime'` 的素材 `captured_at` 为 NULL，进「待确认组」，不参与事件切分的主时间轴（避免 U 盘拷贝污染）。
 
 ### 3.2 Day 归属
 

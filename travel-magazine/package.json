@@ -1,0 +1,14 @@
+{
+  "name": "travel-magazine",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AI 旅行杂志生成平台（A 版 MVP）",
+  "scripts": {
+    "verify": "node verify/run.cjs",
+    "verify:fast": "node verify/run.cjs --fast",
+    "dev:web": "npm --prefix apps/web run dev",
+    "dev:api": "cd services && .venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000",
+    "dev:worker": "cd services && .venv\\Scripts\\python.exe -m app.worker",
+    "fixtures": "services\\.venv\\Scripts\\python.exe scripts/make_fixture_trips.py"
+  }
+}

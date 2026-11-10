@@ -1,0 +1,12 @@
+# 版本取自实际安装环境（Windows / Python 3.12）
+fastapi==0.162.2
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.8
+alembic==1.20.1
+python-multipart==0.0.33
+pillow==13.0.0
+numpy==2.5.4
+pytest==9.2.0
+httpx==0.28.1
+# Windows 没有系统 IANA 时区库，必须靠这个包提供 ZoneInfo 数据
+tzdata==2026.6

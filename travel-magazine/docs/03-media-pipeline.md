@@ -2,6 +2,8 @@
 
 对应 PRD §4。原则：**能用确定性算法算的，绝不交给模型**；算不出来的，允许为空。
 
+> **实现状态（阶段 0）**：单请求上传已跑通（`POST /api/trips/{id}/assets`），分片与断点续传的协议、表结构（`upload_sessions`）已定稿但**尚未实现**，放在阶段 1。其余（EXIF/GPS、SHA-256 去重、pHash、画质、三档缩略图、派生图剥离元数据）均已实现并有测试。
+
 ---
 
 ## 1. 上传
@@ -26,8 +28,8 @@ DELETE /api/uploads/{id}                      -> 204
 
 ### 1.2 完成时（ingest 任务）
 
-1. 分片合并 → 边合边算 SHA-256（不二次读盘）→ 写 `trips/{trip}/orig/{sha256}/{sanitized_name}`。
-   用内容哈希做目录，天然让完全重复文件只落一份盘。
+1. 分片合并 → 边合边算 SHA-256（不二次读盘）→ 写 `trips/{trip}/orig/{sha[:2]}/{sha}/original{ext}`。
+   用内容哈希做目录，天然让完全重复文件只落一份盘（换文件名也不会多存一份）。
 2. `storage_objects` upsert + `ref_count += 1`。
 3. 若同 trip 内已存在相同 `file_hash` 且已分析：新 asset `is_primary=0`，复制 keeper 的 `phash/quality/visual_tags`，跳过后续分析（省钱也省时）。
 4. 生成缩略图（见 §5），写真 `asset_files`。
@@ -42,7 +44,7 @@ DELETE /api/uploads/{id}                      -> 204
 | 图片 EXIF | `piexif` + Pillow `getexif()`（含子 IFD GPS/Exif） | 允许全空 |
 | HEIC | `pillow-heif`（可选依赖） | 未安装 → 元数据未知，缩略图用占位 |
 | 视频 | `ffprobe -print_format json -show_format -show_streams` | `FFMPEG_PATH` 为空 → 只记 `file_size/mime`，标 `needs_ffmpeg` |
-| 拍摄时间兜底 | 文件名模式：`IMG_20240315_142233`、`PXL_20240315_142233xxx`、`Screenshot_20240315-142233`、`VID_20240315_142233` | 再兜底 `mtime`（confidence 0.3） |
+| 拍摄时间兜底 | 文件名模式：`IMG_20240315_142233`、`PXL_20240315_142233xxx`、`Screenshot_20240315-142233`、`VID_20240315_142233` | `mtime` 只标来源（confidence 0.2），**不写 captured_at** |
 | 时区 | `OffsetTimeOriginal` / GPS 位置的 `timezonefinder`（可选依赖，离线） | `time_confidence ×0.9`，并写 `time_conflict` 观察项 |
 
 提取字段：`captured_at/offset`、`lat/lon`、`width/height`、`camera_model`、`duration`（视频）、`orientation`（仅用于缩略图，不改原文件）。
