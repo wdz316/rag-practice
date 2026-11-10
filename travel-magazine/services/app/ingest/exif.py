@@ -200,9 +200,10 @@ def read_capture_meta(
             camera_model=camera_model,
         )
 
-    if offset_min is None and trip_timezone is None and time_source == "exif":
-        # 有 EXIF 时间但无偏移、trip 时区也未知：排序可用，事实强度打折
-        time_confidence = 0.6
+    if time_source == "exif" and offset_min is None:
+        # EXIF 只记了墙上时间，没有 OffsetTimeOriginal：
+        # 用 trip 时区推断可以，但那是我们的假设，不是设备声明的事实 → 打折
+        time_confidence = 0.9 if trip_timezone else 0.6
 
     captured_at = _to_utc_iso(local_dt, offset_min, trip_timezone)
 

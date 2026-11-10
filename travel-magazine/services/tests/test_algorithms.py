@@ -100,6 +100,9 @@ def test_trip_timezone_applied_when_exif_has_no_offset(tmp_path):
     )
     assert meta_tokyo.captured_at == "2024-03-15T05:22:33Z"
     assert meta_tokyo.tz_offset_min is None
+    # 用 trip 时区推断偏移是假设，不是设备声明的事实 → 置信度打折但仍高于无时区
+    assert meta_tokyo.time_confidence == 0.9
+    assert meta_tokyo.time_confidence > meta_utc.time_confidence
 
 
 def test_mime_sniffing_rejects_disguised_files(tmp_path):

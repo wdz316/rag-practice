@@ -265,7 +265,8 @@ button.link {
 }
 
 .asset .thumb {
-  aspect-ratio: 4 / 3;
+  /* 手机照片以竖构图为主（实测 3456×4608），用 4:5 比 4:3 少裁掉一半画面 */
+  aspect-ratio: 4 / 5;
   background: var(--paper-2);
   display: block;
   width: 100%;

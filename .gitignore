@@ -29,3 +29,4 @@ travel-magazine/eval/runs/
 travel-magazine/eval/fixtures/
 travel-magazine/verify/*.log
 travel-magazine/apps/web/tsconfig.tsbuildinfo
+travel-magazine/eval/manifest.json
