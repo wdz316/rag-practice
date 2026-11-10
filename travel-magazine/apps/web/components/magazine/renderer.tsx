@@ -135,8 +135,20 @@ function hasInference(block: Block): boolean {
 }
 
 function Page({ magazine, page }: { magazine: Magazine; page: MagazinePage }) {
+  const hasPhoto = page.blocks.some(
+    (block) =>
+      (block.type === "photo" && Boolean(block.assetId)) ||
+      (block.type === "photoGrid" && block.assetIds.length > 0),
+  );
+  // 没有配图时不能套「满版图」样式（白字会落在白底上，整页变空白）
   const variant =
-    page.page_type === "cover" ? "page--cover" : page.page_type === "day_opening" ? "page--day" : "";
+    page.page_type === "cover"
+      ? "page--cover"
+      : page.page_type === "day_opening"
+        ? hasPhoto
+          ? "page--day"
+          : "page--day-plain"
+        : "";
   // 正文不再逐行画虚线下划线（会变成作业本横线），改为页脚统一说明
   const inferred = page.blocks.some(hasInference);
   return (

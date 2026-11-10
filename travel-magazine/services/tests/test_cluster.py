@@ -144,3 +144,97 @@ def test_compose_produces_pages_and_dedupes_near_moments(client, session):
         grids = [block for block in page.blocks if block["type"] == "photoGrid"]
         assert len(photos) <= 1
         assert sum(len(grid["assetIds"]) for grid in grids) <= 2
+
+
+def _photo_ids(pages) -> list[str]:
+    ids: list[str] = []
+    for page in pages:
+        for block in page.blocks:
+            if block.get("assetId"):
+                ids.append(block["assetId"])
+            ids.extend(block.get("assetIds") or [])
+    return ids
+
+
+def test_photo_budget_has_no_accidental_repeats(client, session):
+    """同一张照片在整本杂志里只出现一次（封面/日开篇/事件页共用一份预算）。"""
+    import hashlib
+
+    def phash(seed: str) -> str:
+        # 用哈希造出彼此距离足够大的假指纹；递增小整数会让「差异下限」把它们全过滤掉
+        return hashlib.md5(seed.encode()).hexdigest()[:16]
+
+    register(client)
+    trip = create_trip(client)
+    # 三天，每天两个事件、每个事件 3 张，确保有足够素材
+    for day in range(1, 4):
+        for cluster in range(2):
+            base = 8 if cluster == 0 else 15
+            for k in range(3):
+                _asset(
+                    session,
+                    trip["id"],
+                    f"2024-03-{day + 14:02d}T{base:02d}:{k * 5:02d}:00",
+                    phash(f"{day}-{cluster}-{k}"),
+                )
+    session.commit()
+
+    trip_row = _trip(session, trip["id"])
+    cluster_trip(session, trip_row)
+    session.commit()
+    document = compose_magazine(session, trip_row)
+    session.commit()
+
+    from app.db.models import MagazinePage
+
+    pages = (
+        session.query(MagazinePage)
+        .filter_by(document_id=document.id)
+        .order_by(MagazinePage.page_index)
+        .all()
+    )
+    ids = _photo_ids(pages)
+    duplicates = {asset_id for asset_id in ids if ids.count(asset_id) > 1}
+    assert duplicates == set()
+    # 结束页必须有实质内容：一段话 + 数字 + 一张图
+    closing = pages[-1]
+    assert closing.page_type == "closing"
+    kinds = {block["type"] for block in closing.blocks}
+    assert {"lede", "facts", "photo"} <= kinds
+
+
+def test_declared_echo_allows_one_intentional_repeat(client, session):
+    """有意呼应（封面 ↔ 结束页）需要文案显式声明，属于排版设计而不是算法重复。"""
+    import hashlib
+
+    register(client)
+    trip = create_trip(client)
+    for day in range(1, 3):
+        for k in range(3):
+            _asset(
+                session,
+                trip["id"],
+                f"2024-03-{day + 14:02d}T10:{k * 5:02d}:00",
+                hashlib.md5(f"echo-{day}-{k}".encode()).hexdigest()[:16],
+            )
+    session.commit()
+
+    trip_row = _trip(session, trip["id"])
+    cluster_trip(session, trip_row)
+    session.commit()
+    document = compose_magazine(session, trip_row, copy={"closing_echo": True})
+    session.commit()
+
+    from app.db.models import MagazinePage
+
+    pages = (
+        session.query(MagazinePage)
+        .filter_by(document_id=document.id)
+        .order_by(MagazinePage.page_index)
+        .all()
+    )
+    cover_photo = next(b["assetId"] for b in pages[0].blocks if b["type"] == "photo")
+    closing_ids = _photo_ids([pages[-1]])
+    assert closing_ids == [cover_photo]
+    ids = _photo_ids(pages)
+    assert ids.count(cover_photo) == 2  # 仅封面与结束页各一次

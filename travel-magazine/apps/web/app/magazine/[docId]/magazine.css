@@ -272,9 +272,10 @@
   min-height: 0;
 }
 
+/* 有配图网格时，主图吃掉剩余高度，避免页面下半截空着 */
 .photo--half {
-  height: 105mm;
-  flex: none;
+  flex: 1;
+  min-height: 0;
 }
 
 /* 网格图保持 4:3：正方形在 A4 上太高，一页会被顶出去 */
@@ -332,7 +333,8 @@
 .page--cover {
   justify-content: flex-start;
   gap: 6mm;
-  padding-bottom: 16mm;
+  /* 底部留 8mm，再用负外边距让封面图压到页边，避免多出白边 */
+  padding: 22mm 22mm 8mm;
 }
 
 .page--cover .photo--hero {
@@ -343,10 +345,12 @@
   font-size: 54px;
 }
 
+/* 封面图吃掉剩下的整块高度，不留半页空白 */
 .page--cover .photo--hero {
-  height: 150mm;
-  flex: none;
-  margin: 0 calc(var(--margin) * -1);
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  margin: 0 calc(var(--margin) * -1) -8mm;
   width: calc(100% + var(--margin) * 2);
 }
 
@@ -394,6 +398,33 @@
 
 .page--day .folio {
   color: rgba(255, 248, 238, 0.6);
+}
+
+/* 素材不够时，日开篇做成纯文字卡：大号日序 + 标题，不硬塞一张不匹配的图 */
+.page--day-plain {
+  justify-content: center;
+  padding-top: 70mm;
+}
+
+.page--day-plain .kicker {
+  font-size: 11px;
+  letter-spacing: 0.32em;
+}
+
+.page--day-plain .h2 {
+  font-size: 34px;
+  max-width: 120mm;
+}
+
+.page--day-plain::before {
+  content: "";
+  display: block;
+  width: 24mm;
+  height: 1px;
+  background: var(--ink);
+  margin-bottom: 8mm;
+  position: absolute;
+  top: 62mm;
 }
 
 /* 打印：每页严格一页 A4，不留浏览器默认页边距 */
