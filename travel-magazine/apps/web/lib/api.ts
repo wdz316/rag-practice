@@ -75,6 +75,7 @@ export type Asset = {
   height: number | null;
   quality_score: number | null;
   is_primary: boolean;
+  similar_group_size: number;
   thumb_url: string | null;
   original_available: boolean;
   error: string | null;

@@ -298,10 +298,12 @@ button.link {
 
 .badge {
   display: inline-block;
+  /* 卡片宽度只有 ~190px，三个徽章必须能塞进一行，否则卡片高度会不齐 */
   font-size: 10px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
-  padding: 1px 6px;
+  padding: 1px 5px;
+  white-space: nowrap;
   border: 1px solid var(--rule);
   color: var(--ink-3);
   background: var(--paper);

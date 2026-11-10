@@ -81,6 +81,7 @@ def make_jpeg(
     seed: int = 1,
     blur: bool = False,
     flat: bool = False,
+    variant: float = 0.0,
     size: tuple[int, int] = (900, 1200),
 ) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -90,7 +91,8 @@ def make_jpeg(
         rng = np.random.default_rng(seed)
         base = rng.random((30, 24, 3))
         low = np.kron(base, np.ones((size[1] // 30, size[0] // 24, 1)))
-        array = np.clip(low * 255 + rng.random(low.shape) * 20, 0, 255).astype("uint8")
+        # variant 制造「相似但不相同」：同一底图整体偏移几个灰阶
+        array = np.clip(low * 255 + rng.random(low.shape) * 20 + variant, 0, 255).astype("uint8")
         # 显式 resize 到目标尺寸，避免整除误差导致测试期望与实际不符
         image = Image.fromarray(array).resize(size, Image.Resampling.LANCZOS)
         if blur:

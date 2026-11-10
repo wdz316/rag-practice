@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import signed_asset_path
-from app.db.models import Asset, AssetFile
+from app.db.models import Asset, AssetFile, AssetGroup
 
 THUMB_PREFERENCE = ("thumb_1024", "thumb_320", "thumb_2048", "poster")
 
@@ -22,6 +22,12 @@ def asset_dtos(session: Session, assets: list[Asset]) -> list[dict]:
     )
     for row in rows:
         kinds_by_asset[row.asset_id][row.kind] = row
+
+    group_ids = {asset.similarity_group_id for asset in assets if asset.similarity_group_id}
+    group_sizes: dict[str, int] = {}
+    if group_ids:
+        for group in session.scalars(select(AssetGroup).where(AssetGroup.id.in_(group_ids))):
+            group_sizes[group.id] = group.member_count
 
     result: list[dict] = []
     for asset in assets:
@@ -43,6 +49,7 @@ def asset_dtos(session: Session, assets: list[Asset]) -> list[dict]:
                 "height": asset.height,
                 "quality_score": asset.quality_score,
                 "is_primary": bool(asset.is_primary),
+                "similar_group_size": group_sizes.get(asset.similarity_group_id or "", 0),
                 "thumb_url": signed_asset_path(asset.id, thumb_kind) if thumb_kind else None,
                 "original_available": "original" in files,
                 "error": asset.processing_error,

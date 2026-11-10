@@ -141,6 +141,13 @@ def ingest_asset(session: Session, asset_id: str) -> dict:
         asset.quality_breakdown = breakdown
         asset.quality_score = breakdown["total"]
         asset.processing_status = "analyzed"
+        session.flush()
+        # 相似分组只重建当前这一天的范围，避免每传一张就全量 O(n²)
+        if trip is not None:
+            from app.analyze.similar import bucket_key, rebuild_similar_groups
+
+            config_scope = (trip.cluster_config or {}).get("similar_scope", "day")
+            rebuild_similar_groups(session, trip, bucket=bucket_key(asset, config_scope))
     else:
         # 视频：无 ffmpeg 时元数据降级，仍可入库、参与时间线（docs/03 §2）
         asset.processing_status = "ingested"

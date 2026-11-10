@@ -240,7 +240,12 @@ export default function TripPage() {
                 <div className="info">
                   <span className="time">{sourceLabel(asset)}</span>
                   <span className="row" style={{ gap: 6 }}>
-                    {asset.is_primary ? null : <span className="badge">重复</span>}
+                    {asset.is_primary ? null : <span className="badge">完全重复</span>}
+                    {asset.similar_group_size >= 2 ? (
+                      <span className="badge" title={`这 ${asset.similar_group_size} 张画面几乎一样，选图时会去重`}>
+                        相似×{asset.similar_group_size}
+                      </span>
+                    ) : null}
                     {noTime ? <span className="badge warn">无时间</span> : null}
                     {asset.has_gps ? null : <span className="badge warn">无 GPS</span>}
                     {asset.status === "failed" ? <span className="badge fail">失败</span> : null}

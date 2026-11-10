@@ -80,6 +80,26 @@ GPS 清洗（避免明显错值）：`|lat|≤90`、`|lon|≤180`，且 `(0,0)` 
 - 不做「同地点判定」——视觉相似 ≠ 同一地点（PRD §5.4 明确要求）。
 - 不把 `phash` 一致当成「可以删」。相似组只影响：选图去重、AI 输入缩减、聚类第 3 信号。
 
+### 4.3 实现状态：已落地（原计划阶段 2，因真实素材暴露体验问题提前）
+
+`services/app/analyze/similar.py`：
+
+- Union-Find 求连通分量（允许 A~B、B~C 的链式合并），阈值取 `ClusterConfig.phash_threshold`（默认 8）；
+- **增量维护**：每张素材 ingest 完只重建它所在的那一天（`similar_scope=day`），避免每传一张就全量 O(n²)；
+- 组内 keeper = 画质最高者，成员记录与 keeper 的 Hamming 距离；
+- 只对 `is_primary=1` 的素材分组：完全重复的副本已有自己的组，不重复计数；
+- 幂等：`rebuild_similar_groups()` 可重复调用；历史数据用 `scripts/regroup_similar.py` 补跑。
+
+**与「完全重复」在界面上的区别**（真实用户会问，必须说清）：
+
+| | 判据 | 落库 | 界面文案 |
+|---|---|---|---|
+| 完全重复 | SHA-256 字节相同 | `asset_groups.kind='exact'`，共用存储对象 | 「完全重复」 |
+| 相似 | pHash Hamming ≤ 8 | `asset_groups.kind='similar'`，各自独立存储 | 「相似 4 张」 |
+
+真实素材实测（vivo X30 连拍 4 帧）：字节各不相同（4 个不同 SHA），pHash 两两距离 `0,2,2,2,2,0`，
+正确归为 1 组 4 张，且**一张都没有被删除**。
+
 ---
 
 ## 5. 画质分析

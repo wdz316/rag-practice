@@ -8,7 +8,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.core.storage import get_store, orig_key
-from app.db.models import Asset, AssetFile, Job, StorageObject
+from app.db.models import Asset, AssetFile, Job, StorageObject, Trip
 from tests.conftest import create_trip, drain_worker, fresh, register, upload
 
 
@@ -173,6 +173,100 @@ def test_replaying_ingest_job_is_idempotent(client, jpeg_factory, session):
     fresh(session)
     after = session.get(Asset, asset_id)
     assert after.phash == before_phash
+
+
+def test_burst_frames_are_grouped_as_similar_but_not_deleted(client, jpeg_factory, session):
+    """连拍：字节不同、画面几乎一样 → 相似组，但三张都要在、一张都不能少。"""
+    register(client)
+    trip = create_trip(client)
+    paths = [
+        jpeg_factory(f"IMG_20240315_142233_Burst0{index}.jpg", seed=42, variant=float(index))
+        for index in range(1, 4)
+    ]
+    ids = [upload(client, trip["id"], path)["body"]["id"] for path in paths]
+    drain_worker()
+
+    fresh(session)
+    assets = [session.get(Asset, asset_id) for asset_id in ids]
+    group_ids = {asset.similarity_group_id for asset in assets}
+    assert len(group_ids) == 1 and None not in group_ids
+    assert all(asset.processing_status == "analyzed" for asset in assets)
+
+    summary = client.get(f"/api/trips/{trip['id']}").json()["summary"]
+    assert summary["assets"] == 3  # 一张都没删
+    assert summary["similar_groups"] == 1
+    assert summary["duplicate_groups"] == 0  # 不是完全重复
+
+    items = client.get(f"/api/trips/{trip['id']}/assets").json()["items"]
+    assert {item["similar_group_size"] for item in items} == {3}
+
+
+def test_unrelated_photos_do_not_form_similar_group(client, jpeg_factory):
+    register(client)
+    trip = create_trip(client)
+    for index, seed in enumerate((1, 2, 3)):
+        upload(client, trip["id"], jpeg_factory(f"IMG_20240315_14223{index}.jpg", seed=seed))
+    drain_worker()
+
+    items = client.get(f"/api/trips/{trip['id']}/assets").json()["items"]
+    assert {item["similar_group_size"] for item in items} == {0}
+    assert client.get(f"/api/trips/{trip['id']}").json()["summary"]["similar_groups"] == 0
+
+
+def test_similar_grouping_is_idempotent_and_threshold_driven(client, jpeg_factory, session):
+    register(client)
+    trip = create_trip(client)
+    for index in range(3):
+        upload(client, trip["id"], jpeg_factory(f"IMG_20240315_14223{index}.jpg", seed=7, variant=float(index)))
+    # 一张完全无关的图：用来证明阈值改动真的会改变分组结果
+    upload(client, trip["id"], jpeg_factory("IMG_20240315_150000.jpg", seed=99))
+    drain_worker()
+
+    from app.analyze.similar import rebuild_similar_groups
+
+    fresh(session)
+    trip_row = session.get(Trip, trip["id"])
+    first = rebuild_similar_groups(session, trip_row)
+    session.commit()
+    second = rebuild_similar_groups(session, trip_row)
+    session.commit()
+    assert first["groups"] == 1 and second["groups"] == 1  # 幂等
+    assert first["grouped_assets"] == second["grouped_assets"] == 3
+    assert first["pairs"] == second["pairs"]
+
+    # 阈值必须真的生效：放到 64（任意两张都会被判「相似」）→ 无关图也被并进来
+    fresh(session)
+    trip_row = session.get(Trip, trip["id"])
+    trip_row.cluster_config = {**trip_row.cluster_config, "phash_threshold": 64}
+    session.commit()
+    loose = rebuild_similar_groups(session, trip_row)
+    session.commit()
+    assert loose["groups"] == 1
+    assert loose["grouped_assets"] == 4
+
+    # 收回默认阈值 → 无关图回到组外
+    fresh(session)
+    trip_row = session.get(Trip, trip["id"])
+    trip_row.cluster_config = {**trip_row.cluster_config, "phash_threshold": 8}
+    session.commit()
+    strict = rebuild_similar_groups(session, trip_row)
+    session.commit()
+    assert strict["groups"] == 1
+    assert strict["grouped_assets"] == 3
+
+
+def test_exact_duplicate_is_not_counted_as_similar(client, jpeg_factory, session):
+    register(client)
+    trip = create_trip(client)
+    path = jpeg_factory("IMG_20240315_142233.jpg")
+    upload(client, trip["id"], path)
+    upload(client, trip["id"], path, name="same-bytes.jpg")
+    drain_worker()
+
+    summary = client.get(f"/api/trips/{trip['id']}").json()["summary"]
+    assert summary["assets"] == 2
+    assert summary["duplicate_groups"] == 1
+    assert summary["similar_groups"] == 0  # 完全重复不重复计为相似
 
 
 def test_missing_exif_keeps_unknown_instead_of_guessing(client, jpeg_factory, session):
