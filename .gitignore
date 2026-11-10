@@ -14,3 +14,14 @@ rag-practice/eval/runs/
 rag-practice/experiments.jsonl
 .playwright-mcp/
 rag-practice/.taste-skill/
+
+# travel-magazine（本地存储/数据库/密钥不入库）
+travel-magazine/storage/
+travel-magazine/data/
+travel-magazine/.env
+travel-magazine/**/.env
+travel-magazine/**/__pycache__/
+travel-magazine/**/.venv/
+travel-magazine/**/node_modules/
+travel-magazine/apps/web/.next/
+travel-magazine/eval/runs/
