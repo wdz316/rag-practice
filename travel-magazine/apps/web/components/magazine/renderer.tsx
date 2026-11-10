@@ -100,6 +100,24 @@ function BlockView({ magazine, block }: { magazine: Magazine; block: Block }) {
           ))}
         </ul>
       );
+    case "route":
+      return (
+        <ol className="route">
+          {block.items.map((item, index) => (
+            <li key={`${item.day}-${index}`}>
+              <span className="when">
+                {item.day}
+                <em>{item.time}</em>
+              </span>
+              <span className="dot" aria-hidden />
+              <span className="place">
+                {item.label}
+                {item.detail ? <i>{item.detail}</i> : null}
+              </span>
+            </li>
+          ))}
+        </ol>
+      );
     case "divider":
       return <hr className="rule" />;
     default:

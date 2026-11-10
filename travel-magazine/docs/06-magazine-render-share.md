@@ -26,14 +26,19 @@ type Block =
   | { type: 'photo';     assetId: string; slot: 'hero'|'full'|'half'|'third'; caption?: Copy; focus?: 'center'|'top'|'bottom' }
   | { type: 'photoGrid'; assetIds: string[]; layout: '2'|'3'|'2+1'|'mosaic' }
   | { type: 'facts';     items: { label: string; value: string }[] }     // 天数/素材数/地点数
-  | { type: 'map';       points: { name: string; x: number; y: number }[] }  // 归一化坐标，非真实经纬度
+  | { type: 'route';     items: { day: string; time: string; label: string; detail: string }[] }  // 行程线，不需要坐标
+  | { type: 'map';       points: { name: string; x: number; y: number }[] }  // 归一化坐标，非真实经纬度（v1 未实现）
   | { type: 'divider' }
   | { type: 'caption';   text: Copy; assetId?: string }
 ```
 
 - `photo` 只引用 `assetId`，渲染时按页面槽位向 `asset_files` 取最近可用规格（优先 `thumb_2048`，其次 `thumb_1024`）——**永远不读原图**。
 - `map` 的 `x/y` 是在服务端把坐标投影到画布后的归一化值；**前端页面与分享页都不出现经纬度**（R8）。无可靠 GPS（`geo_confidence < 0.7`）时整个 Block 不生成。
-- `Copy.fact_level` 在 UI 上有一个低调的开关（默认关）：打开后推断性文字显示虚线下划线。既满足「事实与推断区分」，又不破坏阅读体验。
+- **`route` 而不是 `map`**：真实素材 39/39 全无 GPS。没有坐标画不出真地图，硬画就是编造地理位置。
+  v1 用「时间顺序的行程线」：节点顺序与停留是真的，地名只取照片里可读的招牌/牌匾，其余用事件标题兜底，
+  识别出来的地标单独标「（推断）」。要真地理地图，只有三条路且都需决策：用户手工标点、接地理编码服务、模型猜地标（会错）。
+- `Copy.fact_level`：短文本（图注、小标题）用浅点线；正文与一二号标题不画线（会读成作业本横线），
+  改为页脚统一注明「本页含 AI 推断」。
 
 ---
 
@@ -43,7 +48,8 @@ type Block =
 |---|---|---|
 | `cover` | 标题、副标题、日期区间、主视觉照片、地点名 | 必有 |
 | `overview` | 天数/照片数/地点数、`lede`、章节列表 | 必有 |
-| `map` | 地点概览 | 有 ≥3 个可靠地点时 |
+| `route` | 行程：按时间排的竖线 + 节点（**不依赖坐标**） | 有 ≥3 段事件时总是生成 |
+| `map` | 地理位置概览（需要真实坐标） | 仅当 ≥3 个可靠 GPS 点时（v1 未实现） |
 | `day_opening` | 第 N 天 + 日期 + 章节标题 + 全幅照片 | 每个有天数的 Day |
 | `event_spread` | 事件标题 + 正文 + 1–4 张照片 + 图注（1–3 页） | 每个入选事件 |
 | `closing` | 结束语 + 可选回望照片 | 必有 |

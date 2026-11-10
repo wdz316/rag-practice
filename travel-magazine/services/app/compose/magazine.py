@@ -241,6 +241,53 @@ def compose_magazine(
         overview_blocks.append({"type": "photoGrid", "assetIds": overview_photos, "layout": "3"})
     pages.append({"page_type": "overview", "blocks": overview_blocks})
 
+    # 2.5 行程页：没有坐标也能看的一条线（不画假地图，只排时间和地名）
+    places = copy.get("places") or {}
+    stops: list[dict] = []
+    for day in days:
+        for event in events:
+            if event.day_id != day.id:
+                continue
+            members = _members(session, event.id)
+            if not members:
+                continue
+            local = members[0].captured_local or ""
+            ref = refs[event.id]
+            # 没有可靠地名时用事件标题兜底：那是标题，不是编造的地点
+            label = places.get(ref) or (copy.get("events", {}).get(ref, {}) or {}).get("heading")
+            stops.append(
+                {
+                    "day": f"{day.day_index}日",
+                    "time": local[11:16],
+                    "label": label or period_of(local),
+                    "detail": f"{period_of(local)} · {len(members)} 张"
+                    + ("（推断）" if ref in (copy.get("inferred_places") or []) else ""),
+                }
+            )
+    if len(stops) >= 3:
+        pages.append(
+            {
+                "page_type": "route",
+                "blocks": [
+                    {"type": "kicker", "text": {"text": "ROUTE", "fact_level": "fact"}},
+                    {
+                        "type": "heading",
+                        "level": 2,
+                        "text": {"text": "行程", "fact_level": "fact"},
+                    },
+                    {
+                        "type": "paragraph",
+                        "text": {
+                            "text": copy.get("route_note")
+                            or "按拍摄时间排列。照片没有坐标，这里只排先后与停留，不画地理位置。",
+                            "fact_level": "fact",
+                        },
+                    },
+                    {"type": "route", "items": stops},
+                ],
+            }
+        )
+
     # 3. 每天 + 每个事件
     for day in days:
         day_events = [event for event in events if event.day_id == day.id]

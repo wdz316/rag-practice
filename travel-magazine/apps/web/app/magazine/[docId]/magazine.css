@@ -134,6 +134,80 @@
   color: rgba(131, 124, 113, 0.85);
 }
 
+/* 行程线：一条竖线 + 节点，不依赖任何坐标 */
+.route {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 2mm;
+  display: grid;
+  align-content: start;
+}
+
+.route li {
+  display: grid;
+  grid-template-columns: 20mm 4mm 1fr;
+  align-items: baseline;
+  gap: 3mm;
+  position: relative;
+  padding: 2.4mm 0;
+}
+
+.route li::before {
+  content: "";
+  position: absolute;
+  left: 22mm;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+}
+
+.route li:first-child::before {
+  top: 2.4mm;
+}
+
+.route li:last-child::before {
+  bottom: calc(100% - 2.4mm);
+}
+
+.route .when {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  color: var(--ink-3);
+  text-align: right;
+  line-height: 1.6;
+}
+
+.route .when em {
+  display: block;
+  font-style: normal;
+  color: var(--ink);
+  font-size: 10px;
+}
+
+.route .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  justify-self: center;
+  transform: translateY(-1px);
+}
+
+.route .place {
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.route .place i {
+  display: block;
+  font-style: normal;
+  font-family: var(--sans);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+
 /* 目录 */
 .schedule {
   list-style: none;

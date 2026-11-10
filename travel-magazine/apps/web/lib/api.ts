@@ -113,6 +113,7 @@ export type Block =
   | { type: "photoGrid"; assetIds: string[]; layout: string }
   | { type: "facts"; items: { label: string; value: string }[] }
   | { type: "list"; items: { label: string; text: string }[] }
+  | { type: "route"; items: { day: string; time: string; label: string; detail: string }[] }
   | { type: "divider" };
 
 export type MagazinePage = {
