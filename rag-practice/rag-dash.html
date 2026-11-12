@@ -440,7 +440,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-const mLabel = (m) => ({ chunk: '整块照抄', line: '行级抽取', sentence: '句级抽取' }[m] || m);
+const mLabel = (m) => ({ chunk: '整块照抄', line: '行级抽取', sentence: '句级抽取', section: '按节抽取' }[m] || m);
 const TIPS = {
   pool: '库：切好的池子。切分是建库时定的，运行时改不了，只能切换已切好的库。好比菜只能从备好的菜里选，不能进厨房重切。trial=中文百科256块，moutai=茅台年报2012块，tatqa=英文财报1634块。自建池从下面“本地导入”来。',
   import: '本地导入：点“选择文件”选本机文件夹，页面读出txt/md内容上传，系统按500字切块、算向量，建成一个自建池。限制50个文件、合计5MB。PDF要先转成文本再导。',

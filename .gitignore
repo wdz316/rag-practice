@@ -5,6 +5,10 @@ __pycache__/
 .omo/
 pdf-practice/.cache/
 rag-practice/custom_pools.json
+rag-practice/chunks_lab_*.json
+rag-practice/emb_lab_*.json
+rag-practice/chunks_custom_*.json
+rag-practice/emb_custom_*.json
 pdf-practice/_bak_v2_raw/
 pdf-practice/_bak_v2_prestrip/
 pdf-practice/_bak_titles/

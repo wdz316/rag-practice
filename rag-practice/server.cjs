@@ -82,7 +82,9 @@ function loadRegistry() {
     if (fs.existsSync(REG)) {
       for (const r of JSON.parse(fs.readFileSync(REG, 'utf-8'))) {
         POOLS[r.id] = {
-          name: r.name, lang: 'zh', model: 'Xenova/bge-small-zh-v1.5',
+          name: r.name,
+          lang: r.lang || 'zh',
+          model: r.model || (r.lang === 'en' ? 'Xenova/bge-small-en-v1.5' : 'Xenova/bge-small-zh-v1.5'),
           chunkRule: r.chunkRule, custom: true,
           load() {
             const chunks = JSON.parse(fs.readFileSync(path.join(ROOT, r.chunksFile), 'utf-8'));
@@ -215,7 +217,7 @@ function splitSegments(text, mode) {
 //   ③ 派生/限定词(比率·占比·比例 / 扣除 / 非经常性)减分 —— 那是口径变体，不是问题要的原始数；问题本身问了就不减
 //   ④ 啰嗦长句(>40字起)轻微打折 —— 避免"答非所问还很长"
 // 极短段(标题)仍打折；仍用覆盖率而非绝对命中，避免短标题靠两三个双字词压过真答案。
-const STRONG_NUM = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d{5,}/;
+const STRONG_NUM = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![A-Za-z0-9.])\d+\.\d+(?!\.\d)|\d{5,}/;
 function segScore(seg, qTerms, denom, idf, lang, query = '') {
   const st = termsOf(seg, lang);
   let hit = 0;
@@ -308,6 +310,105 @@ function repairTruncated(text, P) {
   return cleanTail(t);
 }
 
+// ── 步骤型问题："如何处理 / 怎么排查 / 流程是什么" ──────────────────────────
+// 句级抽取在这类问题上必然出丑：标题行「# RB-ETCD-001 etcd 写入延迟告警处置」把问句里的
+// 专有名词全占了，覆盖率接近 100%，于是"最终回答"只剩一行标题，正文步骤一个字都没给出来。
+// 做法：命中块只要带 Markdown 标题，就把块切成「节」，按节给分并整节返回。
+// 判分仍用行级最高分（不让长节靠堆字赢），另加"像步骤"的加分（≥2 条编号/项目符号行）。
+const HOWTO_STRICT = /如何|怎么|怎样|咋办|步骤|流程|排查/;
+const HOWTO_SOFT = /处置|处理|操作/;
+const STEP_LINE = /^\s*(?:\d+[.、)）]|[-*+])\s+/;
+// 标题里直接写着"怎么办"的节（步骤/流程/处置/分诊/排查…）优先——这是运维手册的写法惯例
+const SECTION_ACTION = /步骤|流程|处置|处理|排查|分诊|操作|应急|恢复|方案/;
+const SECTION_APPENDIX = /常见|误判|FAQ|附录|参考|延伸|变更记录|相关文档/;
+const MD_HEAD = /^\s{0,3}#{1,6}\s/;
+function splitSections(text) {
+  const secs = [];
+  let cur = { heading: '', body: [] };
+  for (const line of String(text == null ? '' : text).split(/\r?\n/)) {
+    if (MD_HEAD.test(line)) { secs.push(cur); cur = { heading: line.trim(), body: [] }; }
+    else cur.body.push(line);
+  }
+  secs.push(cur);
+  return secs
+    .map((s) => ({ heading: s.heading, body: s.body.join('\n').trim() }))
+    .filter((s) => s.body.length >= 4) // 只有标题、没有正文的"空节"不参与
+    .map((s) => ({ heading: s.heading, body: s.body, text: (s.heading ? s.heading + '\n\n' : '') + s.body }));
+}
+// 滑窗切块会把一节拦腰切断（500 字窗口 + 100 重叠）。按节回答必须先把同一文档的块接回全文，
+// 否则返回的是"## 2. 五分钟分诊"的前半段，第 3 步以后全丢。重叠区用最长后缀=前缀对齐，
+// 对不上就换行拼接（宁可有重复，也不丢字）。
+function docText(P, title) {
+  const base = String(title || '').split('#')[0];
+  const items = [];
+  P.chunks.forEach((c, i) => {
+    const t = String(c.title || '');
+    if (t.split('#')[0] !== base) return;
+    const n = parseInt(String(t.split('#')[1] || '').trim(), 10);
+    items.push({ n: Number.isFinite(n) ? n : i, text: String(c.context == null ? '' : c.context) });
+  });
+  if (!items.length) return '';
+  if (items.length === 1) return items[0].text;
+  items.sort((a, b) => a.n - b.n || a.text.length - b.text.length);
+  let out = items[0].text;
+  for (let i = 1; i < items.length; i++) {
+    const nx = items[i].text;
+    let k = Math.min(out.length, nx.length, 300);
+    for (; k >= 20; k--) if (out.endsWith(nx.slice(0, k))) break;
+    out += k >= 20 ? nx.slice(k) : '\n' + nx;
+  }
+  return out;
+}
+// 覆盖率：问句词（按 IDF 加权）在段里出现了多少。0~1，不含任何数值/长度修正。
+function segCoverage(seg, ctx) {
+  const st = termsOf(seg, ctx.lang);
+  let hit = 0;
+  for (const t of ctx.qTerms) if (st.has(t)) hit += ctx.idf.get(t) || 0;
+  return ctx.denom > 0 ? hit / ctx.denom : 0;
+}
+function bestSection(P, top, ctx, rankPen) {  const pen = rankPen == null ? 0.15 : rankPen;
+  const seen = new Set();
+  const out = [];
+  top.forEach((h, i) => {
+    const base = String(h.title || '').split('#')[0];
+    if (seen.has(base)) return;
+    seen.add(base);
+    const text = docText(P, h.title);
+    if (!MD_HEAD.test(text)) return; // 没有标题结构的文档（PDF 正文/纯段落）走原逻辑
+    for (const sec of splitSections(text)) {
+      let best = 0, steps = 0, lines = 0, tableLines = 0;
+      for (const line of splitSegments(sec.body, 'line')) {
+        if (!line || line.length < 4) continue;
+        lines++;
+        if (/^\|/.test(line)) tableLines++;
+        if (STEP_LINE.test(line)) steps++;
+        // 只看"问句词覆盖率"，不加数值加分：本节是讲步骤的，版本号/日期/命令里的数字不该加分
+        best = Math.max(best, segCoverage(line, ctx));
+      }
+      if (!best) continue;
+      // 元数据表（键值表格）永远不是"怎么办"的答案：整节都是表格行且没有步骤，直接不参选
+      if (steps < 2 && lines && tableLines / lines > 0.6) continue;
+      const headHit = sec.heading ? 0.3 * segCoverage(sec.heading, ctx) : 0; // 标题就点中问题主题的节，优先
+      const actHit = sec.heading && SECTION_ACTION.test(sec.heading) ? 0.1 : 0;
+      // 附录型小节（常见误判/FAQ/参考…）是补充说明，不是"怎么办"的正文，压一头
+      const appendix = sec.heading && SECTION_APPENDIX.test(sec.heading) ? -0.25 : 0;
+      out.push({
+        sc: (best + 0.15 * Math.min(steps, 4) / 4 + headHit + actHit + appendix) / (1 + pen * i),
+        text: sec.text, steps, title: h.title, source: h.source, via: h.via, rank: i + 1, ci: h.ci,
+      });
+    }
+  });
+  out.sort((a, b) => b.sc - a.sc);
+  return out[0] || null;
+}
+function clipSection(text, max) {
+  const t = String(text).trim();
+  const n = max == null ? 800 : max;
+  if (t.length <= n) return t;
+  const cut = t.lastIndexOf('\n', n);
+  return (cut > n * 0.5 ? t.slice(0, cut) : t.slice(0, n)).trimEnd() + ' …';
+}
+
 function extractFromTop(top, query, P, mode) {
   const idf = idfOf(P);
   const qTerms = [...termsOf(query, P.lang)].filter((t) => idf.has(t));
@@ -316,14 +417,25 @@ function extractFromTop(top, query, P, mode) {
     const s = String(t).trim();
     return s.length < 40 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
   };
-  const junkSeg = (t) => { // 段级碎屑：只滤页脚/纯编号，不按长度（一行数字可能就是答案）
+  const junkSeg = (t) => { // 段级碎屑：页脚/纯编号/标题行/表格分隔线。这类行是"结构"，不是答案
     const s = String(t).trim();
-    return s.length < 4 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s);
+    return s.length < 4 || /^\d+\s*\/\s*\d+$/.test(s) || /^\d+\s*[、.．)）]$/.test(s) ||
+      MD_HEAD.test(s) || // Markdown 标题：章节名几乎命中问句里的全部词，不筛掉就会"答标题"
+      /^\|?[\s:|-]*-{3,}[\s:|-]*\|?$/.test(s); // 表格分隔行 |---|---|
   };
   const answerMode = ['chunk', 'line', 'sentence'].includes(mode) ? mode : 'line';
   if (answerMode === 'chunk') {
     const cand = top.find((h) => !junkChunk(h.full)) || top[0];
-    return { title: cand.title, source: cand.source, text: cand.full, via: cand.via, rank: top.indexOf(cand) + 1, mode: 'chunk' };
+    return { title: cand.title, source: cand.source, text: cand.full, via: cand.via, rank: top.indexOf(cand) + 1, ci: cand.ci, mode: 'chunk' };
+  }
+  // 步骤型问题优先按「节」返回：明说"如何/步骤/流程/排查"直接走；只说"处理/操作"的，
+  // 要求命中的那一节确实有 ≥2 条步骤行，避免把"处理状态是什么"这类事实问题也拆成步骤。
+  if (HOWTO_STRICT.test(String(query)) || HOWTO_SOFT.test(String(query))) {
+    const sec = bestSection(P, top, { qTerms, denom, idf, lang: P.lang, query });
+    if (sec && (HOWTO_STRICT.test(String(query)) || sec.steps >= 2)) {
+      const head = String(sec.text).split('\n')[0].replace(/^#+\s*/, '').trim();
+      return { title: sec.title, source: sec.source, text: clipSection(sec.text), via: sec.via, rank: sec.rank, ci: sec.ci, mode: 'section', section: head };
+    }
   }
   // 段级抽取：扫 top-K 每块的行/句，挑打分最高的一条；块排名越靠后越打折
   // RANK_PEN=块排名折扣。A/B 实测(茅台15题, recur, α0.5)：0.15→行级53%/句级60%，0(不打折)→行级47%，故保留0.15
@@ -378,7 +490,7 @@ function extractFromTop(top, query, P, mode) {
   let best = pool[0] || null;
   if (!best) { const c = top.find((h) => !junkChunk(h.full)) || top[0]; best = { text: c.full, title: c.title, source: c.source, via: c.via, rank: top.indexOf(c) + 1, ci: c.ci }; }
   const text = answerMode === 'chunk' ? best.text : repairTruncated(best.text, P);
-  return { title: best.title, source: best.source, text, via: best.via, rank: best.rank, mode: answerMode };
+  return { title: best.title, source: best.source, text, via: best.via, rank: best.rank, ci: best.ci, mode: answerMode };
 }
 
 // 归因规则链：把"答案错了"这个症状，追到"是哪一步出的问题"，并给一句能照做的建议。
@@ -566,7 +678,7 @@ async function computeSearch({ query = '', topK = 5, alpha = 0.7, metric = 'cosi
   // 最终回答：chunk=整块照抄；line/sentence=在命中块里挑最像答案的一行/一句（抽取式，非大模型生成）
   const answerMode = ['chunk', 'line', 'sentence'].includes(mode) ? mode : 'line';
   const answer = decideAnswer({ query, P, top, mode: answerMode });
-  const out = { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answerMode, rerank: reranked, fallback: !!answer.fallback, fallbackReason: answer.reason || null };
+  const out = { query, topK: k, alpha, metric, pool, method: POOLS[pool].methods ? method : '-', poolName: P.name, ms, poolSize: P.chunks.length, totalTokens, top, timeWarn, answer, mode: answer.mode || answerMode, rerank: reranked, fallback: !!answer.fallback, fallbackReason: answer.reason || null };
   // 可视化页（viz.html）：额外吐回「问句词 → 命中块」的真实命中关系 + 全库分数分布。
   // 只给关键词腿的逐词归因——向量分是整段语义相似度，没有逐词解释，硬拆就是编数据。
   if (trace) {
@@ -947,7 +1059,103 @@ const server = http.createServer(async (req, res) => {
       res.end(body);
       return;
     }
-    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html', 'solutions.html', 'import.html', 'demo-moutai-p5-6.html', 'chart.min.js', 'site.css']);
+    // ── 语料实验台：目录导入 → 调参切块 → 提问 → 命中块 + 原文定位 ──────────────
+    // 与仪表盘的 /api/import_texts 分开：这条路走 corpus/lab-chunk.cjs（与 ingest.cjs 同源的切块器），
+    // 支持 .md/.rst/.csv/.txt，块长/最小块/重叠可调，每块带回"在清洗后正文里的字符区间"。
+    if (req.method === 'POST' && url.pathname === '/api/lab/import') {
+      let body = '';
+      for await (const ch of req) body += ch;
+      const parsed = JSON.parse(body || '{}');
+      const { labChunk, TYPE_OF, optsOf } = require(path.join(ROOT, 'corpus', 'lab-chunk.cjs'));
+      const files = (Array.isArray(parsed.files) ? parsed.files : [])
+        .filter((f) => f && TYPE_OF(f.name))
+        .slice(0, 60);
+      if (!files.length) throw new Error('没收到可用文件：实验台支持 .md / .rst / .csv / .txt');
+      const total = files.reduce((a, f) => a + String(f.text || '').length, 0);
+      if (total > 8 * 1024 * 1024) throw new Error('文件合计超过 8MB，请先拆小再导');
+      const opts = optsOf(parsed.options || {});
+      const t0 = Date.now();
+      const chunks = [];
+      const perFile = [];
+      for (const f of files) {
+        const name = String(f.name || '未命名').split(/[\\/]/).pop();
+        const type = TYPE_OF(name);
+        const r = labChunk(f.text, type, opts);
+        r.chunks.forEach((c, i) => {
+          chunks.push({
+            title: `${name}#${i}`,
+            context: c.text,
+            loc: { file: name, type: r.type, path: c.path || [], from: c.from, to: c.to, row: c.row || null },
+          });
+        });
+        perFile.push({ name, type: r.type, bodyChars: r.bodyChars, declared: String(f.text || '').length, chunks: r.chunks.length });
+      }
+      if (!chunks.length) throw new Error('一份文件都没切出块：把"最小块"调小，或检查文件是不是空的');
+      if (chunks.length > 1200) throw new Error(`切出 ${chunks.length} 块，超过 1200 块上限：调大块长、减少文件，或分批导`);
+      // 语种决定嵌入模型：中文向 bge-small-zh 与英文向 bge-small-en 都已在本地
+      const { detectLang } = require(path.join(ROOT, 'corpus', 'ingest.cjs'));
+      const lang = detectLang(files.map((f) => String(f.text || '').slice(0, 4000)).join('\n'));
+      const model = lang === 'en' ? 'Xenova/bge-small-en-v1.5' : 'Xenova/bge-small-zh-v1.5';
+      const crypto = require('crypto');
+      const idSeed = files.map((f) => f.name + ':' + String(f.text || '').length).join('|') + JSON.stringify(opts);
+      const id = 'lab_' + crypto.createHash('md5').update(idSeed).digest('hex').slice(0, 8);
+      const chunksFile = `chunks_${id}.json`, vecFile = `emb_${id}.json`;
+      const ex = await getExtractor(model);
+      const vecs = [];
+      for (const c of chunks) {
+        const o = await ex(c.context.slice(0, 1500), { pooling: 'mean', normalize: true });
+        vecs.push(Array.from(o.data));
+      }
+      fs.writeFileSync(path.join(ROOT, chunksFile), JSON.stringify(chunks));
+      fs.writeFileSync(path.join(ROOT, vecFile), JSON.stringify(vecs));
+      const name = `实验台·${files.length}个文件·${opts.mode}/${opts.size}字`;
+      const chunkRule = `${opts.mode} 切法，块长 ≤${opts.size}，最小块 ${opts.minChars}${opts.mode === 'fixed' ? '，重叠 ' + opts.overlap : ''}，共 ${chunks.length} 块`;
+      POOLS[id] = {
+        name, lang, model, chunkRule, custom: true,
+        load() {
+          return {
+            chunks: JSON.parse(fs.readFileSync(path.join(ROOT, chunksFile), 'utf-8')),
+            vecs: JSON.parse(fs.readFileSync(path.join(ROOT, vecFile), 'utf-8')),
+          };
+        },
+      };
+      const reg = fs.existsSync(REG) ? JSON.parse(fs.readFileSync(REG, 'utf-8')) : [];
+      fs.writeFileSync(REG, JSON.stringify([
+        ...reg.filter((r) => r.id !== id),
+        { id, name, chunkRule, chunksFile, vecFile, lang, model },
+      ]));
+      delete cache[id + ':'];
+      const lens = chunks.map((c) => c.context.length).sort((a, b) => a - b);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        ok: true, id, name, lang, model, chunkRule, options: opts,
+        files: perFile.length, chunks: chunks.length, perFile,
+        declaredChars: total,
+        bodyChars: perFile.reduce((a, f) => a + f.bodyChars, 0),
+        lenMin: lens[0], lenMax: lens[lens.length - 1], lenAvg: Math.round(lens.reduce((a, b) => a + b, 0) / lens.length),
+        ms: Date.now() - t0,
+      }));
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/lab/search') {
+      let body = '';
+      for await (const ch of req) body += ch;
+      const p = JSON.parse(body || '{}');
+      if (!POOLS[p.pool]) throw new Error('这个库不在内存里：请先导入，或重启后重新导入（实验台的池不跨重启复用）');
+      const out = await computeSearch({
+        query: String(p.query || ''), pool: p.pool, topK: p.topK || 5,
+        alpha: p.alpha != null ? +p.alpha : 0.5, metric: p.metric || 'cosine',
+        mode: p.mode || 'sentence', rerank: !!p.rerank,
+      });
+      // 命中块回填原文定位（文件 / 标题路径 / 字符区间），页面据此显示"这段原文在哪"
+      const P = getPool(p.pool);
+      out.top = out.top.map((h) => ({ ...h, loc: (P.chunks[h.ci] || {}).loc || null }));
+      if (out.answer) out.answer.loc = out.answer.ci != null ? ((P.chunks[out.answer.ci] || {}).loc || null) : null;
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(out));
+      return;
+    }
+    const allow = new Set(['rag-dash.html', 'viz.html', 'brief.html', 'chunks.html', 'planner.html', 'solutions.html', 'import.html', 'lab.html', 'demo-moutai-p5-6.html', 'chart.min.js', 'site.css']);
     const name = decodeURIComponent(url.pathname.replace(/^\//, '')) || 'rag-dash.html';
     if (!allow.has(name)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] || 'text/plain', 'Cache-Control': 'no-store' });
@@ -965,6 +1173,7 @@ if (require.main === module) {
 module.exports = {
   POOLS, METHODS, getPool, computeSearch, extractFromTop, decideAnswer,
   splitSegments, segScore, termsOf, idfOf,
+  splitSections, bestSection, clipSection, docText,
   isTruncatedNum, cleanTail, repairTruncated,
   scopeOf, inParentScope, noAnswerGate, foreignSubject,
 };

@@ -120,6 +120,50 @@ check('noAnswerGate：年份越界 / 低置信 / 非本库主体 三条规则', 
   ok(S.noAnswerGate('苹果公司2024财年的营业收入是多少？', P, 0.9, []), '实体+指标 0 共现应拦');
 });
 
+// 步骤型答案回归：正文是 Markdown 的 runbook 上，"如何处理"曾被答成一行标题
+// （标题行把问句里的专有名词全占了，覆盖率最高）。这里用一份合成 runbook 固化修复。
+const RB_DOC = [
+  '# RB-ETCD-001 etcd 写入延迟告警处置',
+  '',
+  '| 项目 | 内容 |',
+  '|---|---|',
+  '| 文档编号 | RB-ETCD-001 |',
+  '| 密级 | 内部 |',
+  '',
+  '## 1. 触发条件',
+  '',
+  '以下任一告警持续 5 分钟即按本手册处置：',
+  '',
+  '## 2. 五分钟分诊',
+  '',
+  '按顺序执行，任一步命中就跳到对应处置段。',
+  '',
+  '1. **看磁盘**：`df -h /var/lib/etcd`。使用率超过 80% 直接转第 3 节。',
+  '2. **看 fsync**：`etcdctl endpoint status`，对比三个节点的 DB SIZE 与 RAFT TERM。',
+  '',
+].join('\n');
+const RB_CHUNKS = [{ title: 'runbook.md#0', context: RB_DOC.slice(0, 300) }, { title: 'runbook.md#1', context: RB_DOC.slice(200) }];
+const RB_POOL = { lang: 'zh', chunks: RB_CHUNKS };
+const rbTop = (i) => [{ title: RB_CHUNKS[i].title, full: RB_CHUNKS[i].context, source: '本地', via: 'hybrid', rank: 1, ci: i }];
+
+check('docText 把滑窗块按重叠拼回全文（不重不漏）', () => {
+  eq(S.docText(RB_POOL, 'runbook.md#0'), RB_DOC, '拼接结果应与原文逐字一致');
+});
+check('步骤型问题答整节步骤，不得只答标题', () => {
+  const r = S.extractFromTop(rbTop(0), 'RB-ETCD-001 etcd 写入延迟告警如何处理', RB_POOL, 'sentence');
+  eq(r.mode, 'section', '问"如何处理"应走按节抽取');
+  ok(/\*\*看磁盘\*\*/.test(r.text) && /\*\*看 fsync\*\*/.test(r.text), '答案里应含两条具体步骤，实际：' + r.text);
+  ok(!/^#\s/.test(r.text.trim()), '答案不得以一级标题开头：' + r.text.slice(0, 40));
+  ok(r.text.includes('五分钟分诊'), '答案应带上节的标题');
+});
+check('非步骤型问题不拿标题/表格分隔行当答案', () => {
+  const r = S.extractFromTop(rbTop(0), 'runbook 的密级是什么', RB_POOL, 'sentence');
+  eq(r.mode, 'sentence', '"是什么"类问题仍走句级抽取');
+  ok(r.text.includes('内部'), '应答到值，实际：' + r.text);
+  ok(!/^#{1,6}\s/.test(r.text.trim()), '不得把 Markdown 标题当答案');
+  ok(!/^\|?-{3,}/.test(r.text.trim()), '不得把表格分隔行当答案');
+});
+
 // ───────────────────────── ③ Q01 口径回归 ─────────────────────────
 console.log('\n③ Q01 回归（审计意见叙述句不得误判母公司章节）');
 const recur = S.getPool('moutai', 'recur');
@@ -344,8 +388,8 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
     }
   });
-  check('五个站点页面：索引入口统一，全文切分改为跳转', () => {
-    const pages = ['solutions.html', 'planner.html', 'viz.html', 'brief.html'];
+  check('六个站点页面：索引入口统一，全文切分改为跳转', () => {
+    const pages = ['solutions.html', 'planner.html', 'viz.html', 'brief.html', 'lab.html'];
     for (const page of pages) {
       const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
       for (const target of pages) {
@@ -358,8 +402,9 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
       ok(/<header class="sitebar">/.test(html), `${page} 没有统一顶栏`);
       const bar = html.match(/<nav class="sitebar-nav"[\s\S]*?<\/nav>/);
       ok(bar, `${page} 缺少顶栏导航`);
-      eq((bar[0].match(/<a /g) || []).length, 5, `${page} 顶栏标签数量`);
+      eq((bar[0].match(/<a /g) || []).length, 6, `${page} 顶栏标签数量`);
       ok(bar[0].includes('href="import.html"'), `${page} 顶栏缺少导入体检入口`);
+      ok(bar[0].includes('href="lab.html"'), `${page} 顶栏缺少语料实验台入口`);
       ok(bar[0].includes('aria-current="page"'), `${page} 顶栏缺少当前页标记`);
     }
     const css = fs.readFileSync(path.join(ROOT, 'site.css'), 'utf8');
@@ -529,7 +574,83 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     }
   });
 
-  // ───────────────────── 汇总 ─────────────────────
+  check('语料实验台：选目录 → 建库 → 提问 → 命中块定位', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'lab.html'), 'utf8');
+    ok(html.includes('webkitdirectory'), 'lab.html 缺少目录选择（webkitdirectory）');
+    ok(html.includes('/api/lab/import'), 'lab.html 未接入 /api/lab/import');
+    ok(html.includes('/api/lab/search'), 'lab.html 未接入 /api/lab/search');
+    ok(html.includes('id="fileBody"'), '缺少导入清单逐文件表');
+    for (const id of ['mode', 'size', 'minChars', 'overlap', 'topK', 'alpha', 'amode']) {
+      ok(html.includes(`id="${id}"`), `缺少参数控件 #${id}`);
+    }
+    ok(html.includes('function locText'), '缺少命中块定位函数');
+    ok(html.includes('loc.path') && html.includes('loc.row') && html.includes('loc.from'),
+      '定位未覆盖小节路径 / CSV 行 / 字符区间');
+    ok(html.includes('id="aText"') && html.includes('id="hits"'), '缺少最终回答与命中块容器');
+
+    const server = fs.readFileSync(path.join(ROOT, 'server.cjs'), 'utf8');
+    ok(server.includes("'lab.html'"), 'server.cjs 静态白名单缺 lab.html');
+    ok(server.includes("'/api/lab/import'") && server.includes("'/api/lab/search'"),
+      'server.cjs 缺少实验台接口');
+    ok(server.includes("'corpus', 'lab-chunk.cjs'"), '实验台未复用 corpus/lab-chunk.cjs');
+
+    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    ok(inline.length === 1, `lab.html 内联脚本数量异常：${inline.length}`);
+    const tmp = path.join(require('os').tmpdir(), 'rag_lab_inline.js');
+    fs.writeFileSync(tmp, inline[0][1]);
+    try {
+      execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });
+    } finally {
+      try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
+    }
+  });
+
+  check('实验台切块器：最深标题盖章 / CSV 行定位 / 固定窗口重叠', () => {
+    const { labChunk, optsOf, fixedWindows, TYPE_OF } = require(path.join(ROOT, 'corpus', 'lab-chunk.cjs'));
+
+    eq(TYPE_OF('a.md'), 'markdown', 'md 类型');
+    eq(TYPE_OF('a.rst'), 'rst', 'rst 类型');
+    eq(TYPE_OF('a.csv'), 'csv', 'csv 类型');
+    eq(TYPE_OF('a.txt'), 'plain', 'txt 类型');
+    eq(TYPE_OF('a.pdf'), null, '不认识的后缀应返回 null');
+
+    const o = optsOf({ size: 500, overlap: 900, minChars: -5, mode: 'nope' });
+    eq(o.mode, 'heading', '未知切法应回落 heading');
+    eq(o.overlap, 250, '重叠不得超过块长一半');
+    eq(o.minChars, 0, '最小块不得为负');
+
+    const md = ['# 手册', '', '导语。', '', '## 2. 分诊', '', '第一步：看磁盘。', '', '第二步：看日志。'].join('\n');
+    const r = labChunk(md, 'markdown', { mode: 'heading', size: 600, minChars: 0 });
+    const sec = r.chunks.find((c) => c.path.join('/') === '手册/2. 分诊');
+    ok(sec, '未切出「2. 分诊」小节');
+    ok(sec.text.startsWith('## 2. 分诊'), '块首应盖本节标题');
+    ok(!sec.text.includes('# 手册'), '块首不应带上文档大标题');
+    eq(sec.path.join('/'), '手册/2. 分诊', '完整路径应保留在 path 里');
+    ok(sec.from >= 0 && r.body.slice(sec.from, sec.to).includes('第一步：看磁盘。'), '字符区间应指向清洗后正文');
+
+    // 最小块合并只在同一节内：两节都短也不能并成一块（否则会答错节）
+    const md2 = ['# 手册', '', '## 1. 告警含义', '', '写入延迟告警。', '', '## 2. 五分钟分诊', '', '第一步：看磁盘。'].join('\n');
+    const r2 = labChunk(md2, 'markdown', { mode: 'heading', size: 600, minChars: 80 });
+    eq(r2.chunks.length, 2, '不同小节的短块不应合并');
+    ok(r2.chunks[0].text.startsWith('## 1. 告警含义') && !r2.chunks[0].text.includes('第一步'),
+      '第 1 块不应混入下一节内容');
+    ok(r2.chunks[1].text.startsWith('## 2. 五分钟分诊'), '第 2 块应保持自己的小节标题');
+
+    const csv = labChunk('ci_id,state\nCI-1,运行\nCI-2,停机\n', 'csv', { size: 600 });
+    eq(csv.chunks.length, 2, 'CSV 每条记录一块');
+    eq(csv.chunks[0].row, 2, 'CSV 首条记录在表头下一行');
+    eq(csv.chunks[1].row, 3, 'CSV 行号应递增');
+    ok(csv.chunks[0].text.includes('ci_id: CI-1'), 'CSV 块应带列名');
+    eq(csv.chunks[0].from, -1, 'CSV 无字符区间');
+
+    const w = fixedWindows('甲'.repeat(50), { size: 20, overlap: 5 });
+    eq(w.length, 3, '50 字 / 窗口 20 / 步长 15 应有 3 个窗口');
+    eq(w[0].from, 0, '首窗从 0 开始');
+    eq(w[1].from, 15, '步长应为 块长 − 重叠');
+    eq(w[2].to, 50, '末窗应覆盖到结尾');
+    for (const x of w) ok(x.to - x.from <= 20, '窗口不得超过块长上限');
+  });
+
   console.log(`\n通过 ${pass} 项，失败 ${fails.length} 项`);
   if (fails.length) { console.log('失败项：\n - ' + fails.join('\n - ')); process.exit(1); }
   const rows = Object.entries(summary).map(([m, s]) => `${m.padEnd(9)} Hit@1 ${s.hit1}/${s.nAns}  MRR ${s.mrr.toFixed(3)}  答对 ${s.ansAcc}/15`).join('\n');

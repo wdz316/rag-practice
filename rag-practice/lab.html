@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>语料实验台 · 选目录 → 调参 → 提问 → 看原文</title>
+<link rel="stylesheet" href="site.css">
+<style>
+  :root{
+    --bg:#08090B; --panel:#0F1114; --panel2:#13161A; --panel3:#171B20;
+    --line:rgba(255,255,255,.075); --line2:rgba(255,255,255,.14);
+    --txt:#E9EBEF; --dim:#8B909A; --dim2:#757C87;
+    --cyan:#A8C7FA; --amber:#E0B47A; --mag:#C9A7FF; --green:#7ED0A7; --red:#F08A8A;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+    --sans:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    --r:14px; --r-sm:9px; --r-xs:6px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 var(--sans);
+    background-image:radial-gradient(900px 500px at 8% -8%,rgba(168,199,250,.09),transparent 60%),
+                     radial-gradient(700px 460px at 96% 0%,rgba(201,167,255,.06),transparent 55%);
+    background-attachment:fixed}
+  a{color:var(--cyan);text-decoration:none}
+  button,input,select{font:inherit}
+  button{cursor:pointer}
+  .mono{font-family:var(--mono)}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  main{max-width:1180px;margin:0 auto;padding:26px 24px 96px}
+  .kicker{font:700 10px var(--mono);letter-spacing:.2em;color:var(--cyan);margin-bottom:10px}
+  h1{font-size:clamp(24px,3vw,34px);line-height:1.16;letter-spacing:-.03em;margin:0 0 12px;font-weight:720}
+  h1 em{font-style:normal;color:var(--cyan)}
+  .lead{max-width:760px;margin:0 0 26px;color:var(--dim);font-size:13.5px;line-height:1.8}
+  .lead code{font:11.5px var(--mono);color:var(--txt);background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px}
+
+  .card{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:18px 18px 20px;margin:0 0 16px}
+  .card-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+  .card-head h2{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em}
+  .card-head .hint{font-size:11.5px;color:var(--dim2)}
+  .step-n{font:700 10px var(--mono);color:var(--bg);background:var(--cyan);border-radius:4px;padding:2px 6px;margin-right:2px}
+
+  .row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;margin:0 0 10px}
+  .row > label{font-size:12px;color:var(--dim);text-align:right}
+  .row .ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  input[type=file]{font-size:12px;color:var(--dim)}
+  input[type=file]::file-selector-button{font:12px var(--sans);color:var(--txt);background:var(--panel3);border:1px solid var(--line2);border-radius:var(--r-xs);padding:6px 10px;margin-right:10px;cursor:pointer}
+  input[type=text],input[type=number],select{background:var(--panel3);color:var(--txt);border:1px solid var(--line2);border-radius:var(--r-xs);padding:6px 9px;font-size:12.5px}
+  input[type=text]{min-width:280px}
+  input[type=range]{width:180px;accent-color:var(--cyan)}
+  button.primary{background:var(--cyan);color:#0A0C0F;border:0;border-radius:var(--r-xs);padding:8px 16px;font-weight:700;font-size:12.5px}
+  button.primary:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line2);border-radius:var(--r-xs);padding:7px 12px;font-size:12.5px}
+  .num{font:700 12.5px var(--mono);min-width:56px;color:var(--txt)}
+  .note{font-size:11.5px;color:var(--dim2);line-height:1.7;margin:8px 0 0 132px}
+  @media (max-width:760px){ .row{grid-template-columns:1fr} .row > label{text-align:left} .note{margin-left:0} }
+
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  thead th{text-align:left;font:700 10px var(--mono);letter-spacing:.1em;color:var(--dim2);padding:0 8px 6px;border-bottom:1px solid var(--line)}
+  tbody td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  tbody tr:last-child td{border-bottom:0}
+  .fname{font:11.5px var(--mono);color:var(--txt);overflow-wrap:anywhere}
+  .tag{display:inline-block;font:9.5px var(--mono);letter-spacing:.06em;border:1px solid var(--line2);border-radius:999px;padding:1px 7px;color:var(--dim)}
+  .tag.ok{border-color:rgba(126,208,167,.4);color:var(--green)}
+  .tag.skip{border-color:rgba(224,180,122,.4);color:var(--amber)}
+
+  .status{font-size:12px;color:var(--dim);min-height:18px;margin:12px 0 0 132px}
+  .status.err{color:var(--red)}
+  .status.ok{color:var(--green)}
+  @media (max-width:760px){ .status{margin-left:0} }
+
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 0}
+  .kpi{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:10px 12px}
+  .kpi span{display:block;font-size:10px;color:var(--dim2)}
+  .kpi b{display:block;font:700 18px/1.2 var(--mono);letter-spacing:-.03em;margin-top:3px}
+  .kpi b small{font:10px var(--mono);color:var(--dim2);letter-spacing:0;margin-left:3px}
+  @media (max-width:820px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+  .answer{border:1px solid var(--line2);border-radius:var(--r-sm);background:var(--panel2);padding:14px;margin:0 0 14px}
+  .answer h3{margin:0 0 10px;font-size:12.5px;color:var(--dim);font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .answer .body{white-space:pre-wrap;font-size:13.5px;line-height:1.8;background:#0B0D10;border-left:3px solid var(--cyan);border-radius:0 var(--r-xs) var(--r-xs) 0;padding:11px 13px}
+  .answer .meta{font-size:11.5px;color:var(--dim2);margin-top:9px;font-family:var(--mono)}
+  .answer .meta b{color:var(--cyan);font-weight:600}
+
+  .hit{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);margin:0 0 9px;overflow:hidden}
+  .hit > summary{cursor:pointer;padding:10px 12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;list-style:none}
+  .hit > summary::-webkit-details-marker{display:none}
+  .hit .rk{font:700 11px var(--mono);color:var(--bg);background:var(--dim);border-radius:4px;padding:1px 6px}
+  .hit[data-r="1"] .rk{background:var(--green)}
+  .hit .sc{font:11.5px var(--mono);color:var(--cyan)}
+  .hit .ttl{font:11.5px var(--mono);color:var(--txt)}
+  .hit .loc{font:10.5px var(--mono);color:var(--dim2)}
+  .hit pre{margin:0;padding:0 12px 12px;white-space:pre-wrap;font:11.5px/1.75 var(--mono);color:var(--dim)}
+  .empty{font-size:12px;color:var(--dim2);border:1px dashed var(--line2);border-radius:var(--r-sm);padding:14px}
+  .foot{margin-top:22px;font-size:11px;color:var(--dim2);line-height:1.8}
+</style>
+</head>
+<body>
+
+<header class="sitebar">
+  <a class="sitebar-brand" href="solutions.html">
+    <b>RAG · CORPUS LAB</b><span>选目录 → 调参 → 提问 → 看原文</span>
+  </a>
+  <nav class="sitebar-nav" aria-label="站点导航">
+    <a href="solutions.html">方案全景</a>
+    <a href="planner.html">方案设计</a>
+    <a href="viz.html">检索追踪</a>
+    <a href="brief.html">一页说明</a>
+    <a href="import.html">导入体检</a>
+    <a class="on" href="lab.html" aria-current="page">语料实验台</a>
+  </nav>
+</header>
+
+<main id="main">
+  <div class="kicker">CORPUS LAB · 端到端自测</div>
+  <h1>选一个目录，<em>当场建库、调参、提问</em></h1>
+  <p class="lead">
+    这一页把「导入 → 切分 → 检索 → 回答」串成一条能自己动手的链路：选本机目录后，走服务端的
+    <code>corpus/lab-chunk.cjs</code>（与 <code>ingest.cjs</code> 同源的切块器）现场切块并用本地模型向量化，
+    参数（切法 / 块长 / 最小块 / 重叠）随点随生效，提问后同时给出<b>最终回答</b>和<b>命中块 + 原文定位</b>。
+    全程本机，不调用外部 API。
+  </p>
+
+  <!-- ① 建库 -->
+  <section class="card" aria-labelledby="s1">
+    <div class="card-head">
+      <h2 id="s1"><span class="step-n">01</span>选目录并建库</h2>
+      <span class="hint">支持 .md / .rst / .csv / .txt；最多 60 个文件、合计 8MB</span>
+    </div>
+
+    <div class="row">
+      <label for="dir">文档目录</label>
+      <div class="ctl">
+        <input type="file" id="dir" webkitdirectory multiple aria-describedby="dirHint">
+        <span class="tag" id="picked">未选择</span>
+      </div>
+    </div>
+    <p class="note" id="dirHint">选择后先看清单：哪些能进、哪些会被跳过。图片/PDF 这里不解析（体检页另有统计）。</p>
+
+    <div id="fileWrap" style="display:none;margin:4px 0 16px 132px">
+      <table>
+        <thead><tr><th style="width:52%">文件</th><th>类型</th><th style="width:14%">字节</th><th style="width:16%">状态</th></tr></thead>
+        <tbody id="fileBody"></tbody>
+      </table>
+    </div>
+
+    <div class="row">
+      <label for="mode">切法</label>
+      <div class="ctl">
+        <select id="mode">
+          <option value="heading">按标题分节（结构最清楚）</option>
+          <option value="fixed">固定窗口 + 重叠（能看到切断）</option>
+          <option value="para">按段落（边界最自然）</option>
+        </select>
+        <span class="tag" id="modeTag">heading</span>
+      </div>
+    </div>
+
+    <div class="row">
+      <label for="size">块长上限</label>
+      <div class="ctl">
+        <input type="range" id="size" min="200" max="1200" step="50" value="600">
+        <b class="num" id="sizeV">600 字</b>
+      </div>
+    </div>
+
+    <div class="row">
+      <label for="minChars">最小块</label>
+      <div class="ctl">
+        <input type="range" id="minChars" min="0" max="400" step="20" value="80">
+        <b class="num" id="minV">80 字</b>
+        <span class="tag" id="minTag">短于此并入上一块</span>
+      </div>
+    </div>
+
+    <div class="row">
+      <label for="overlap">块间重叠</label>
+      <div class="ctl">
+        <input type="range" id="overlap" min="0" max="300" step="20" value="60">
+        <b class="num" id="ovV">60 字</b>
+        <span class="tag" id="ovTag">仅「固定窗口」生效</span>
+      </div>
+    </div>
+
+    <div class="row">
+      <label></label>
+      <div class="ctl">
+        <button class="primary" id="importBtn" disabled>导入并建池</button>
+        <button class="ghost" id="resetBtn">清空</button>
+      </div>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <div class="kpis" id="kpis" style="display:none"></div>
+    <div id="perFile" style="display:none;margin-top:12px"></div>
+  </section>
+
+  <!-- ② 提问 -->
+  <section class="card" aria-labelledby="s2">
+    <div class="card-head">
+      <h2 id="s2"><span class="step-n">02</span>提问并核对原文</h2>
+      <span class="hint" id="poolHint">先在上面建库</span>
+    </div>
+
+    <div class="row">
+      <label for="q">问题</label>
+      <div class="ctl">
+        <input type="text" id="q" placeholder="例如：etcd 写入延迟告警如何处理" disabled>
+        <button class="primary" id="askBtn" disabled>运行检索</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <label for="topK">TopK</label>
+      <div class="ctl">
+        <input type="range" id="topK" min="1" max="10" value="5">
+        <b class="num" id="topKV">5</b>
+        <label for="alpha" style="margin-left:12px;font-size:12px;color:var(--dim)">alpha（向量权重）</label>
+        <input type="range" id="alpha" min="0" max="1" step="0.1" value="0.5">
+        <b class="num" id="alphaV">0.5</b>
+      </div>
+    </div>
+
+    <div class="row">
+      <label for="amode">答案模式</label>
+      <div class="ctl">
+        <select id="amode">
+          <option value="sentence">句级抽取（步骤型问题会自动按节）</option>
+          <option value="line">行级抽取</option>
+          <option value="chunk">整块照抄</option>
+        </select>
+        <span class="tag" id="modeHint">句级/行级更精简，整块更全</span>
+      </div>
+    </div>
+
+    <p class="status" id="qStatus" role="status" aria-live="polite"></p>
+
+    <div id="resultWrap" style="display:none">
+      <div class="answer">
+        <h3>最终回答 <span class="tag" id="aMode">-</span> <span class="tag" id="aRank">-</span></h3>
+        <div class="body" id="aText"></div>
+        <div class="meta" id="aMeta"></div>
+      </div>
+      <div id="hits"></div>
+    </div>
+  </section>
+
+  <p class="foot">
+    数据不出本机：切块在服务端 <code>corpus/lab-chunk.cjs</code>，向量用本地 <code>Xenova/bge-small-zh-v1.5</code>（英文目录自动切 <code>bge-small-en-v1.5</code>）。
+    建出来的池同时注册进 <code>custom_pools.json</code>，在仪表盘也能选到；定位里的字符区间是「清洗后正文」的偏移，不是磁盘文件字节偏移。
+  </p>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var TYPE_OF = function (name) {
+    var ext = String(name || '').toLowerCase().split('.').pop();
+    if (ext === 'md' || ext === 'markdown') return 'markdown';
+    if (ext === 'rst') return 'rst';
+    if (ext === 'csv') return 'csv';
+    if (ext === 'txt') return 'plain';
+    return null;
+  };
+  var MODE_LABEL = { heading: '按标题分节', fixed: '固定窗口', para: '按段落', section: '按节抽取', sentence: '句级抽取', line: '行级抽取', chunk: '整块照抄' };
+  var state = { picked: [], pool: null, lastName: '' };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function setStatus(el, msg, cls) {
+    el.className = 'status' + (cls ? ' ' + cls : '');
+    el.textContent = msg || '';
+  }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  /* ---------- 参数联动 ---------- */
+  function syncLabels() {
+    $('sizeV').textContent = $('size').value + ' 字';
+    $('minV').textContent = $('minChars').value + ' 字';
+    $('ovV').textContent = $('overlap').value + ' 字';
+    $('topKV').textContent = $('topK').value;
+    $('alphaV').textContent = Number($('alpha').value).toFixed(1);
+    $('modeTag').textContent = $('mode').value;
+    var fixed = $('mode').value === 'fixed';
+    $('overlap').disabled = !fixed;
+    $('ovTag').textContent = fixed ? '窗口之间的重叠字数' : '仅「固定窗口」生效';
+    $('ovTag').className = 'tag' + (fixed ? ' ok' : '');
+  }
+  ['size', 'minChars', 'overlap', 'topK', 'alpha', 'mode'].forEach(function (id) {
+    $(id).addEventListener('input', syncLabels);
+    $(id).addEventListener('change', syncLabels);
+  });
+  syncLabels();
+
+  $('amode').addEventListener('change', function () {
+    $('modeHint').textContent = { sentence: '句级/行级更精简，整块更全', line: '行级：一条一行，适合表格', chunk: '整块：不压缩，给全文' }[$('amode').value];
+  });
+
+  /* ---------- ① 选目录 ---------- */
+  $('dir').addEventListener('change', function () {
+    var all = [].slice.call($('dir').files || []);
+    state.picked = all.map(function (f) {
+      return { file: f, name: f.webkitRelativePath || f.name, type: TYPE_OF(f.name), size: f.size };
+    });
+    var usable = state.picked.filter(function (x) { return x.type; });
+    $('picked').textContent = state.picked.length ? (usable.length + ' 个可导入 / 共 ' + state.picked.length + ' 个') : '未选择';
+    $('picked').className = 'tag' + (usable.length ? ' ok' : ' skip');
+    $('fileWrap').style.display = state.picked.length ? '' : 'none';
+    $('fileBody').innerHTML = state.picked.slice(0, 60).map(function (x) {
+      return '<tr><td><span class="fname">' + esc(x.name) + '</span></td>' +
+        '<td>' + esc(x.type || '跳过') + '</td>' +
+        '<td class="mono">' + fmt(x.size) + '</td>' +
+        '<td><span class="tag ' + (x.type ? 'ok' : 'skip') + '">' + (x.type ? '可导入' : '跳过') + '</span></td></tr>';
+    }).join('');
+    $('importBtn').disabled = !usable.length;
+    setStatus($('status'), usable.length ? ('读完 ' + usable.length + ' 个文件，可以导入') : '所选目录里没有 .md/.rst/.csv/.txt');
+  });
+
+  /* ---------- 导入 ---------- */
+  $('importBtn').addEventListener('click', async function () {
+    var usable = state.picked.filter(function (x) { return x.type; }).slice(0, 60);
+    if (!usable.length) return;
+    var btn = $('importBtn');
+    btn.disabled = true;
+    setStatus($('status'), '读取文件内容…');
+    try {
+      var files = [];
+      for (var i = 0; i < usable.length; i++) {
+        var text = await usable[i].file.text();
+        files.push({ name: usable[i].name, text: text });
+      }
+      setStatus($('status'), '切块 + 向量化中（' + files.length + ' 个文件，字数越多越慢，可能要一两分钟）…');
+      var r = await fetch('/api/lab/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          files: files,
+          options: {
+            mode: $('mode').value,
+            size: +$('size').value,
+            minChars: +$('minChars').value,
+            overlap: +$('overlap').value,
+          },
+        }),
+      });
+      var res = await r.json();
+      if (!r.ok) throw new Error(res.error || ('HTTP ' + r.status));
+      state.pool = res.id;
+      state.lastName = res.name;
+      setStatus($('status'), '建池完成：' + res.chunks + ' 块，用时 ' + (res.ms / 1000).toFixed(1) + ' 秒。下面可以直接提问。', 'ok');
+      renderImport(res);
+      $('poolHint').textContent = res.name + ' · ' + res.chunkRule;
+      $('q').disabled = false;
+      $('askBtn').disabled = false;
+      $('q').focus();
+    } catch (e) {
+      setStatus($('status'), '导入失败：' + e.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  function renderImport(res) {
+    $('kpis').style.display = '';
+    $('kpis').innerHTML = [
+      ['文件', res.files + ' 个', '声明 ' + fmt(res.declaredChars) + ' 字'],
+      ['切出块', fmt(res.chunks) + ' 块', res.options.mode],
+      ['块长', res.lenMin + '–' + res.lenMax + ' 字', '平均 ' + res.lenAvg],
+      ['耗时', (res.ms / 1000).toFixed(1) + ' s', res.lang + ' · ' + res.model.split('/').pop()],
+    ].map(function (k) {
+      return '<div class="kpi"><span>' + esc(k[0]) + '</span><b>' + esc(k[1]) + '</b><span>' + esc(k[2]) + '</span></div>';
+    }).join('');
+    $('perFile').style.display = '';
+    $('perFile').innerHTML = '<table><thead><tr><th style="width:52%">文件</th><th>类型</th><th>正文</th><th>块</th></tr></thead><tbody>' +
+      res.perFile.map(function (f) {
+        return '<tr><td><span class="fname">' + esc(f.name) + '</span></td><td>' + esc(f.type) + '</td>' +
+          '<td class="mono">' + fmt(f.bodyChars) + '</td><td class="mono">' + f.chunks + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  $('resetBtn').addEventListener('click', function () {
+    state.pool = null;
+    $('dir').value = '';
+    $('fileWrap').style.display = 'none';
+    $('kpis').style.display = 'none';
+    $('perFile').style.display = 'none';
+    $('resultWrap').style.display = 'none';
+    $('q').value = '';
+    $('q').disabled = true;
+    $('askBtn').disabled = true;
+    $('importBtn').disabled = true;
+    $('picked').textContent = '未选择';
+    $('picked').className = 'tag';
+    $('poolHint').textContent = '先在上面建库';
+    setStatus($('status'), '');
+    setStatus($('qStatus'), '');
+  });
+
+  /* ---------- ② 提问 ---------- */
+  $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('askBtn').click(); });
+  $('askBtn').addEventListener('click', async function () {
+    var q = $('q').value.trim();
+    if (!state.pool) { setStatus($('qStatus'), '先建库', 'err'); return; }
+    if (!q) { setStatus($('qStatus'), '问题不能为空', 'err'); return; }
+    var btn = $('askBtn');
+    btn.disabled = true;
+    setStatus($('qStatus'), '检索中…');
+    try {
+      var r = await fetch('/api/lab/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pool: state.pool, query: q,
+          topK: +$('topK').value, alpha: +$('alpha').value,
+          mode: $('amode').value,
+        }),
+      });
+      var res = await r.json();
+      if (!r.ok) throw new Error(res.error || ('HTTP ' + r.status));
+      setStatus($('qStatus'), '命中 ' + res.top.length + ' 块，用时 ' + res.ms + ' ms（Top1 综合分 ' + (res.top[0] ? res.top[0].score : '-') + '）');
+      renderResult(res, q);
+    } catch (e) {
+      setStatus($('qStatus'), '检索失败：' + e.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  function locText(loc) {
+    if (!loc) return '';
+    var bits = [loc.file];
+    if (loc.path && loc.path.length) bits.push(loc.path.join(' / '));
+    if (loc.row) bits.push('第 ' + loc.row + ' 行');
+    if (loc.from >= 0 && loc.to > loc.from) bits.push('字符 ' + loc.from + '–' + loc.to);
+    return bits.join(' · ');
+  }
+
+  function renderResult(res, q) {
+    $('resultWrap').style.display = '';
+    var a = res.answer || {};
+    $('aMode').textContent = MODE_LABEL[res.mode] || res.mode || '-';
+    $('aRank').textContent = res.fallback ? '兜底' : ('取自 Top' + (a.rank || '-'));
+    $('aText').textContent = a.text || a.source || '（空）';
+    var meta = [];
+    if (a.loc) meta.push('命中位置：' + locText(a.loc));
+    else if (a.source) meta.push('出处：' + a.source);
+    if (a.section) meta.push('节：' + a.section);
+    meta.push('答案 ' + String(a.text || '').length + ' 字');
+    meta.push('库内 ' + res.poolSize + ' 块');
+    meta.push('Top' + res.topK + ' 共 ' + res.totalTokens + ' token');
+    if (res.fallback && res.fallbackReason) meta.push('兜底原因：' + res.fallbackReason);
+    $('aMeta').textContent = meta.join(' ｜ ');
+
+    $('hits').innerHTML = res.top.map(function (h, i) {
+      var rank = i + 1;
+      return '<details class="hit" data-r="' + rank + '"' + (rank === 1 ? ' open' : '') + '>' +
+        '<summary><span class="rk">#' + rank + '</span>' +
+        '<span class="sc">' + h.score.toFixed(4) + '</span>' +
+        '<span class="ttl">' + esc(h.title) + '</span>' +
+        '<span class="loc">' + esc(locText(h.loc)) + '</span></summary>' +
+        '<pre>' + esc(h.full) + '</pre></details>';
+    }).join('') || '<div class="empty">没有命中块</div>';
+
+    $('aText').setAttribute('data-q', q);
+  }
+})();
+</script>
+</body>
+</html>
