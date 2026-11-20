@@ -802,6 +802,7 @@
    "import-report.json",
    "ingest.cjs",
    "lab-chunk.cjs",
+   "lab-report.cjs",
    "library.json",
    "manifest.json",
    "README.md"
@@ -2009,6 +2010,6 @@
    "detail": "悬空边被保留并标记 dangling（删掉就看不出\"工单指向已下线资产\"这件事）"
   }
  ],
- "generated_at": "2026-11-12T00:25:22.732Z",
- "content_hash": "5b0d7826b4520182bf71aad5c49cf1f8bb243588ea6c0c491652df647fee8c08"
+ "generated_at": "2026-11-12T01:07:50.546Z",
+ "content_hash": "b434b230df92078f86295df6404d1269264be1734879d19cfd9f5f6466f8138f"
 }

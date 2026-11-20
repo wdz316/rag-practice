@@ -1151,6 +1151,10 @@ const server = http.createServer(async (req, res) => {
       const P = getPool(p.pool);
       out.top = out.top.map((h) => ({ ...h, loc: (P.chunks[h.ci] || {}).loc || null }));
       if (out.answer) out.answer.loc = out.answer.ci != null ? ((P.chunks[out.answer.ci] || {}).loc || null) : null;
+      out.poolLenAvg = Math.round(P.chunks.reduce((s, c) => s + String(c.context || '').length, 0) / Math.max(1, P.chunks.length));
+      // 结果体检：把指标对照经验参考区间，页面直接渲染（阈值集中在 corpus/lab-report.cjs，可单测）
+      const { buildReport } = require(path.join(ROOT, 'corpus', 'lab-report.cjs'));
+      out.report = buildReport(out, String(p.query || ''));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(out));
       return;

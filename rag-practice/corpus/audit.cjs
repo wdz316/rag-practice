@@ -525,7 +525,11 @@ function buildReport(corpusDir) {
     findings,
   };
 
-  const content_hash = sha256(JSON.stringify(deterministic));
+  // 哈希只覆盖语料内容，不覆盖 infra（manifest/导入器/体检脚本自身）：
+  // 往 corpus/ 里加一个 .cjs 工具不该让"体检报告过期"，否则每次加脚本都要重跑体检。
+  const hashInput = { ...deterministic, disk: { ...deterministic.disk } };
+  delete hashInput.disk.infra;
+  const content_hash = sha256(JSON.stringify(hashInput));
   return { ...deterministic, generated_at: new Date().toISOString(), content_hash };
 }
 

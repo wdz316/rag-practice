@@ -90,6 +90,46 @@
   .hit .loc{font:10.5px var(--mono);color:var(--dim2)}
   .hit pre{margin:0;padding:0 12px 12px;white-space:pre-wrap;font:11.5px/1.75 var(--mono);color:var(--dim)}
   .empty{font-size:12px;color:var(--dim2);border:1px dashed var(--line2);border-radius:var(--r-sm);padding:14px}
+  /* 结果体检：指标对照参考区间 + 参数变化对比 */
+  .report{margin-bottom:14px}
+  .verdict{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12.5px;margin:0 0 10px}
+  .badge{font:700 10px var(--mono);letter-spacing:.08em;padding:2px 8px;border-radius:999px;border:1px solid;white-space:nowrap}
+  .badge.good{color:var(--green);border-color:rgba(126,208,167,.45);background:rgba(126,208,167,.1)}
+  .badge.warn{color:var(--amber);border-color:rgba(224,180,122,.45);background:rgba(224,180,122,.1)}
+  .badge.bad{color:var(--red);border-color:rgba(240,138,138,.45);background:rgba(240,138,138,.1)}
+  .mtable{font-size:12px}
+  .mcap{font:700 10.5px var(--mono);letter-spacing:.1em;color:var(--dim2);margin:14px 0 6px}
+  .mtable td.v{font:700 12px var(--mono);text-align:right}
+  .mtable td.ref{font:11px var(--mono);color:var(--dim2);text-align:right}
+  .mtable th:nth-child(2),.mtable th:nth-child(3){text-align:right}
+  .st{font:10px var(--mono);padding:1px 6px;border-radius:999px;border:1px solid;white-space:nowrap}
+  .st.ok{color:var(--green);border-color:rgba(126,208,167,.4)}
+  .st.warn{color:var(--amber);border-color:rgba(224,180,122,.4)}
+  .st.bad{color:var(--red);border-color:rgba(240,138,138,.4)}
+  .advice{display:grid;gap:8px;margin:14px 0 0}
+  .advice .item{border-left:2px solid var(--amber);background:var(--panel2);border-radius:0 var(--r-xs) var(--r-xs) 0;padding:8px 11px;font-size:12px;line-height:1.75}
+  .advice .item.bad{border-color:var(--red)}
+  .advice .item.ok{border-color:var(--green);color:var(--dim)}
+  .advice b{color:var(--txt);font-weight:700}
+  .advice .why{display:block;color:var(--dim)}
+  .advice .fix{display:block;color:var(--txt);margin-top:2px}
+  .advice .fix i{font-style:normal;color:var(--cyan);font-family:var(--mono);font-size:11px}
+  .delta{margin:0 0 12px;border-top:1px dashed var(--line2);padding-top:12px}
+  .delta h4{margin:0 0 8px;font:700 11px var(--mono);letter-spacing:.08em;color:var(--dim2)}
+  .delta .attr{font-size:11.5px;color:var(--dim);margin:0 0 8px}
+  .delta .attr.warn{color:var(--amber)}
+  .dtable{table-layout:fixed}
+  .dtable th{white-space:nowrap}
+  .dtable th:nth-child(2),.dtable th:nth-child(3),.dtable th:nth-child(4){text-align:right}
+  .dtable td.mono,.dtable td.d,.dtable td.sw{white-space:nowrap}
+  .dtable td.mono,.dtable td.d{text-align:right}
+  .dtable td.d{font:700 11.5px var(--mono)}
+  .d.up{color:var(--green)} .d.down{color:var(--red)} .d.flat{color:var(--dim2)}
+  .dtable .sw{font-size:10.5px;color:var(--dim2)}
+  .stale{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 0 132px;padding:9px 11px;border:1px solid rgba(224,180,122,.35);background:rgba(224,180,122,.07);border-radius:var(--r-xs);font-size:11.5px;color:var(--amber)}
+  .stale[hidden]{display:none}
+  .stale span{flex:1;min-width:220px}
+  @media (max-width:760px){ .stale{margin-left:0} }
   .foot{margin-top:22px;font-size:11px;color:var(--dim2);line-height:1.8}
 </style>
 </head>
@@ -233,7 +273,26 @@
 
     <p class="status" id="qStatus" role="status" aria-live="polite"></p>
 
+    <div class="stale" id="staleBar" hidden>
+      <span id="staleText"></span>
+      <button class="ghost" id="rerunBtn" type="button">重跑对比</button>
+    </div>
+
     <div id="resultWrap" style="display:none">
+      <section class="card report" id="reportCard" aria-labelledby="rptTitle">
+        <div class="card-head">
+          <h2 id="rptTitle">结果体检</h2>
+          <span class="hint" id="rptHint"></span>
+        </div>
+        <div class="verdict" id="verdict"></div>
+        <div id="delta"></div>
+        <div class="mcap">本次实测</div>
+        <table class="mtable">
+          <thead><tr><th style="width:26%">指标</th><th style="width:22%">实测</th><th style="width:22%">参考</th><th>状态</th></tr></thead>
+          <tbody id="mBody"></tbody>
+        </table>
+        <div class="advice" id="advice"></div>
+      </section>
       <div class="answer">
         <h3>最终回答 <span class="tag" id="aMode">-</span> <span class="tag" id="aRank">-</span></h3>
         <div class="body" id="aText"></div>
@@ -261,7 +320,10 @@
     return null;
   };
   var MODE_LABEL = { heading: '按标题分节', fixed: '固定窗口', para: '按段落', section: '按节抽取', sentence: '句级抽取', line: '行级抽取', chunk: '整块照抄' };
-  var state = { picked: [], pool: null, lastName: '' };
+  var AMODE_LABEL = { sentence: '句级', line: '行级', chunk: '整块' };
+  var POOL_KEYS = [['mode', '切法'], ['size', '块长'], ['minChars', '最小块'], ['overlap', '重叠']];
+  var QUERY_KEYS = [['topK', 'TopK'], ['alpha', 'alpha'], ['amode', '答案模式']];
+  var state = { picked: [], pool: null, lastName: '', lastRun: null, pending: null };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -273,6 +335,47 @@
     el.textContent = msg || '';
   }
   function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  /* ---------- 参数快照 / 变化检测（"动了参数要立刻看见"） ---------- */
+  function readPoolParams() {
+    return { mode: $('mode').value, size: +$('size').value, minChars: +$('minChars').value, overlap: +$('overlap').value };
+  }
+  function readQueryParams() {
+    return { topK: +$('topK').value, alpha: +$('alpha').value, amode: $('amode').value };
+  }
+  function showParam(key, v) {
+    if (key === 'mode') return MODE_LABEL[v] || v;
+    if (key === 'amode') return AMODE_LABEL[v] || v;
+    if (key === 'alpha') return Number(v).toFixed(1);
+    return String(v);
+  }
+  function diffParams(prev, cur, keys) {
+    var out = [];
+    keys.forEach(function (k) {
+      if (prev[k[0]] !== cur[k[0]]) {
+        out.push({ key: k[0], label: k[1], from: showParam(k[0], prev[k[0]]), to: showParam(k[0], cur[k[0]]) });
+      }
+    });
+    return out;
+  }
+  function paramText(list) {
+    return list.map(function (d) { return d.label + ' ' + d.from + ' → ' + d.to; }).join('、');
+  }
+
+  /** 参数改了但结果还是旧的：显式告诉用户，并给一键重跑 */
+  function markStale() {
+    if (!state.lastRun) return;
+    var pd = diffParams(state.lastRun.pool, readPoolParams(), POOL_KEYS);
+    var qd = diffParams(state.lastRun.query, readQueryParams(), QUERY_KEYS);
+    var all = pd.concat(qd);
+    state.pending = { pool: pd, query: qd };
+    if (!all.length) { $('staleBar').hidden = true; return; }
+    $('staleText').textContent = '参数已改：' + paramText(all) +
+      (all.length > 1 ? '（同时改了 ' + all.length + ' 项，结果变化无法归因，建议一次只动一项）' : '') +
+      ' ｜ 当前结果仍是旧参数下的';
+    $('rerunBtn').textContent = pd.length ? '重建并重跑' : '重跑提问';
+    $('staleBar').hidden = false;
+  }
 
   /* ---------- 参数联动 ---------- */
   function syncLabels() {
@@ -287,9 +390,9 @@
     $('ovTag').textContent = fixed ? '窗口之间的重叠字数' : '仅「固定窗口」生效';
     $('ovTag').className = 'tag' + (fixed ? ' ok' : '');
   }
-  ['size', 'minChars', 'overlap', 'topK', 'alpha', 'mode'].forEach(function (id) {
-    $(id).addEventListener('input', syncLabels);
-    $(id).addEventListener('change', syncLabels);
+  ['size', 'minChars', 'overlap', 'topK', 'alpha', 'mode', 'amode'].forEach(function (id) {
+    $(id).addEventListener('input', function () { syncLabels(); markStale(); });
+    $(id).addEventListener('change', function () { syncLabels(); markStale(); });
   });
   syncLabels();
 
@@ -304,6 +407,7 @@
       return { file: f, name: f.webkitRelativePath || f.name, type: TYPE_OF(f.name), size: f.size };
     });
     var usable = state.picked.filter(function (x) { return x.type; });
+    state.datasetId = usable.map(function (x) { return x.name + ':' + x.size; }).join('|');
     $('picked').textContent = state.picked.length ? (usable.length + ' 个可导入 / 共 ' + state.picked.length + ' 个') : '未选择';
     $('picked').className = 'tag' + (usable.length ? ' ok' : ' skip');
     $('fileWrap').style.display = state.picked.length ? '' : 'none';
@@ -318,34 +422,31 @@
   });
 
   /* ---------- 导入 ---------- */
-  $('importBtn').addEventListener('click', async function () {
+  async function buildPool() {
     var usable = state.picked.filter(function (x) { return x.type; }).slice(0, 60);
-    if (!usable.length) return;
+    if (!usable.length) throw new Error('所选目录里没有 .md/.rst/.csv/.txt');
+    var files = [];
+    for (var i = 0; i < usable.length; i++) {
+      var text = await usable[i].file.text();
+      files.push({ name: usable[i].name, text: text });
+    }
+    setStatus($('status'), '切块 + 向量化中（' + files.length + ' 个文件，字数越多越慢，可能要一两分钟）…');
+    var r = await fetch('/api/lab/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: files, options: readPoolParams() }),
+    });
+    var res = await r.json();
+    if (!r.ok) throw new Error(res.error || ('HTTP ' + r.status));
+    return res;
+  }
+
+  $('importBtn').addEventListener('click', async function () {
     var btn = $('importBtn');
     btn.disabled = true;
     setStatus($('status'), '读取文件内容…');
     try {
-      var files = [];
-      for (var i = 0; i < usable.length; i++) {
-        var text = await usable[i].file.text();
-        files.push({ name: usable[i].name, text: text });
-      }
-      setStatus($('status'), '切块 + 向量化中（' + files.length + ' 个文件，字数越多越慢，可能要一两分钟）…');
-      var r = await fetch('/api/lab/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          files: files,
-          options: {
-            mode: $('mode').value,
-            size: +$('size').value,
-            minChars: +$('minChars').value,
-            overlap: +$('overlap').value,
-          },
-        }),
-      });
-      var res = await r.json();
-      if (!r.ok) throw new Error(res.error || ('HTTP ' + r.status));
+      var res = await buildPool();
       state.pool = res.id;
       state.lastName = res.name;
       setStatus($('status'), '建池完成：' + res.chunks + ' 块，用时 ' + (res.ms / 1000).toFixed(1) + ' 秒。下面可以直接提问。', 'ok');
@@ -381,6 +482,9 @@
 
   $('resetBtn').addEventListener('click', function () {
     state.pool = null;
+    state.lastRun = null;
+    state.pending = null;
+    $('staleBar').hidden = true;
     $('dir').value = '';
     $('fileWrap').style.display = 'none';
     $('kpis').style.display = 'none';
@@ -398,6 +502,48 @@
   });
 
   /* ---------- ② 提问 ---------- */
+  async function search(q) {
+    var r = await fetch('/api/lab/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pool: state.pool, query: q,
+        topK: +$('topK').value, alpha: +$('alpha').value,
+        mode: $('amode').value,
+      }),
+    });
+    var res = await r.json();
+    if (!r.ok) throw new Error(res.error || ('HTTP ' + r.status));
+    return res;
+  }
+
+  async function ask(q) {
+    var prev = state.lastRun;
+    var res = await search(q);
+    var sameExp = !!(prev && prev.q === q && prev.datasetId === state.datasetId);
+    var changed = prev ? diffParams(prev.pool, readPoolParams(), POOL_KEYS).concat(diffParams(prev.query, readQueryParams(), QUERY_KEYS)) : [];
+    setStatus($('qStatus'), '命中 ' + res.top.length + ' 块，用时 ' + res.ms + ' ms（Top1 综合分 ' + (res.top[0] ? res.top[0].score : '-') + '）');
+    renderResult(res, q, sameExp ? prev.res : null, sameExp ? changed : null);
+    state.lastRun = { res: res, pool: readPoolParams(), query: readQueryParams(), q: q, datasetId: state.datasetId };
+    $('staleBar').hidden = true;
+  }
+
+  /** 一次完整实验：参数变了就先重建，再问同一个问题，最后和上一次对比 */
+  async function runExperiment(q) {
+    var pd = state.pending && state.pending.pool ? state.pending.pool : [];
+    if (pd.length) {
+      setStatus($('qStatus'), '参数变了（' + paramText(pd) + '），先按新参数重建库…');
+      var imp = await buildPool();
+      state.pool = imp.id;
+      state.lastName = imp.name;
+      renderImport(imp);
+      $('poolHint').textContent = imp.name + ' · ' + imp.chunkRule;
+      setStatus($('status'), '重建完成：' + imp.chunks + ' 块，用时 ' + (imp.ms / 1000).toFixed(1) + ' 秒', 'ok');
+    }
+    setStatus($('qStatus'), '检索中…');
+    await ask(q);
+  }
+
   $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('askBtn').click(); });
   $('askBtn').addEventListener('click', async function () {
     var q = $('q').value.trim();
@@ -405,25 +551,30 @@
     if (!q) { setStatus($('qStatus'), '问题不能为空', 'err'); return; }
     var btn = $('askBtn');
     btn.disabled = true;
-    setStatus($('qStatus'), '检索中…');
     try {
-      var r = await fetch('/api/lab/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          pool: state.pool, query: q,
-          topK: +$('topK').value, alpha: +$('alpha').value,
-          mode: $('amode').value,
-        }),
-      });
-      var res = await r.json();
-      if (!r.ok) throw new Error(res.error || ('HTTP ' + r.status));
-      setStatus($('qStatus'), '命中 ' + res.top.length + ' 块，用时 ' + res.ms + ' ms（Top1 综合分 ' + (res.top[0] ? res.top[0].score : '-') + '）');
-      renderResult(res, q);
+      await runExperiment(q);
     } catch (e) {
       setStatus($('qStatus'), '检索失败：' + e.message, 'err');
     } finally {
       btn.disabled = false;
+    }
+  });
+
+  /* 参数变了 → 一键重建/重跑，并和上一次做 A/B */
+  $('rerunBtn').addEventListener('click', async function () {
+    var q = ($('q').value || '').trim() || (state.lastRun && state.lastRun.q) || '';
+    if (!q) { setStatus($('qStatus'), '先填一个问题', 'err'); return; }
+    var btn = $('rerunBtn');
+    btn.disabled = true;
+    $('importBtn').disabled = true;
+    try {
+      await runExperiment(q);
+      $('reportCard').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (e) {
+      setStatus($('qStatus'), '重跑失败：' + e.message, 'err');
+    } finally {
+      btn.disabled = false;
+      $('importBtn').disabled = false;
     }
   });
 
@@ -436,8 +587,121 @@
     return bits.join(' · ');
   }
 
-  function renderResult(res, q) {
+  function stLabel(s) { return s === 'ok' ? '正常' : (s === 'warn' ? '偏低' : '异常'); }
+  function stRank(s) { return s === 'ok' ? 2 : (s === 'warn' ? 1 : 0); }
+  function sgn(v, digits) {
+    var s = Math.abs(v).toFixed(digits);
+    return (v > 0 ? '+' : v < 0 ? '−' : '±') + s;
+  }
+  var JND = { sem: 0.005, margin: 0.005, cover: 0.02, chunk: 10, ans: 8, ms: 15, arank: 0 };
+
+  function renderReport(res, prevRes, changed) {
+    var rep = res.report || { metrics: [], verdict: { level: 'warn', text: '没有体检数据' }, note: '' };
+    var v = rep.verdict || {};
+    $('rptHint').textContent = rep.note || '';
+    $('verdict').innerHTML =
+      '<span class="badge ' + (v.level || 'warn') + '">' +
+      (v.level === 'good' ? '正常' : v.level === 'bad' ? '异常' : '偏低') + '</span>' +
+      '<span>' + esc(v.text || '') + '</span>';
+
+    $('mBody').innerHTML = (rep.metrics || []).map(function (m) {
+      return '<tr><td>' + esc(m.label) + '</td>' +
+        '<td class="v">' + esc(m.display) + '</td>' +
+        '<td class="ref">' + esc(m.ref) + '</td>' +
+        '<td><span class="st ' + m.status + '">' + stLabel(m.status) + '</span></td></tr>';
+    }).join('');
+
+    var bad = (rep.metrics || []).filter(function (m) { return m.status !== 'ok'; });
+    $('advice').innerHTML = bad.length
+      ? bad.map(function (m) {
+        return '<div class="item ' + m.status + '">' +
+          '<b>' + esc(m.label) + '：' + esc(m.display) + '</b>（参考 ' + esc(m.ref) + '）' +
+          '<span class="why">为什么：' + esc(m.why) + '</span>' +
+          '<span class="fix"><i>建议</i> ' + esc(m.fix) + '</span></div>';
+      }).join('')
+      : '<div class="item ok">所有指标都在参考范围内 —— 这次结果可以拿去对照命中块，确认切分边界是对的。</div>';
+
+    $('delta').innerHTML = deltaHtml(res, prevRes, changed);
+  }
+
+  function deltaHtml(res, prevRes, changed) {
+    if (!prevRes || !prevRes.report || !res.report || !res.report.metrics) return '';
+    var prev = {};
+    (prevRes.report.metrics || []).forEach(function (m) { prev[m.id] = m; });
+    var items = (res.report.metrics || []).filter(function (m) {
+      return prev[m.id];
+    }).map(function (m) {
+      var p = prev[m.id];
+      // bool 指标（答案形态/原文定位/关键词路）没有连续数值，只能看参考区间状态有没有升降，
+      // 但绝不能因为"没有数值"就把它们从对比里删掉——状态翻转恰恰是最该看见的变化。
+      var isBool = m.better === 'bool';
+      var d = isBool ? 0 : m.raw - p.raw;
+      var jnd = JND[m.id] != null ? JND[m.id] : 0;
+      var dr = stRank(m.status) - stRank(p.status);
+      var judge, cls;
+      if (dr > 0) { judge = '改善'; cls = 'up'; }
+      else if (dr < 0) { judge = '退化'; cls = 'down'; }
+      else if (isBool) { judge = '不变'; cls = 'flat'; }
+      else if (Math.abs(d) > jnd) { judge = '范围内变化'; cls = 'flat'; }
+      else { judge = '看不出'; cls = 'flat'; }
+      var digits = (m.id === 'sem' || m.id === 'margin' || m.id === 'cover') ? 3 : 0;
+      return {
+        judge: judge,
+        row: '<tr><td>' + esc(m.label) + '</td>' +
+          '<td class="mono">' + esc(p.display) + '</td>' +
+          '<td class="mono">' + esc(m.display) + '</td>' +
+          '<td class="d ' + cls + '">' + (isBool ? '—' : sgn(d, digits)) + '</td>' +
+          '<td class="sw">' + judge + '</td></tr>',
+      };
+    });
+    var rows = items.map(function (x) { return x.row; }).join('');
+    var up = items.filter(function (x) { return x.judge === '改善'; }).length;
+    var down = items.filter(function (x) { return x.judge === '退化'; }).length;
+    var moved = items.filter(function (x) { return x.judge === '范围内变化'; }).length;
+    var stillBad = (res.report.metrics || []).filter(function (m) { return m.status !== 'ok'; }).length;
+    var summary;
+    if (items.length && items.every(function (x) { return x.judge === '看不出' || x.judge === '不变'; })) {
+      summary = '这次改动没有影响任何指标 —— 说明这个参数在当前语料上不敏感（不是你没调对）。换一个参数，或直接看命中块边界有没有变。' +
+        (stillBad ? '仍有 ' + stillBad + ' 项偏低，要动别的参数或换问题。' : '');
+    } else if (up || down) {
+      summary = (up ? up + ' 项改善' : '') + (up && down ? '、' : '') + (down ? down + ' 项退化' : '') +
+        '：『改善/退化』按参考区间判定，不是按分数高低。' +
+        (stillBad ? '仍有 ' + stillBad + ' 项偏低，继续看建议。' : '');
+    } else if (moved) {
+      summary = '这次改动让 ' + moved + ' 项数值移动，但没有指标跨过参考区间' +
+        (stillBad ? '；仍偏低的 ' + stillBad + ' 项不受这个参数影响' : '') + '。';
+    } else {
+      summary = '指标都还在参考区间内，只是数值有小幅移动。';
+    }
+
+    var attr;
+    if (!changed) return '';
+    if (!changed.length) {
+      attr = '<p class="attr">参数没变（同参数重跑）：差异只可能来自缓存或随机性，不用解读。</p>';
+    } else if (changed.length === 1) {
+      attr = '<p class="attr">只改了「' + esc(changed[0].label) + '」' + esc(changed[0].from) + ' → ' + esc(changed[0].to) +
+        '：上面的变化可以归因于它。</p>';
+    } else {
+      attr = '<p class="attr warn">同时改了 ' + changed.length + ' 项（' + esc(paramText(changed)) +
+        '）：分数变化没法归因，下次请一次只动一项。</p>';
+    }
+
+    var prevTop = prevRes.top && prevRes.top[0] ? prevRes.top[0].title : '';
+    var curTop = res.top && res.top[0] ? res.top[0].title : '';
+    var topLine = prevTop === curTop
+      ? '<p class="attr">命中块 #1 没变：' + esc(curTop) + '</p>'
+      : '<p class="attr warn">命中块 #1 换了：' + esc(prevTop) + ' → ' + esc(curTop) + '（这比分数变化更值得看）</p>';
+
+    return '<div class="delta"><h4>与上一次对比</h4>' + attr + topLine +
+      '<p class="attr' + (/没有影响任何指标/.test(summary) ? ' warn' : '') + '">' + esc(summary) + '</p>' +
+      '<table class="dtable"><colgroup><col style="width:32%"><col style="width:15%"><col style="width:15%"><col style="width:14%"></colgroup>' +
+      '<thead><tr><th>指标</th><th>上次</th><th>这次</th><th>Δ</th><th>判定</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function renderResult(res, q, prevRes, changed) {
     $('resultWrap').style.display = '';
+    renderReport(res, prevRes, changed);
     var a = res.answer || {};
     $('aMode').textContent = MODE_LABEL[res.mode] || res.mode || '-';
     $('aRank').textContent = res.fallback ? '兜底' : ('取自 Top' + (a.rank || '-'));

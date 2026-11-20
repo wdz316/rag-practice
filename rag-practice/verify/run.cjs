@@ -587,12 +587,21 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     ok(html.includes('loc.path') && html.includes('loc.row') && html.includes('loc.from'),
       '定位未覆盖小节路径 / CSV 行 / 字符区间');
     ok(html.includes('id="aText"') && html.includes('id="hits"'), '缺少最终回答与命中块容器');
+    ok(html.includes('id="reportCard"') && html.includes('id="mBody"'), '缺少结果体检区');
+    ok(html.includes('id="staleBar"') && html.includes('id="rerunBtn"'), '参数改动后没有「重跑对比」入口');
+    ok(html.includes('与上一次对比'), '缺少 A/B 对比区');
+    ok(!html.includes("m.better !== 'bool'"), 'bool 指标（答案形态/定位）不应从 A/B 对比里删掉');
+    ok(html.includes("isBool ? '—'"), 'bool 指标对比应显示参考区间状态升降，而不是数值差');
+    ok(html.includes('不受这个参数影响'), '数值移动但没跨区间时，要说明仍偏低的项与本次改动无关');
+    ok(html.includes("x.judge === '看不出' || x.judge === '不变'"), '«不变» 的 bool 指标也要计入“全都没动”判定');
 
     const server = fs.readFileSync(path.join(ROOT, 'server.cjs'), 'utf8');
     ok(server.includes("'lab.html'"), 'server.cjs 静态白名单缺 lab.html');
     ok(server.includes("'/api/lab/import'") && server.includes("'/api/lab/search'"),
       'server.cjs 缺少实验台接口');
     ok(server.includes("'corpus', 'lab-chunk.cjs'"), '实验台未复用 corpus/lab-chunk.cjs');
+    ok(server.includes("'lab-report.cjs'") && server.includes('out.report = buildReport'),
+      '检索结果没有接体检报告');
 
     const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     ok(inline.length === 1, `lab.html 内联脚本数量异常：${inline.length}`);
@@ -649,6 +658,69 @@ check('recur：审计意见块与其后答案块都按合并口径抽取', () =>
     eq(w[1].from, 15, '步长应为 块长 − 重叠');
     eq(w[2].to, 50, '末窗应覆盖到结尾');
     for (const x of w) ok(x.to - x.from <= 20, '窗口不得超过块长上限');
+  });
+
+  check('结果体检：指标对照参考区间 + 每条异常都给参数级建议', () => {
+    const { buildReport, coverage } = require(path.join(ROOT, 'corpus', 'lab-report.cjs'));
+
+    ok(coverage('etcd 写入延迟告警', '写入延迟告警：先看磁盘 IO') > 0.5, '覆盖率应识别中文 bigram 命中');
+    eq(coverage('磁盘', '完全无关的一段文字'), 0, '不相关的块覆盖率应为 0');
+
+    const sec = buildReport({
+      query: '如何处理',
+      top: [{ score: 0.9, sv: 0.7, sk: 2, full: '先看磁盘。再看日志。'.repeat(10), loc: { from: 1, to: 90 } }],
+      answer: { text: '先看磁盘。', rank: 1 }, mode: 'section', ms: 40,
+    });
+    const cover = sec.metrics.find((m) => m.id === 'cover');
+    ok(cover && cover.ref.includes('按节'), '按节模式应放宽问句词覆盖要求');
+    eq(cover.refMin, 0.2, '按节模式的覆盖率下限');
+
+    const good = buildReport({
+      query: 'etcd 写入延迟告警如何处理',
+      top: [
+        { score: 0.92, sv: 0.68, sk: 4.2, full: '## 2. 五分钟分诊\n\netcd 写入延迟告警：先看磁盘 IO，再看 WAL。'.repeat(8), loc: { from: 10, to: 600 } },
+        { score: 0.71, sv: 0.5, sk: 1, full: 'x', loc: { from: 0, to: 10 } },
+      ],
+      answer: { text: '第一步：看磁盘 IO。\n第二步：再看 WAL。', rank: 1 }, mode: 'sentence', ms: 60,
+    });
+    eq(good.verdict.level, 'good', '健康结果不应报异常');
+    eq(good.metrics.length, 10, '体检指标数量（含步骤题答案形态）');
+    eq(new Set(good.metrics.map((m) => m.id)).size, good.metrics.length, '指标 id 应唯一');
+    for (const m of good.metrics) {
+      ok(m.label && m.ref && m.display != null, `${m.id} 缺少展示字段`);
+      ok(m.why && m.fix, `${m.id} 缺少原因或建议`);
+    }
+    const shape = good.metrics.find((m) => m.id === 'shape');
+    ok(shape && shape.status === 'ok', '步骤型问题 + 含步骤答案应判正常');
+    const flat = buildReport({
+      query: 'etcd 写入延迟告警如何处理',
+      top: [{ score: 0.9, sv: 0.68, sk: 2, full: '## 1. 告警含义\n\n写入延迟表示 WAL 超过 100ms。'.repeat(6), loc: { from: 0, to: 200 } }],
+      answer: { text: '写入延迟表示 WAL 超过 100ms。', rank: 1 }, mode: 'section', ms: 30,
+    });
+    eq(flat.metrics.find((m) => m.id === 'shape').status, 'warn', '步骤型问题答成陈述句应提示可能选错小节');
+
+    // 块长按本库均值判定：短小节语料不应被 150 字下限误判
+    const shortPool = buildReport({
+      query: 'etcd 告警',
+      top: [{ score: 0.9, sv: 0.7, sk: 2, full: '## 1. 告警含义\n\n写入延迟表示 WAL 超过 100ms。', loc: { from: 0, to: 40 } }],
+      answer: { text: '写入延迟表示 WAL 超过 100ms。', rank: 1 }, mode: 'sentence', ms: 30,
+      poolLenAvg: 43,
+    });
+    eq(shortPool.metrics.find((m) => m.id === 'chunk').status, 'ok', '短小节语料的命中块不应判异常');
+    ok(shortPool.metrics.find((m) => m.id === 'chunk').ref.includes('库均值'), '块长参考值应带本库均值');
+
+    const bad = buildReport({
+      query: 'etcd 写入延迟告警如何处理',
+      top: [{ score: 0.51, sv: 0.31, sk: 0, full: '无关的一小段。', loc: { from: -1, to: -1 } }],
+      answer: { text: '', rank: 0 }, mode: 'sentence', ms: 900,
+    });
+    eq(bad.verdict.level, 'bad', '低相似度 + 空答案应判异常');
+    ok(bad.verdict.nBad >= 4, `异常项应不少于 4 个，实际 ${bad.verdict.nBad}`);
+    const flagged = bad.metrics.filter((m) => m.status !== 'ok');
+    for (const m of flagged) ok(m.fix.length > 10, `${m.id} 的建议太短，无法指导下一步`);
+
+    const none = buildReport({ query: 'x', top: [], answer: {}, mode: 'sentence', ms: 1 });
+    eq(none.verdict.level, 'bad', '空召回应直接判异常');
   });
 
   console.log(`\n通过 ${pass} 项，失败 ${fails.length} 项`);
