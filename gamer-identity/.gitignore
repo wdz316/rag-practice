@@ -1,0 +1,15 @@
+# dependencies
+node_modules/
+
+# next.js build output
+.next/
+out/
+next-env.d.ts
+
+# logs and local build artefacts
+*.log
+*.tsbuildinfo
+
+# local env
+.env*
+!.env.example
