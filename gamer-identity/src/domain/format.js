@@ -1,23 +1,48 @@
 /**
  * Formatting helpers. All displayed numbers/strings pass through here so that
- * the three themes can never disagree about a value.
+ * the themes and locales can never disagree about a value.
+ *
+ * A locale may change how a number, a date or a unit is written. It may not
+ * change the number itself: `formatNumber(2975, 'zh')` and `formatNumber(2975,
+ * 'en')` both mean 2,975 hours.
  */
 
 const MINUTE = 1;
 
-export function formatNumber(value) {
+/** Locales the UI can be rendered in. Adding one here is not enough: it also
+ * needs a copy pack under src/themes/<theme>/locales/. */
+export const LOCALES = ['en', 'zh'];
+
+export function normalizeLocale(locale) {
+  return LOCALES.includes(locale) ? locale : 'en';
+}
+
+const INTL_TAGS = { en: 'en-US', zh: 'zh-CN' };
+
+/**
+ * "{n} titles" -> "12 titles". An unknown placeholder is left visible instead of
+ * becoming "undefined", so a missing variable shows up as a bug, not as data.
+ */
+export function fill(template, vars = {}) {
+  return String(template).replace(/\{(\w+)\}/g, (whole, key) =>
+    Object.hasOwn(vars, key) ? String(vars[key]) : whole,
+  );
+}
+
+export function formatNumber(value, locale = 'en') {
   if (!Number.isFinite(value)) return '—';
-  return value.toLocaleString('en-US');
+  return value.toLocaleString(INTL_TAGS[normalizeLocale(locale)]);
 }
 
 /** "312 h" / "48 min" — hours is the unit players actually use. */
-export function formatPlaytime(minutes) {
+export function formatPlaytime(minutes, locale = 'en') {
   const m = Number(minutes);
   if (!Number.isFinite(m) || m <= 0) return '—';
-  if (m < 60) return `${Math.round(m)} min`;
+  const zh = normalizeLocale(locale) === 'zh';
+  if (m < 60) return zh ? `${Math.round(m)} 分钟` : `${Math.round(m)} min`;
   const hours = m / 60;
-  if (hours < 10) return `${hours.toFixed(1)} h`;
-  return `${formatNumber(Math.round(hours))} h`;
+  const amount = hours < 10 ? hours.toFixed(1) : formatNumber(Math.round(hours), locale);
+  return zh ? `${amount} 小时` : `${amount} h`;
 }
 
 /** Short form for stat blocks: 1847 -> "1.8k". */
@@ -34,18 +59,28 @@ export function formatPercent(part, total) {
   return Math.round((part / total) * 100);
 }
 
-const DATE_FMT = new Intl.DateTimeFormat('en-GB', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const DATE_FORMATS = {
+  // "27 Nov 2025"
+  en: new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }),
+  // "2025年11月27日"
+  zh: new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }),
+};
 
-export function formatDate(iso) {
+export function formatDate(iso, locale = 'en') {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return DATE_FMT.format(date);
+  return DATE_FORMATS[normalizeLocale(locale)].format(date);
 }
 
 export function initials(name) {

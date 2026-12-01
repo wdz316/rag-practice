@@ -2,13 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-type Props = { label: string; hint?: string };
+type Props = {
+  label: string;
+  hint?: string;
+  shareTitle: string;
+  copied: string;
+  failed: string;
+};
 
 /**
  * Phase 1 shares the profile URL only. Image cards (1:1 / 9:16) arrive in Phase 4,
  * so the button must not promise a card it cannot produce yet.
  */
-export function ShareButton({ label, hint }: Props) {
+export function ShareButton({ label, hint, shareTitle, copied, failed }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -28,7 +34,7 @@ export function ShareButton({ label, hint }: Props) {
     const url = window.location.href;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: 'Gamer Identity', url });
+        await navigator.share({ title: shareTitle, url });
         return;
       } catch {
         /* user cancelled or share unavailable — fall back to clipboard */
@@ -36,11 +42,11 @@ export function ShareButton({ label, hint }: Props) {
     }
     try {
       await navigator.clipboard.writeText(url);
-      showToast('Profile link copied');
+      showToast(copied);
     } catch {
-      showToast('Copy failed — select the URL manually');
+      showToast(failed);
     }
-  }, [showToast]);
+  }, [copied, failed, shareTitle, showToast]);
 
   return (
     <>

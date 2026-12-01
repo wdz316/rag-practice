@@ -187,6 +187,40 @@ button {
   flex: none;
 }
 
+/* Language is a two-state link pair, not a dropdown: one click, no menu. */
+.gi-lang {
+  display: inline-flex;
+  align-items: stretch;
+  height: 26px;
+  border: 1px solid var(--line);
+  background: rgba(10, 14, 30, 0.6);
+}
+
+.gi-lang a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  text-decoration: none;
+  transition: color 180ms ease, background 180ms ease;
+}
+
+.gi-lang a + a {
+  border-left: 1px solid var(--line);
+}
+
+.gi-lang a:hover {
+  color: var(--ink);
+}
+
+.gi-lang a.is-on {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
 .gi-chip {
   display: inline-flex;
   align-items: center;
@@ -1463,6 +1497,15 @@ button {
   }
 
   .gi-brand-sub {
+    display: none;
+  }
+
+  /*
+   * The language switch added a third item to the header. At 390px the wordmark
+   * collided with it, so the phone keeps the logo only; the hero still carries
+   * the name, and the link keeps its accessible label.
+   */
+  .gi-brand-text {
     display: none;
   }
 

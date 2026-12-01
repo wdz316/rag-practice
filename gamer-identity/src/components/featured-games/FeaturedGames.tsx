@@ -1,4 +1,4 @@
-import { formatNumber, formatPercent, formatPlaytime } from '@/domain/format';
+import { fill, formatNumber, formatPercent, formatPlaytime } from '@/domain/format';
 import type { GameRecord, Player, Theme } from '@/types/player';
 
 type Props = { player: Player; theme: Theme; limit?: number };
@@ -9,6 +9,7 @@ type Props = { player: Player; theme: Theme; limit?: number };
  * labelled placeholder instead of a stand-in image.
  */
 export function FeaturedGames({ player, theme, limit = 4 }: Props) {
+  const { copy } = theme;
   const featured: GameRecord[] = [...player.games]
     .filter((game) => (game.playtimeMinutes ?? 0) > 0 && game.availability === 'public')
     .sort((a, b) => b.playtimeMinutes - a.playtimeMinutes)
@@ -18,23 +19,23 @@ export function FeaturedGames({ player, theme, limit = 4 }: Props) {
     <section className="gi-section" aria-labelledby="gi-games-title">
       <div className="gi-section-head">
         <div>
-          <div className="gi-section-eyebrow">{theme.copy.featuredKicker}</div>
+          <div className="gi-section-eyebrow">{copy.featuredKicker}</div>
           <h2 className="gi-section-title" id="gi-games-title">
-            {theme.copy.featuredTitle}
+            {copy.featuredTitle}
           </h2>
         </div>
         <div className="gi-section-meta">
           <span className="gi-chip">
             <i className="gi-chip-dot" aria-hidden="true" />
-            top {featured.length} by playtime
+            {fill(copy.featuredTop, { n: featured.length })}
           </span>
         </div>
       </div>
 
       {featured.length === 0 ? (
         <div className="gi-empty">
-          <strong>No games</strong>
-          <span>{theme.copy.emptyGames}</span>
+          <strong>{copy.noGamesTitle}</strong>
+          <span>{copy.emptyGames}</span>
         </div>
       ) : (
         <div className="gi-games">
@@ -48,28 +49,31 @@ export function FeaturedGames({ player, theme, limit = 4 }: Props) {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={game.coverUrl}
-                      alt={`${game.name} cover art`}
+                      alt={fill(copy.coverAlt, { name: game.name })}
                       width={460}
                       height={215}
                       loading={index === 0 ? 'eager' : 'lazy'}
                     />
                   ) : (
                     <div className="gi-game-cover-empty">
-                      <span>Cover unavailable</span>
-                      <span>app {game.appId}</span>
+                      <span>{copy.coverUnavailable}</span>
+                      <span>{fill(copy.coverAppId, { id: game.appId })}</span>
                     </div>
                   )}
                 </div>
                 <div className="gi-game-body">
                   <h3 className="gi-game-name">{game.name}</h3>
                   <div className="gi-game-meta">
-                    <span className="gi-game-hours">{formatPlaytime(game.playtimeMinutes)}</span>
+                    <span className="gi-game-hours">
+                      {formatPlaytime(game.playtimeMinutes, theme.locale)}
+                    </span>
                     <span className="gi-game-ach">
                       {percent != null
-                        ? `${formatNumber(game.achievementsUnlocked ?? 0)}/${formatNumber(
+                        ? `${formatNumber(game.achievementsUnlocked ?? 0, theme.locale)}/${formatNumber(
                             game.achievementsTotal ?? 0,
+                            theme.locale,
                           )} · ${percent}%`
-                        : 'no achievement data'}
+                        : copy.noAchievementData}
                     </span>
                   </div>
                   {percent != null && (

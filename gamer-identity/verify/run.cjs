@@ -124,8 +124,11 @@ async function main() {
     assert.ok(privateLib.dataGaps.includes('library_private'));
     for (const dim of DIMENSIONS) assert.equal(privateLib.scores[dim].score, null);
   });
-  check('insufficient dimensions carry a reason string', () => {
-    assert.match(sparse.scores.STRATEGY.rationale, /Not enough signal/i);
+  check('insufficient dimensions carry a structured reason', () => {
+    assert.equal(sparse.scores.STRATEGY.rationale.kind, 'insufficient');
+    assert.equal(privateLib.scores.STRATEGY.rationale.kind, 'private');
+    assert.equal(flagship.scores.STRATEGY.rationale.kind, 'scored');
+    assert.ok(flagship.scores.STRATEGY.rationale.games > 0);
   });
 
   console.log('\n[3] No fabricated rankings or percentiles');
@@ -169,8 +172,8 @@ async function main() {
     }
   });
   check('page renders the mock badge', () => {
-    const page = read('src/app/page.tsx');
-    assert.match(page, /gi-chip--mock/);
+    assert.match(read('src/components/ProfileView.tsx'), /gi-chip--mock/);
+    assert.match(read('src/components/ProfileView.tsx'), /copy\.mockBadge/);
   });
   check('game covers point at the Steam CDN, never generated art', () => {
     const covers = MOCK_PLAYERS.flagship.games.filter((g) => g.coverUrl);
@@ -182,7 +185,13 @@ async function main() {
   check('games with no cover are handled, not faked', () => {
     const missing = MOCK_PLAYERS.mixed.games.filter((g) => g.coverUrl === null);
     assert.ok(missing.length > 0, 'mixed fixture should contain a coverless game');
-    assert.match(read('src/components/featured-games/FeaturedGames.tsx'), /Cover unavailable/);
+    assert.match(read('src/components/featured-games/FeaturedGames.tsx'), /copy\.coverUnavailable/);
+    assert.ok(THEMES['cyber-neon'].copy.coverUnavailable.length > 0);
+  });
+  check('importer refuses a non-public profile instead of reading it', () => {
+    const importer = read('scripts/steam-live.mjs');
+    assert.match(importer, /privacyState !== 'public'/);
+    assert.match(importer, /Profile is not public/);
   });
 
   console.log('\n[5] Themes change presentation only');
@@ -288,6 +297,137 @@ async function main() {
     for (const file of walk('src/domain')) {
       assert.ok(!/from 'react'|components\//.test(read(file)), `${file} couples to the UI`);
     }
+  });
+
+  console.log('\n[9] Locales change wording only');
+
+  const { getTheme, LOCALES, resolveLocale } = await import('../src/themes/registry.js');
+  const { formatDate, formatNumber } = await import('../src/domain/format.js');
+  const enTheme = getTheme('cyber-neon', 'en');
+  const zhTheme = getTheme('cyber-neon', 'zh');
+
+  function leafKeys(value, prefix = '', out = {}) {
+    for (const [key, entry] of Object.entries(value)) {
+      const path = prefix ? `${prefix}.${key}` : key;
+      if (entry && typeof entry === 'object') leafKeys(entry, path, out);
+      else out[path] = entry;
+    }
+    return out;
+  }
+
+  function placeholders(text) {
+    return [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+  }
+
+  const enCopy = leafKeys(enTheme.copy);
+  const zhCopy = leafKeys(zhTheme.copy);
+
+  check('zh copy has exactly the same key set as en', () => {
+    assert.deepEqual(Object.keys(zhCopy).sort(), Object.keys(enCopy).sort());
+  });
+  check('no empty or non-string translations', () => {
+    for (const [key, value] of Object.entries(zhCopy)) {
+      assert.equal(typeof value, 'string', `${key} is not a string`);
+      // A join separator is punctuation by design (Chinese needs none between
+      // sentences), so it is the one kind of key allowed to be empty.
+      if (key.endsWith('Join')) continue;
+      assert.ok(value.trim().length > 0, `${key} is empty`);
+    }
+  });
+  check('every {placeholder} survives translation', () => {
+    for (const [key, value] of Object.entries(enCopy)) {
+      assert.deepEqual(placeholders(zhCopy[key]), placeholders(value), `${key} placeholders differ`);
+    }
+  });
+  check('long English copy was actually translated', () => {
+    const productNames = new Set(['brand', 'shareTitle']);
+    const untouched = Object.keys(enCopy).filter(
+      (key) =>
+        !productNames.has(key) &&
+        enCopy[key] === zhCopy[key] &&
+        String(enCopy[key]).length > 12,
+    );
+    assert.deepEqual(untouched, [], `still English: ${untouched.join(', ')}`);
+  });
+  check('every locale maps every player type and dimension', () => {
+    for (const locale of LOCALES) {
+      const theme = getTheme('cyber-neon', locale);
+      for (const typeId of Object.keys(PLAYER_TYPES)) {
+        assert.ok(theme.playerTypes[typeId], `${locale} is missing type ${typeId}`);
+        assert.ok(theme.playerTypes[typeId].name.trim().length > 0, `${locale} ${typeId} has no name`);
+        assert.ok(
+          theme.playerTypes[typeId].tagline.trim().length > 0,
+          `${locale} ${typeId} has no tagline`,
+        );
+      }
+      for (const dim of DIMENSIONS) {
+        assert.ok(theme.dimensionLabels[dim], `${locale} is missing the ${dim} label`);
+      }
+    }
+  });
+  check('zh type names are translated, not reused', () => {
+    const reused = Object.keys(PLAYER_TYPES).filter(
+      (id) => zhTheme.playerTypes[id].name === enTheme.playerTypes[id].name,
+    );
+    assert.deepEqual(reused, []);
+  });
+  check('a locale cannot change a score, a type or the fingerprint', () => {
+    const base = computeProfile(MOCK_PLAYERS.flagship);
+    const baseline = DIMENSIONS.map((d) => base.scores[d].score);
+    for (const locale of LOCALES) {
+      const themed = getTheme('cyber-neon', locale);
+      assert.equal(formatNumber(2975, themed.locale), '2,975');
+      const profile = computeProfile(MOCK_PLAYERS.flagship);
+      assert.equal(profile.fingerprint, base.fingerprint);
+      assert.equal(profile.playerTypeId, base.playerTypeId);
+      assert.deepEqual(
+        DIMENSIONS.map((d) => profile.scores[d].score),
+        baseline,
+      );
+    }
+  });
+  check('zh keeps the honesty disclaimers', () => {
+    assert.match(zhTheme.copy.evidenceNote, /不是心理学/);
+    assert.match(zhTheme.copy.liveNote, /公开/);
+    assert.match(zhTheme.copy.footerDisclaimer, /排名|百分位/);
+    assert.ok(!/percentile/i.test(zhTheme.copy.footerDisclaimer));
+    assert.match(zhTheme.copy.insufficientValue, /数据不足/);
+  });
+  check('an unknown locale falls back to English', () => {
+    assert.equal(resolveLocale('fr'), 'en');
+    assert.equal(getTheme('cyber-neon', 'fr').locale, 'en');
+  });
+  check('dates and numbers format per locale, same value', () => {
+    assert.equal(formatDate('2025-11-27', 'zh'), '2025年11月27日');
+    assert.equal(formatDate('2025-11-27', 'en'), '27 Nov 2025');
+    assert.equal(formatNumber(2975, 'zh'), formatNumber(2975, 'en'));
+  });
+  check('UI copy lives in the theme, not in components', () => {
+    const banned = [
+      /'Cover unavailable'/,
+      />\s*No games\s*</,
+      />\s*Recent activity\s*</,
+      /'Profile link copied'/,
+      />\s*LVL\s*</,
+    ];
+    for (const file of walk('src/components')) {
+      const text = read(file);
+      for (const pattern of banned) {
+        assert.ok(!pattern.test(text), `${file} hardcodes ${pattern}`);
+      }
+    }
+  });
+  check('language switch keeps the player parameter', () => {
+    const view = read('src/components/ProfileView.tsx');
+    assert.match(view, /hrefFor\('zh'\)/);
+    assert.match(view, /query\.set\('player'/);
+    assert.match(view, /lang === 'zh' \? '\/zh' : '\/'/);
+  });
+  check('each locale route declares its own <html lang>', () => {
+    assert.match(read('src/components/RootShell.tsx'), /zh-CN/);
+    assert.match(read('src/app/(en)/layout.tsx'), /locale="en"/);
+    assert.match(read('src/app/(zh)/layout.tsx'), /locale="zh"/);
+    assert.match(read('src/app/(zh)/zh/page.tsx'), /locale="zh"/);
   });
 
   const failed = results.filter((r) => !r.ok);

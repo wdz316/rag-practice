@@ -1,17 +1,16 @@
-import type { Metadata } from 'next';
-import './globals.css';
+import type { ReactNode } from 'react';
 import { getTheme, themeStyle } from '@/themes/registry';
+import type { Locale } from '@/types/player';
 
-export const metadata: Metadata = {
-  title: 'Gamer Identity — Player Profile',
-  description:
-    'A Steam player profile prototype: six-dimension play DNA, featured games and a shareable identity. Phase 1 uses mock data.',
-};
+/**
+ * Both languages need a root layout (to set <html lang> correctly), so the
+ * shell markup lives here and each route group renders it with its own locale.
+ */
+export function RootShell({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const theme = getTheme(undefined, locale);
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = getTheme();
   return (
-    <html lang="en">
+    <html lang={locale === 'zh' ? 'zh-CN' : 'en'}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -19,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
         />
-        <meta name="theme-color" content="#04060f" />
+        <meta name="theme-color" content={theme.tokens['--bg']} />
       </head>
       <body style={themeStyle(theme) as React.CSSProperties}>{children}</body>
     </html>

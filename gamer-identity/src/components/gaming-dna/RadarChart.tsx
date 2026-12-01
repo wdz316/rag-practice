@@ -1,4 +1,15 @@
+import { fill } from '@/domain/format';
 import type { DimensionScore, DimensionId } from '@/types/player';
+
+type RadarCopy = {
+  scoredFull: string;
+  scoredPartial: string;
+  missing: string;
+  missingJoin: string;
+  listJoin: string;
+  none: string;
+  na: string;
+};
 
 type Props = {
   scores: Record<DimensionId, DimensionScore>;
@@ -9,6 +20,9 @@ type Props = {
   strokeWidth?: number;
   fillOpacity?: number;
   idPrefix?: string;
+  /** Locale-specific axis wording; falls back to the domain's English label. */
+  labels: Partial<Record<DimensionId, string>>;
+  copy: RadarCopy;
 };
 
 const RINGS = [0.25, 0.5, 0.75, 1];
@@ -25,6 +39,8 @@ export function RadarChart({
   strokeWidth = 1.5,
   fillOpacity = 0.22,
   idPrefix = 'radar',
+  labels,
+  copy,
 }: Props) {
   // The viewBox is wider than it is tall because labels sit outside the outer
   // ring; a 400x400 box clipped long labels such as COMPETITION on phone widths.
@@ -54,6 +70,20 @@ export function RadarChart({
 
   const scoredVertices = vertices.filter((v) => v.scored);
   const polygon = scoredVertices.map((v) => `${v.x.toFixed(1)},${v.y.toFixed(1)}`).join(' ');
+  const labelOf = (v: (typeof vertices)[number]) => labels[v.dim] ?? v.entry?.label ?? v.dim;
+
+  const missing = vertices
+    .filter((v) => !v.scored)
+    .map((v) => fill(copy.missing, { name: labelOf(v) }));
+  const scoredList = scoredVertices
+    .map((v) => `${labelOf(v)} ${v.entry?.score}`)
+    .join(copy.listJoin);
+  const ariaLabel =
+    scoredVertices.length === 0
+      ? copy.none
+      : missing.length === 0
+        ? fill(copy.scoredFull, { list: scoredList })
+        : fill(copy.scoredPartial, { list: scoredList, missing: missing.join(copy.missingJoin) });
 
   return (
     <svg
@@ -62,16 +92,7 @@ export function RadarChart({
       width={size}
       height={Math.round((size * vbHeight) / vbWidth)}
       role="img"
-      aria-label={
-        scoredVertices.length > 0
-          ? `Six-dimension player profile: ${scoredVertices
-              .map((v) => `${v.entry?.label} ${v.entry?.score}`)
-              .join(', ')}.${vertices
-              .filter((v) => !v.scored)
-              .map((v) => ` ${v.entry?.label} has insufficient data.`)
-              .join(' ')}`
-          : 'No dimensions could be scored from the available data.'
-      }
+      aria-label={ariaLabel}
       style={{ width: '100%', height: 'auto', maxWidth: size }}
     >
       <defs>
@@ -185,7 +206,7 @@ export function RadarChart({
                 fontSize="12"
                 letterSpacing="1.4"
               >
-                {(v.entry?.label ?? v.dim).toUpperCase()}
+                {(labelOf(v)).toUpperCase()}
               </text>
               <text
                 x={lx}
@@ -195,7 +216,7 @@ export function RadarChart({
                 fontFamily="var(--font-mono)"
                 fontSize="11.5"
               >
-                {v.scored ? v.entry?.score : 'N/A'}
+                {v.scored ? v.entry?.score : copy.na}
               </text>
             </g>
           );

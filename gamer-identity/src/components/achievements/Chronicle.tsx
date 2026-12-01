@@ -1,4 +1,4 @@
-import { formatDate, formatPlaytime } from '@/domain/format';
+import { fill, formatDate, formatPlaytime } from '@/domain/format';
 import type { Player, Theme } from '@/types/player';
 
 type Props = { player: Player; theme: Theme };
@@ -8,6 +8,8 @@ type Props = { player: Player; theme: Theme };
  * last-played stamps). Nothing is invented to make the timeline look fuller.
  */
 export function Chronicle({ player, theme }: Props) {
+  const { copy } = theme;
+  const locale = theme.locale;
   const achievements = [...player.achievements]
     .filter((a) => a.unlockedAt)
     .sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt))
@@ -27,9 +29,9 @@ export function Chronicle({ player, theme }: Props) {
     <section className="gi-section" aria-labelledby="gi-chronicle-title">
       <div className="gi-section-head">
         <div>
-          <div className="gi-section-eyebrow">{theme.copy.chronicleKicker}</div>
+          <div className="gi-section-eyebrow">{copy.chronicleKicker}</div>
           <h2 className="gi-section-title" id="gi-chronicle-title">
-            {theme.copy.chronicleTitle}
+            {copy.chronicleTitle}
           </h2>
         </div>
       </div>
@@ -37,14 +39,12 @@ export function Chronicle({ player, theme }: Props) {
       <div className="gi-chronicle">
         <div>
           <h3 className="gi-col-title">
-            <span>◆</span> Representative achievements
+            <span>◆</span> {copy.achievementsColumn}
           </h3>
           {achievements.length === 0 ? (
             <div className="gi-empty">
-              <strong>{titlesMissing ? 'No achievement titles' : 'No achievements'}</strong>
-              <span>
-                {titlesMissing ? theme.copy.emptyAchievementTitles : theme.copy.emptyAchievements}
-              </span>
+              <strong>{titlesMissing ? copy.noAchievementTitles : copy.noAchievementsTitle}</strong>
+              <span>{titlesMissing ? copy.emptyAchievementTitles : copy.emptyAchievements}</span>
             </div>
           ) : (
             <ul className="gi-ach-list">
@@ -57,7 +57,7 @@ export function Chronicle({ player, theme }: Props) {
                     <span className="gi-ach-game">{achievement.gameName}</span>
                   </span>
                   <time className="gi-ach-date" dateTime={achievement.unlockedAt}>
-                    {formatDate(achievement.unlockedAt) ?? '—'}
+                    {formatDate(achievement.unlockedAt, locale) ?? '—'}
                   </time>
                 </li>
               ))}
@@ -67,12 +67,12 @@ export function Chronicle({ player, theme }: Props) {
 
         <div>
           <h3 className="gi-col-title">
-            <span>◈</span> Recent activity
+            <span>◈</span> {copy.activityColumn}
           </h3>
           {recent.length === 0 ? (
             <div className="gi-empty">
-              <strong>No activity</strong>
-              <span>{theme.copy.emptyChronicle}</span>
+              <strong>{copy.noActivity}</strong>
+              <span>{copy.emptyChronicle}</span>
             </div>
           ) : (
             <ol className="gi-rail">
@@ -81,16 +81,20 @@ export function Chronicle({ player, theme }: Props) {
                   <div className="gi-rail-game">
                     <span>{game.name}</span>
                     <time dateTime={game.lastPlayedAt ?? undefined}>
-                      {formatDate(game.lastPlayedAt) ?? '—'}
+                      {formatDate(game.lastPlayedAt, locale) ?? '—'}
                     </time>
                   </div>
                   <div className="gi-rail-meta">
-                    {formatPlaytime(game.playtimeMinutes)} total
+                    {fill(copy.playtimeTotal, {
+                      time: formatPlaytime(game.playtimeMinutes, locale),
+                    })}
                     {game.playtimeTwoWeeksKnown === false
                       ? ''
                       : game.playtimeTwoWeeksMinutes > 0
-                        ? ` · ${formatPlaytime(game.playtimeTwoWeeksMinutes)} in the last two weeks`
-                        : ' · not played in the last two weeks'}
+                        ? fill(copy.playtimeRecent, {
+                            time: formatPlaytime(game.playtimeTwoWeeksMinutes, locale),
+                          })
+                        : copy.playtimeNoRecent}
                   </div>
                 </li>
               ))}
@@ -101,7 +105,7 @@ export function Chronicle({ player, theme }: Props) {
             <div className="gi-badges">
               {player.badges.map((badge) => (
                 <span className="gi-badge" key={badge.id}>
-                  {badge.name} <b>LVL {badge.level}</b>
+                  {badge.name} <b>{fill(copy.badgeLevel, { n: badge.level })}</b>
                 </span>
               ))}
             </div>

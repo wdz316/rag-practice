@@ -25,7 +25,8 @@ export interface EvidenceItem {
 export interface StructuralSignal {
   key: string;
   value: number;
-  detail: string;
+  /** Numbers behind the sentence; the sentence itself is theme copy. */
+  facts: Record<string, number>;
 }
 
 export interface DimensionScore {
@@ -40,7 +41,15 @@ export interface DimensionScore {
   contributingGames: number;
   evidence: EvidenceItem[];
   structural: StructuralSignal | null;
-  rationale: string;
+  /** Facts behind the score. The sentence around them belongs to the theme. */
+  rationale: RationaleFacts;
+}
+
+export interface RationaleFacts {
+  kind: 'scored' | 'insufficient' | 'private';
+  games: number;
+  hours: number;
+  sharePercent: number;
 }
 
 export interface PlayerType {
@@ -64,7 +73,6 @@ export interface Profile {
     multiplayerHours: number;
     distinctTags: number;
   };
-  summarySentence: string;
   fingerprint: string;
 }
 
@@ -133,10 +141,14 @@ export interface PlayerTypeCopy {
 
 export type ResolvedType = PlayerTypeCopy & { id: string };
 
+export type Locale = 'en' | 'zh';
+
 export interface Theme {
   id: string;
   name: string;
   status: 'ready' | 'planned';
+  /** Locale this copy pack writes in. Resolved by the registry, never by the domain. */
+  locale: Locale;
   tokens: Record<string, string>;
   typography: {
     displayWeight: number;
@@ -151,9 +163,12 @@ export interface Theme {
     fillOpacity: number;
   };
   motion: { duration: string; easing: string; intensity: string };
+  /** Dimension wording, so the domain can stay language-free. */
+  dimensionLabels: Record<DimensionId, string>;
   copy: {
     brand: string;
     brandSub: string;
+    homeLabel: string;
     identityKicker: string;
     statsKicker: string;
     dnaKicker: string;
@@ -165,6 +180,9 @@ export interface Theme {
     chronicleTitle: string;
     shareCta: string;
     shareHint: string;
+    shareTitle: string;
+    shareCopied: string;
+    shareCopyFailed: string;
     confidence: Record<'high' | 'medium' | 'low' | 'insufficient', string>;
     insufficientValue: string;
     insufficientBody: string;
@@ -181,6 +199,81 @@ export interface Theme {
     emptyAchievements: string;
     emptyChronicle: string;
     statLabels: { playtime: string; games: string; achievements: string };
+    languageLabel: string;
+    langEnglish: string;
+    langChinese: string;
+    dimensionScoredChip: string;
+    signalChip: string;
+    noSignalChip: string;
+    dnaCaptionNone: string;
+    dnaCaptionPartial: string;
+    dnaCaptionAll: string;
+    confidenceLabel: string;
+    evidenceSummaryScored: string;
+    evidenceSummaryEmpty: string;
+    evidenceHours: string;
+    noContributingTitles: string;
+    rationaleScored: string;
+    rationaleInsufficient: string;
+    rationalePrivate: string;
+    structuralAchievement: string;
+    structuralBreadth: string;
+    structuralRecentCompetitive: string;
+    structuralMultiplayer: string;
+    gapLabels: {
+      libraryPrivate: string;
+      achievementsUnavailable: string;
+      avatarMissing: string;
+      steamLevelUnavailable: string;
+      dimensionsUnscored: string;
+    };
+    statHoursUnit: string;
+    statOwnedUnit: string;
+    statUnlockedUnit: string;
+    statInsufficientValue: string;
+    statAcrossTitles: string;
+    statAcrossOneTitle: string;
+    statNoPlaytime: string;
+    statPrivateSub: string;
+    statPlayedSub: string;
+    statAchievementsSub: string;
+    statAchievementsOneTitle: string;
+    statNoAchievementsSub: string;
+    statsFoot: string;
+    statsFootNoAchievements: string;
+    statsFootNoPlaytime: string;
+    statsFootNothing: string;
+    statsAria: string;
+    noPublicPlaytimeAria: string;
+    featuredTop: string;
+    noGamesTitle: string;
+    coverUnavailable: string;
+    coverAppId: string;
+    noAchievementData: string;
+    coverAlt: string;
+    achievementsColumn: string;
+    activityColumn: string;
+    noAchievementTitles: string;
+    noAchievementsTitle: string;
+    noActivity: string;
+    playtimeTotal: string;
+    playtimeRecent: string;
+    playtimeNoRecent: string;
+    heroAnalyzed: string;
+    heroNoData: string;
+    signatureTitle: string;
+    signatureProfile: string;
+    signatureNA: string;
+    signatureAria: string;
+    avatarAlt: string;
+    avatarMissingAlt: string;
+    levelLabel: string;
+    badgeLevel: string;
+    footerImported: string;
+    footerDisclaimer: string;
+    footerMockTail: string;
+    footerMark: string;
+    radar: { scoredFull: string; scoredPartial: string; missing: string; missingJoin: string; listJoin: string; none: string; na: string };
   };
   playerTypes: Record<string, PlayerTypeCopy>;
 }

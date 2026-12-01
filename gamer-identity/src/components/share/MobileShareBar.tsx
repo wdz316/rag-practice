@@ -14,7 +14,12 @@ export function MobileShareBar({ name, type, theme }: Props) {
         <div className="gi-mobilebar-name">{name}</div>
         <div className="gi-mobilebar-type">{type?.name ?? theme.copy.insufficientValue}</div>
       </div>
-      <ShareButton label={theme.copy.shareCta} />
+      <ShareButton
+        label={theme.copy.shareCta}
+        shareTitle={theme.copy.shareTitle}
+        copied={theme.copy.shareCopied}
+        failed={theme.copy.shareCopyFailed}
+      />
     </div>
   );
 }

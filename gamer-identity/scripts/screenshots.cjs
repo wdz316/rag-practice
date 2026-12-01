@@ -18,10 +18,13 @@ const BASE = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'http://1
 /**
  * --live captures the real-account fixture instead of the mock ones, into a
  * separate gitignored folder: those screenshots contain a real nickname, avatar
- * and play history.
+ * and play history. --zh captures the Chinese routes (/, /zh).
  */
 const LIVE = process.argv.includes('--live');
+const ZH = process.argv.includes('--zh');
 const OUT = path.resolve(__dirname, '..', 'docs', LIVE ? 'live-screenshots' : 'screenshots');
+const TAG = ZH ? 'zh-' : '';
+const ROOT = ZH ? '/zh' : '/';
 
 const STATES = LIVE
   ? [{ name: 'live', query: '?player=live' }]
@@ -68,20 +71,23 @@ async function main() {
   });
 
   for (const state of STATES) {
-    const url = `${BASE}/${state.query}`;
+    const url = `${BASE}${ROOT}${state.query}`;
 
     const dpage = await desktop.newPage();
     await dpage.goto(url, { waitUntil: 'domcontentloaded' });
     await settle(dpage);
-    await dpage.screenshot({ path: path.join(OUT, `desktop-${state.name}.png`) });
+    await dpage.screenshot({ path: path.join(OUT, `${TAG}desktop-${state.name}.png`) });
     await dpage.addStyleTag({ content: UNSTICK });
-    await dpage.screenshot({ path: path.join(OUT, `desktop-${state.name}-full.png`), fullPage: true });
+    await dpage.screenshot({
+      path: path.join(OUT, `${TAG}desktop-${state.name}-full.png`),
+      fullPage: true,
+    });
     await dpage.close();
 
     const mpage = await mobile.newPage();
     await mpage.goto(url, { waitUntil: 'domcontentloaded' });
     await settle(mpage);
-    await mpage.screenshot({ path: path.join(OUT, `mobile-${state.name}.png`) });
+    await mpage.screenshot({ path: path.join(OUT, `${TAG}mobile-${state.name}.png`) });
     // second phone screen: the DNA module, reached by scrolling
     await mpage.evaluate(() => {
       const dna = document.querySelector('#gi-dna-title');
@@ -89,9 +95,12 @@ async function main() {
       window.scrollBy(0, -70);
     });
     await mpage.waitForTimeout(400);
-    await mpage.screenshot({ path: path.join(OUT, `mobile-${state.name}-dna.png`) });
+    await mpage.screenshot({ path: path.join(OUT, `${TAG}mobile-${state.name}-dna.png`) });
     await mpage.addStyleTag({ content: UNSTICK });
-    await mpage.screenshot({ path: path.join(OUT, `mobile-${state.name}-full.png`), fullPage: true });
+    await mpage.screenshot({
+      path: path.join(OUT, `${TAG}mobile-${state.name}-full.png`),
+      fullPage: true,
+    });
     await mpage.close();
   }
 

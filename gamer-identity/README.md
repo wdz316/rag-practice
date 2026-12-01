@@ -2,7 +2,8 @@
 
 A runnable **player homepage** for Gamer Identity (GI): a six-dimension play
 profile built from Steam-shaped player data, a featured-games shelf, a dated
-chronicle, and a shareable identity — currently in the **Cyber Neon** theme.
+chronicle, and a shareable identity — currently in the **Cyber Neon** theme,
+in English (`/`) and Chinese (`/zh`).
 
 > **Phase 1 scope.** Mock data only, one complete visual theme, desktop + mobile
 > layouts, deterministic profile scoring, share-link action. Kawaii World, Dark
@@ -25,8 +26,10 @@ Other scripts:
 npm run build        # production build (also the compile gate)
 npm start            # serve the production build on :3210
 npm run typecheck    # tsc --noEmit
-npm run verify       # 32 domain/data checks, no build step needed
-node scripts/screenshots.cjs   # re-capture docs/screenshots (needs the app running)
+npm run verify       # 48 domain/data/locale checks, no build step needed
+node scripts/screenshots.cjs        # re-capture docs/screenshots (app must be running)
+node scripts/screenshots.cjs --zh   # Chinese routes, files prefixed zh-
+node scripts/screenshots.cjs --live # real account -> gitignored docs/live-screenshots/
 ```
 
 Requires Node 20+. No database, no backend, no environment variables in Phase 1.
@@ -62,6 +65,30 @@ asserted:
 
 ---
 
+## Languages
+
+Two routes: English at `/`, Chinese at `/zh`. Language is a route rather than a
+query parameter, so each one sends its own `<html lang>` and a screen reader
+reads Chinese as Chinese instead of as English.
+
+- Every user-visible string — headings, chips, empty states, aria labels, the 16
+  player-type names, the six dimension labels — lives in the theme:
+  `src/themes/cyber-neon/theme.js` (English) and `locales/zh.js` (Chinese).
+  Components hardcode no copy.
+- The gate asserts the two copy packs have identical key sets, identical
+  `{placeholder}` sets and no untranslated long strings, so a missing translation
+  fails the build instead of silently falling back to English.
+- Numbers and dates format per locale: `2,975` / `2,975 小时`,
+  `27 Nov 2025` / `2025年11月27日`. The value never changes with the language.
+- The switch keeps the player parameter: `/?player=live` ↔ `/zh?player=live`.
+- A locale cannot change a score, a type, a fingerprint or a game. The gate
+  builds the profile under both locales and compares.
+- Steam tags stay in Steam's English keys (`online-co-op`, `soulslike`). They are
+  store metadata attached to a game, not interface copy; translating them would
+  mean inventing a mapping Valve did not give us.
+
+---
+
 ## Testing against a real account
 
 `?player=live` renders a real Steam library instead of a fixture. Two importers,
@@ -86,6 +113,30 @@ achievement counts, last-played dates (parsed from Steam's localised
 public store page. What is missing is listed on the page instead of guessed —
 the browser export has no Steam level, no recent two-week playtime and no
 achievement titles, and the UI says so.
+
+### Whose profile is it? Public vs friends-only
+
+Reading another player's page is limited to what they chose to publish. A
+keyless check answers the only question that matters before importing:
+
+```bash
+curl "https://steamcommunity.com/profiles/<steamid64>/?xml=1"
+# <privacyState>public</privacyState> | friendsonly | private
+```
+
+`?xml=1` returns nickname and avatar even for a friends-only profile, but the
+library needs **Game details = Public**. The importer refuses anything else:
+
+```text
+$ node scripts/steam-live.mjs 76561198081646021
+profile   : 已断痕 (76561198081646021) — friendsonly
+✗ Profile is not public. Set Profile > Privacy > My profile = Public.
+```
+
+That refusal is deliberate, not a missing feature. A library a friend can see is
+not consent to build a profile page out of it — and every screenshot would carry
+that person's name and play history. Read the public XML to confirm the setting;
+only import an account that is public, or one whose owner has explicitly agreed.
 
 ### What a real library exposed
 
@@ -220,7 +271,7 @@ control. No component rewrites, no duplicated business logic.
 npm run verify
 ```
 
-32 checks, grouped:
+48 checks, grouped:
 
 1. **Determinism & rules** — same input → same fingerprint; scores are integers in
    0–100; adding competitive hours raises Competition.
@@ -228,12 +279,15 @@ npm run verify
 3. **No fabricated rankings** — no percentile/global-rank wording in `src/`.
 4. **Mock labelling & real covers** — every fixture is `source: 'mock'`; covers
    must be Steam CDN URLs; a coverless game is handled, not faked.
-5. **Theme safety** — every theme maps all 15 type ids and can never change the
+5. **Theme safety** — every theme maps all 16 type ids and can never change the
    profile fingerprint.
 6. **Stats consistency** — headline totals equal the sum of the games they come from.
 7. **Pressure tests** — CJK/long titles, missing avatar, unscored dimension, private library.
 8. **No hidden model calls** — the domain layer has no randomness, network calls,
    model imports or UI coupling.
+9. **Locales** — identical copy key sets and `{placeholder}` sets, translated type
+   names, honesty disclaimers preserved, no hardcoded UI copy in components, and a
+   locale cannot change a score, a type or a fingerprint.
 
 Additional gates used before delivery: `npm run typecheck`, `npm run build`,
 and the acceptance screenshots.
@@ -248,6 +302,7 @@ and the acceptance screenshots.
 - `desktop-flagship.png`, `desktop-flagship-full.png`
 - `mobile-flagship.png`, `mobile-flagship-dna.png`, `mobile-flagship-full.png`
 - the same set for `mixed-cjk`, `sparse`, `private`
+- the same set again for the Chinese routes, prefixed `zh-`
 
 ---
 

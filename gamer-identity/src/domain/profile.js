@@ -255,7 +255,12 @@ export function computeProfile(player, options = {}) {
     structural.ACHIEVEMENT = {
       key: 'achievement_completion',
       value: completionRatio,
-      detail: `${achievementsUnlocked}/${achievementsTotal} achievements unlocked across ${gamesWithAchievements} titles (${Math.round(completionRatio * 100)}%).`,
+      facts: {
+        unlocked: achievementsUnlocked,
+        total: achievementsTotal,
+        games: gamesWithAchievements,
+        percent: Math.round(completionRatio * 100),
+      },
     };
   }
 
@@ -265,7 +270,7 @@ export function computeProfile(player, options = {}) {
     structural.EXPLORATION = {
       key: 'library_breadth',
       value: breadth,
-      detail: `${seenTags.size} distinct genre tags across the visible library.`,
+      facts: { tags: seenTags.size },
     };
   }
 
@@ -276,7 +281,7 @@ export function computeProfile(player, options = {}) {
       structural.COMPETITION = {
         key: 'recent_competitive_share',
         value: recentShare,
-        detail: `${Math.round(recentShare * 100)}% of the last two weeks went to competitive titles.`,
+        facts: { percent: Math.round(recentShare * 100) },
       };
     }
   }
@@ -287,7 +292,7 @@ export function computeProfile(player, options = {}) {
     structural.SOCIAL = {
       key: 'multiplayer_share',
       value: share,
-      detail: `${Math.round(share * 100)}% of visible playtime is in co-op or multiplayer titles.`,
+      facts: { percent: Math.round(share * 100) },
     };
   }
 
@@ -336,12 +341,16 @@ export function computeProfile(player, options = {}) {
         tag: c.tag ?? null,
       })),
       structural: structural[dim] ?? null,
-      /** Why this number exists, in one line, generated from the numbers above. */
-      rationale: sufficient
-        ? `${distinctGames} title${distinctGames === 1 ? '' : 's'} · ${Math.round(hours)} attributed hours · ${Math.round(share * 100)}% of profile signal.`
-        : libraryPrivate
-          ? 'Library is private, so no signal can be read.'
-          : `Not enough signal yet: ${distinctGames} title${distinctGames === 1 ? '' : 's'} and ${Math.round(hours)} attributed hours.`,
+      /**
+       * Why this number exists, as facts rather than a sentence: the wording is
+       * the theme's job, so the domain stays language-free.
+       */
+      rationale: {
+        kind: sufficient ? 'scored' : libraryPrivate ? 'private' : 'insufficient',
+        games: distinctGames,
+        hours: Math.round(hours),
+        sharePercent: Math.round(share * 100),
+      },
     };
   }
 
@@ -391,7 +400,6 @@ export function computeProfile(player, options = {}) {
       multiplayerHours: Math.round(multiplayerHours),
       distinctTags: seenTags.size,
     },
-    summarySentence: buildSummarySentence(ranked, scores, player),
   };
 
   profile.fingerprint = fingerprint({
@@ -426,16 +434,4 @@ function confidenceLabel(value, scoredCount) {
   if (value >= 0.75) return 'high';
   if (value >= 0.5) return 'medium';
   return 'low';
-}
-
-/**
- * Neutral, data-driven one-liner. Themes re-word it; the numbers stay identical.
- */
-export function buildSummarySentence(ranked, scores, player) {
-  if (ranked.length < 2) {
-    return 'Not enough public playtime to read a profile yet.';
-  }
-  const [top, second] = ranked;
-  const name = player?.personaName ? `${player.personaName} ` : '';
-  return `${name}leans ${scores[top].label} (${scores[top].score}) with ${scores[second].label} (${scores[second].score}) close behind.`;
 }
