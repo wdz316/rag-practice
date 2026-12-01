@@ -13,3 +13,7 @@ next-env.d.ts
 # local env
 .env*
 !.env.example
+
+# real Steam data pulled by scripts/steam-live.mjs — personal play data, never committed
+src/data/steam-live.local.json
+.cache/
