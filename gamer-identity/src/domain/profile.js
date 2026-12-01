@@ -100,7 +100,18 @@ export const PLAYER_TYPES = {
     baseName: 'Community Builder',
     meaning: 'Games are a place to meet people, not to hide from them.',
   },
+  BROAD_SPECTRUM: {
+    baseName: 'Broad Spectrum',
+    meaning: 'No single drive leads: every dimension sits within a few points of the rest.',
+  },
 };
+
+/**
+ * How far the second dimension must lead the third before the top-two pair means
+ * anything. Below this the pair is a coin flip, and claiming a type would be
+ * inventing certainty — a broad library gets BROAD_SPECTRUM instead.
+ */
+export const TYPE_MARGIN = 2;
 
 /** Top dimension + second dimension -> type id. Deterministic table. */
 const TYPE_TABLE = {
@@ -350,7 +361,7 @@ export function computeProfile(player, options = {}) {
   const evidenceHours = scored.reduce((sum, d) => sum + scores[d].attributedHours, 0);
   const canClassify = scored.length >= 2 && evidenceHours >= 40 && !libraryPrivate;
 
-  const playerTypeId = canClassify ? classify(ranked) : null;
+  const playerTypeId = canClassify ? resolveTypeId(ranked, scores) : null;
 
   const dimConfidence =
     scored.length > 0
@@ -397,6 +408,17 @@ function classify(ranked) {
   const [top, second] = ranked;
   const row = TYPE_TABLE[top];
   return row?.[second] ?? row?.STRATEGY ?? 'CURIOUS_DRIFTER';
+}
+
+/**
+ * Type id for a ranked list of scored dimensions. Exported so the gate can test
+ * the near-tie rule directly instead of hoping a fixture happens to tie.
+ */
+export function resolveTypeId(ranked, scores) {
+  if (ranked.length < 2) return null;
+  const nearTie =
+    ranked.length >= 3 && scores[ranked[1]].score - scores[ranked[2]].score < TYPE_MARGIN;
+  return nearTie ? 'BROAD_SPECTRUM' : classify(ranked);
 }
 
 function confidenceLabel(value, scoredCount) {

@@ -14,15 +14,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const BASE = process.argv[2] ?? 'http://127.0.0.1:3210';
-const OUT = path.resolve(__dirname, '..', 'docs', 'screenshots');
+const BASE = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'http://127.0.0.1:3210';
+/**
+ * --live captures the real-account fixture instead of the mock ones, into a
+ * separate gitignored folder: those screenshots contain a real nickname, avatar
+ * and play history.
+ */
+const LIVE = process.argv.includes('--live');
+const OUT = path.resolve(__dirname, '..', 'docs', LIVE ? 'live-screenshots' : 'screenshots');
 
-const STATES = [
-  { name: 'flagship', query: '' },
-  { name: 'mixed-cjk', query: '?player=mixed' },
-  { name: 'sparse', query: '?player=sparse' },
-  { name: 'private', query: '?player=private' },
-];
+const STATES = LIVE
+  ? [{ name: 'live', query: '?player=live' }]
+  : [
+      { name: 'flagship', query: '' },
+      { name: 'mixed-cjk', query: '?player=mixed' },
+      { name: 'sparse', query: '?player=sparse' },
+      { name: 'private', query: '?player=private' },
+    ];
 
 const UNSTICK = `
   .gi-top { position: static !important; }

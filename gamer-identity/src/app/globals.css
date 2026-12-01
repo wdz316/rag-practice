@@ -209,6 +209,13 @@ button {
   background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
 
+/* Live data is real, so it is not a warning colour: accent, with the same shape. */
+.gi-chip--live {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
 .gi-chip--theme {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { IdentityHero } from '@/components/identity/IdentityHero';
 import { KeyStats } from '@/components/stats/KeyStats';
 import { GamingDna } from '@/components/gaming-dna/GamingDna';
@@ -14,17 +16,42 @@ import type { Player, Profile } from '@/types/player';
 
 type SearchParams = Promise<{ player?: string }>;
 
-export default async function Page({ searchParams }: { searchParams: SearchParams }) {
-  const params = await searchParams;
+/**
+ * Real-account data, written by scripts/steam-live.mjs. The file is gitignored
+ * (it is somebody's play history), so its absence is the normal state: the page
+ * simply keeps serving the mock fixtures.
+ */
+function loadLivePlayer(): { player: Player; generatedAt: string } | null {
+  try {
+    const file = join(process.cwd(), 'src/data/steam-live.local.json');
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    if (parsed?.player?.source !== 'steam') return null;
+    return { player: parsed.player as Player, generatedAt: String(parsed.generatedAt ?? '') };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The live file is read per request, so importing a library does not require a
+ * rebuild. Everything else is still fully static in spirit: no network at render.
+ */
+export const dynamic = 'force-dynamic';
+
+export default async function Page({ searchParams }: { searchParams: SearchParams }) {  const params = await searchParams;
   const requested = params?.player;
+  const live = requested === 'live' ? loadLivePlayer() : null;
   const playerId =
     requested && Object.hasOwn(MOCK_PLAYERS, requested) ? requested : DEFAULT_PLAYER_ID;
 
-  const player = MOCK_PLAYERS[playerId as keyof typeof MOCK_PLAYERS] as Player;
+  const player = (live?.player ??
+    MOCK_PLAYERS[playerId as keyof typeof MOCK_PLAYERS]) as Player;
   const theme = getTheme();
   const profile = computeProfile(player) as Profile;
   const stats = deriveStats(player);
   const type = describeType(theme, profile);
+  const isLive = player.source === 'steam';
+  const importedOn = live?.generatedAt ? live.generatedAt.slice(0, 10) : null;
 
   return (
     <div className="gi-stage">
@@ -45,9 +72,12 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
               <i className="gi-chip-dot" aria-hidden="true" />
               {theme.name}
             </span>
-            <span className="gi-chip gi-chip--mock" title={theme.copy.mockNote}>
+            <span
+              className={`gi-chip ${isLive ? 'gi-chip--live' : 'gi-chip--mock'}`}
+              title={isLive ? theme.copy.liveNote : theme.copy.mockNote}
+            >
               <i className="gi-chip-dot" aria-hidden="true" />
-              {theme.copy.mockBadge}
+              {isLive ? theme.copy.liveBadge : theme.copy.mockBadge}
             </span>
           </div>
         </div>
@@ -71,12 +101,27 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         <Chronicle player={player} theme={theme} />
 
         <footer className="gi-footer">
-          <p>
-            <strong style={{ color: 'var(--warn)', letterSpacing: '0.14em' }}>{theme.copy.mockBadge}</strong>{' '}
-            — {theme.copy.mockNote} Profile derived from tag-weighted playtime, not from psychology:
-            these numbers describe play patterns, not people. No rankings or global percentiles are
-            produced. Steam login and live data arrive in Phase 6.
-          </p>
+          {isLive ? (
+            <p>
+              <strong style={{ color: 'var(--accent)', letterSpacing: '0.14em' }}>
+                {theme.copy.liveBadge}
+              </strong>{' '}
+              — {theme.copy.liveNote}
+              {importedOn ? ` Imported ${importedOn}.` : ''} Profile derived from tag-weighted
+              playtime, not from psychology: these numbers describe play patterns, not people.
+              No rankings or global percentiles are produced.
+            </p>
+          ) : (
+            <p>
+              <strong style={{ color: 'var(--warn)', letterSpacing: '0.14em' }}>
+                {theme.copy.mockBadge}
+              </strong>{' '}
+              — {theme.copy.mockNote} Profile derived from tag-weighted playtime, not from
+              psychology: these numbers describe play patterns, not people.
+              No rankings or global percentiles are produced. Steam login and live data arrive in
+              Phase 6.
+            </p>
+          )}
           <span className="gi-footer-mark">
             {theme.copy.brand} · {theme.name} · prototype v0.1
           </span>

@@ -6,18 +6,28 @@
  * so the page can be tested against a genuine account without touching the
  * scoring rules.
  *
- *   STEAM_API_KEY=xxxxxxxx node scripts/steam-live.mjs 7656119xxxxxxxxxx
- *   STEAM_API_KEY=xxxxxxxx node scripts/steam-live.mjs 7656119xxxxxxxxxx --achievements
+ * Two data sources, because Steam's free API key now requires a mobile
+ * authenticator on the account:
+ *
+ *   A. Web API (needs a key)
+ *      STEAM_API_KEY=xxx node scripts/steam-live.mjs 7656119xxxxxxxxxx [--achievements]
+ *
+ *   B. Browser export (no key; uses the owner's own logged-in session)
+ *      node scripts/steam-live.mjs --raw src/data/steam-live.raw.json
+ *      The raw file is produced by reading the games page DOM in the browser:
+ *      name, hours, achievement counts and last-played text are already there.
  *
  * What comes from where (all real, nothing invented):
- *   identity, level, owned games, playtime   Steam Web API (needs a free key)
- *   per-game tags                            Steam store page (no key)
- *   achievements (optional)                  Steam Web API, per game
+ *   identity, avatar                       public profile XML (no key)
+ *   level, owned games, playtime           Steam Web API (mode A)
+ *   per-game tags                          Steam store page (no key)
+ *   achievement counts                     Web API (A) or library page (B)
+ *   individual achievement titles          Web API (A only)
  *
  * The output file is gitignored on purpose: it is somebody's personal play data.
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TAG_WEIGHTS } from '../src/domain/dimensions.js';
@@ -26,9 +36,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_FILE = join(ROOT, 'src/data/steam-live.local.json');
 const TAG_CACHE = join(ROOT, '.cache/steam-tags.json');
 
+const argv = process.argv.slice(2);
+const RAW_INDEX = argv.indexOf('--raw');
+const RAW_FILE = RAW_INDEX >= 0 ? argv[RAW_INDEX + 1] : null;
+const STEAM_ID = RAW_FILE ? '' : (argv[0] ?? '').trim();
 const KEY = process.env.STEAM_API_KEY ?? '';
-const STEAM_ID = (process.argv[2] ?? '').trim();
-const WITH_ACHIEVEMENTS = process.argv.includes('--achievements');
+const WITH_ACHIEVEMENTS = argv.includes('--achievements');
 const TOP_GAMES = Number(process.env.STEAM_TOP_GAMES ?? 40);
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
@@ -91,77 +104,140 @@ async function fetchProfileXml(steamId) {
     personaName: pick('steamID'),
     avatarUrl: pick('avatarFull'),
     privacyState: pick('privacyState'),
-    stateMessage: pick('stateMessage'),
   };
 }
 
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}T00:00:00Z`;
+
+/**
+ * The library page prints a localised date, not a timestamp: "今天", "昨天",
+ * "11月27日" (same year) or "2025年9月28日" (other year). Anything else stays null
+ * rather than being guessed.
+ */
+function parseLastPlayed(text, now = new Date()) {
+  if (!text) return null;
+  const t = text.trim();
+  if (t === '今天') return ymd(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate());
+  if (t === '昨天') {
+    const y = new Date(now.getTime() - 86400000);
+    return ymd(y.getUTCFullYear(), y.getUTCMonth() + 1, y.getUTCDate());
+  }
+  let m = t.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
+  if (m) return ymd(m[1], m[2], m[3]);
+  m = t.match(/^(\d{1,2})月(\d{1,2})日$/);
+  if (m) {
+    const year = now.getUTCFullYear();
+    const same = ymd(year, m[1], m[2]);
+    return new Date(same) > now ? ymd(year - 1, m[1], m[2]) : same;
+  }
+  return null;
+}
+
 async function main() {
-  if (!STEAM_ID) die('Usage: STEAM_API_KEY=xxx node scripts/steam-live.mjs <steamid64> [--achievements]');
+  let raw = null;
+  if (RAW_FILE) {
+    try {
+      raw = JSON.parse(readFileSync(join(ROOT, RAW_FILE), 'utf8'));
+    } catch (err) {
+      die(`Cannot read ${RAW_FILE}: ${err.message}`);
+    }
+    if (!Array.isArray(raw.rows) || raw.rows.length === 0) die(`${RAW_FILE} has no rows.`);
+  } else if (!STEAM_ID) {
+    die('Usage: node scripts/steam-live.mjs <steamid64> [--achievements]\n       node scripts/steam-live.mjs --raw <export.json>');
+  }
+
+  const steamId = raw?.steamId ?? STEAM_ID;
 
   // Always available, key or not: proves the profile exists and is public.
-  const profile = await fetchProfileXml(STEAM_ID);
+  const profile = await fetchProfileXml(steamId);
   console.log(`profile   : ${profile.personaName} (${profile.steamId}) — ${profile.privacyState}`);
   if (!profile.personaName) die('Steam returned no profile for that id. Check the id or the profile URL.');
   if (profile.privacyState !== 'public') die('Profile is not public. Set Profile > Privacy > My profile = Public.');
 
-  if (!KEY) {
-    die(
-      'STEAM_API_KEY is missing.\n' +
-        '  Steam retired the keyless games XML endpoint, and the Web API returns 401 without a key.\n' +
-        '  Free key: https://steamcommunity.com/dev/apikey (domain field: localhost)\n' +
-        '  Then:  $env:STEAM_API_KEY="<key>"; node scripts/steam-live.mjs ' +
-        STEAM_ID,
+  let persona = profile.personaName;
+  let avatarUrl = profile.avatarUrl;
+  let steamLevel = null;
+  let countryCode = null;
+  let accountCreatedAt = null;
+  let ownedCount = 0;
+  let source;
+  let played;
+
+  if (raw) {
+    const rows = [...raw.rows].sort((a, b) => (b.hours ?? 0) - (a.hours ?? 0));
+    ownedCount = rows.length;
+    played = rows.filter((r) => (r.hours ?? 0) > 0).slice(0, TOP_GAMES);
+    source = 'library page export';
+    console.log(`library   : ${ownedCount} owned (exported), ${played.length} with playtime`);
+    if (raw.personaName) persona = raw.personaName;
+  } else {
+    if (!KEY) {
+      die(
+        'STEAM_API_KEY is missing.\n' +
+          '  Steam now requires a mobile authenticator before it will issue a key, and the\n' +
+          '  keyless games XML endpoint no longer returns data.\n' +
+          '  Use the browser export instead:  node scripts/steam-live.mjs --raw <file.json>\n' +
+          '  Or get a key: https://steamcommunity.com/dev/apikey (needs Steam Guard mobile)',
+      );
+    }
+
+    const summary = await getJson(
+      `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${KEY}&steamids=${steamId}`,
     );
-  }
+    const person = summary?.response?.players?.[0];
+    if (!person) die('GetPlayerSummaries returned nothing. Is the key valid?');
+    persona = person.personaname;
+    avatarUrl = person.avatarfull ?? null;
+    countryCode = person.loccountrycode ?? null;
+    accountCreatedAt = person.timecreated ? new Date(person.timecreated * 1000).toISOString() : null;
 
-  const summary = await getJson(
-    `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${KEY}&steamids=${STEAM_ID}`,
-  );
-  const person = summary?.response?.players?.[0];
-  if (!person) die('GetPlayerSummaries returned nothing. Is the key valid?');
-
-  const level = await getJson(
-    `https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/?key=${KEY}&steamid=${STEAM_ID}`,
-  );
-
-  const owned = await getJson(
-    `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${KEY}&steamid=${STEAM_ID}` +
-      '&include_appinfo=1&include_played_free_games=1',
-  );
-  const games = owned?.response?.games ?? [];
-  const ownedCount = owned?.response?.game_count ?? games.length;
-
-  if (games.length === 0) {
-    die(
-      'The API returned an empty library.\n' +
-        '  That is the privacy gate, not an error: Profile > Privacy > Game details must be Public.\n' +
-        '  (Owned games and playtime are both hidden while that setting is private.)',
+    const level = await getJson(
+      `https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/?key=${KEY}&steamid=${steamId}`,
     );
+    steamLevel = level?.response?.player_level ?? null;
+
+    const owned = await getJson(
+      `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${KEY}&steamid=${steamId}` +
+        '&include_appinfo=1&include_played_free_games=1',
+    );
+    const games = owned?.response?.games ?? [];
+    ownedCount = owned?.response?.game_count ?? games.length;
+    if (games.length === 0) {
+      die(
+        'The API returned an empty library.\n' +
+          '  That is the privacy gate, not an error: Profile > Privacy > Game details must be Public.',
+      );
+    }
+    played = games
+      .filter((g) => (g.playtime_forever ?? 0) > 0)
+      .sort((a, b) => b.playtime_forever - a.playtime_forever)
+      .slice(0, TOP_GAMES);
+    source = 'Steam Web API';
+    console.log(`library   : ${ownedCount} owned, ${played.length} with playtime (importing top ${TOP_GAMES})`);
   }
-
-  const played = games
-    .filter((g) => (g.playtime_forever ?? 0) > 0)
-    .sort((a, b) => b.playtime_forever - a.playtime_forever)
-    .slice(0, TOP_GAMES);
-
-  console.log(`library   : ${ownedCount} owned, ${played.length} with playtime (importing top ${TOP_GAMES})`);
 
   const cache = readCache();
   const records = [];
   for (const [index, g] of played.entries()) {
-    const tags = await fetchStoreTags(g.appid, cache);
+    const tags = await fetchStoreTags(g.appId, cache);
     process.stdout.write(`\r  tags ${index + 1}/${played.length} … ${g.name.slice(0, 28).padEnd(30)}`);
     await sleep(1200);
     records.push({
-      appId: g.appid,
+      appId: g.appId,
       name: g.name,
-      coverUrl: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg`,
-      playtimeMinutes: g.playtime_forever ?? 0,
-      playtimeTwoWeeksMinutes: g.playtime_2weeks ?? 0,
+      coverUrl: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/header.jpg`,
+      playtimeMinutes: raw ? Math.round((g.hours ?? 0) * 60) : (g.playtime_forever ?? 0),
+      playtimeTwoWeeksMinutes: raw ? 0 : (g.playtime_2weeks ?? 0),
+      playtimeTwoWeeksKnown: !raw,
       tags,
-      achievementsUnlocked: null,
-      achievementsTotal: null,
-      lastPlayedAt: g.rtime_last_played ? new Date(g.rtime_last_played * 1000).toISOString() : null,
+      achievementsUnlocked: g.achievementsUnlocked ?? null,
+      achievementsTotal: g.achievementsTotal ?? null,
+      lastPlayedAt: raw
+        ? parseLastPlayed(g.lastPlayedText)
+        : g.rtime_last_played
+          ? new Date(g.rtime_last_played * 1000).toISOString()
+          : null,
       availability: 'public',
     });
   }
@@ -174,16 +250,17 @@ async function main() {
   const unknown = [...seen].filter((t) => !Object.hasOwn(TAG_WEIGHTS, t)).sort();
   const known = [...seen].filter((t) => Object.hasOwn(TAG_WEIGHTS, t)).sort();
   console.log(`tags      : ${known.length} mapped, ${unknown.length} unmapped`);
+  console.log(`  mapped  : ${known.join(', ')}`);
   if (unknown.length) console.log(`  unmapped: ${unknown.join(', ')}`);
 
   const achievements = [];
-  if (WITH_ACHIEVEMENTS) {
+  if (WITH_ACHIEVEMENTS && !raw) {
     const targets = records.slice(0, 8);
     for (const [i, rec] of targets.entries()) {
       try {
         const [stats, schema] = await Promise.all([
           getJson(
-            `https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${KEY}&steamid=${STEAM_ID}&appid=${rec.appId}`,
+            `https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${KEY}&steamid=${steamId}&appid=${rec.appId}`,
           ),
           getJson(
             `https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?key=${KEY}&appid=${rec.appId}`,
@@ -206,7 +283,6 @@ async function main() {
           });
         }
       } catch (err) {
-        // A game without stats is normal (many titles have no achievements).
         process.stdout.write(`\r  achievements ${i + 1}/${targets.length} … ${err.message.slice(0, 40)}\n`);
       }
       await sleep(300);
@@ -217,12 +293,12 @@ async function main() {
 
   const player = {
     source: 'steam',
-    steamId: STEAM_ID,
-    personaName: person.personaname,
-    avatarUrl: person.avatarfull ?? null,
-    steamLevel: level?.response?.player_level ?? null,
-    countryCode: person.loccountrycode ?? null,
-    accountCreatedAt: person.timecreated ? new Date(person.timecreated * 1000).toISOString() : null,
+    steamId,
+    personaName: persona,
+    avatarUrl,
+    steamLevel,
+    countryCode,
+    accountCreatedAt,
     libraryVisibility: 'public',
     stats: { gamesOwned: ownedCount },
     games: records,
@@ -232,7 +308,7 @@ async function main() {
 
   writeFileSync(
     OUT_FILE,
-    JSON.stringify({ generatedAt: new Date().toISOString(), player }, null, 2) + '\n',
+    JSON.stringify({ generatedAt: new Date().toISOString(), source, player }, null, 2) + '\n',
   );
 
   const totalHours = Math.round(records.reduce((s, r) => s + r.playtimeMinutes, 0) / 60);

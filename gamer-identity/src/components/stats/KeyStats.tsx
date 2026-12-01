@@ -55,7 +55,10 @@ export function KeyStats({ stats, theme, libraryPrivate }: Props) {
         <p className="gi-stat-sub">
           {libraryPrivate
             ? 'library private — nothing further is analysable'
-            : `${stats.gamesPublic} public · ${Math.max(0, stats.gamesPublic - stats.gamesPlayed)} never launched`}
+            : `${stats.gamesPlayed} with recorded playtime · ${Math.max(
+                0,
+                stats.gamesOwned - stats.gamesPlayed,
+              )} with no public playtime`}
         </p>
       </div>
 

@@ -87,6 +87,11 @@ export const cyberNeon = {
     mockBadge: 'MOCK DATA',
     mockNote:
       'Prototype dataset. No figure on this page comes from a real Steam account.',
+    liveBadge: 'LIVE STEAM DATA',
+    liveNote:
+      'Imported from a public Steam library. Scores are computed locally from tag-weighted playtime; nothing is sent to a server.',
+    emptyAchievementTitles:
+      'Achievement titles were not exported. Only unlock counts are available for this account.',
     privateLibrary: 'Library is private. Only aggregate stats can be shown.',
     dataGapsTitle: 'Known gaps',
     evidenceNote:
@@ -161,6 +166,10 @@ export const cyberNeon = {
     COMMUNITY_BUILDER: {
       name: 'Community Builder',
       tagline: 'Games are a place to meet people, not to hide from them.',
+    },
+    BROAD_SPECTRUM: {
+      name: 'Broad Spectrum',
+      tagline: 'No single drive leads. Every dimension sits within a few points of the rest.',
     },
   },
 };

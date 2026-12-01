@@ -62,6 +62,50 @@ asserted:
 
 ---
 
+## Testing against a real account
+
+`?player=live` renders a real Steam library instead of a fixture. Two importers,
+because Steam now requires a **mobile authenticator** before it will issue a Web
+API key:
+
+```bash
+# A. Web API (needs a free key; also pulls achievement titles)
+$env:STEAM_API_KEY="…"; node scripts/steam-live.mjs 7656119xxxxxxxxxx --achievements
+
+# B. Browser export (no key; reads the owner's own logged-in library page)
+node scripts/steam-live.mjs --raw src/data/steam-live.raw.json
+```
+
+Both write `src/data/steam-live.local.json`, which is **gitignored**: it is
+somebody's play history. `scripts/screenshots.cjs --live` captures to
+`docs/live-screenshots/`, also gitignored, for the same reason.
+
+What is real in live mode: nickname, avatar, owned-game count, playtime,
+achievement counts, last-played dates (parsed from Steam's localised
+"今天 / 昨天 / 11月27日 / 2025年9月28日"), and per-game tags scraped from the
+public store page. What is missing is listed on the page instead of guessed —
+the browser export has no Steam level, no recent two-week playtime and no
+achievement titles, and the UI says so.
+
+### What a real library exposed
+
+The first real import mapped only 19% of tag-hours, because the vocabulary was
+built for the mock fixtures. Two things changed as a result, both documented in
+code:
+
+1. **`TAG_WEIGHTS` was extended** with ~50 common Steam tags, under an explicit
+   rule: only tags that describe *what a player is after* are mapped. Format
+   tags (`fps`, `third-person`, `2d`, `sci-fi`, `indie`, `great-soundtrack`) are
+   deliberately left out — they say how a game looks, not why it is played.
+   Coverage also has to be symmetric: adding `strategy` without `esports` would
+   push every real library toward Competition purely because one family of tags
+   happened to be listed.
+2. **A near-tie no longer produces a type.** If the second dimension leads the
+   third by less than `TYPE_MARGIN` (2 points), the pair is a coin flip, so the
+   profile reports `BROAD_SPECTRUM` instead of picking one arbitrarily.
+
+---
+
 ## Architecture
 
 ```
@@ -213,7 +257,9 @@ and the acceptance screenshots.
   switcher lands in Phase 2 together with the other two themes.
 - **Share = link only.** The button copies the profile URL (or opens the native
   share sheet). The 1:1 / 9:16 image cards are Phase 4.
-- **No real Steam data**, no login, no backend, no persistence.
+- **No real Steam data by default**, no login, no backend, no persistence. A real
+  library can be imported for local testing (`?player=live`, see above), but the
+  data file never enters the repo.
 - **Cover art is hot-linked** from Valve's CDN; offline builds show the
   "cover unavailable" placeholder.
 - **Fonts** load from Google Fonts with system fallbacks; no self-hosting yet.

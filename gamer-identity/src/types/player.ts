@@ -74,6 +74,8 @@ export interface GameRecord {
   coverUrl: string | null;
   playtimeMinutes: number;
   playtimeTwoWeeksMinutes: number;
+  /** False when the source simply did not provide recent playtime (browser export). */
+  playtimeTwoWeeksKnown?: boolean;
   tags: string[];
   achievementsUnlocked: number | null;
   achievementsTotal: number | null;
@@ -169,6 +171,9 @@ export interface Theme {
     insufficientProfile: string;
     mockBadge: string;
     mockNote: string;
+    liveBadge: string;
+    liveNote: string;
+    emptyAchievementTitles: string;
     privateLibrary: string;
     dataGapsTitle: string;
     evidenceNote: string;

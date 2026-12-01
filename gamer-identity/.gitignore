@@ -16,4 +16,6 @@ next-env.d.ts
 
 # real Steam data pulled by scripts/steam-live.mjs — personal play data, never committed
 src/data/steam-live.local.json
+src/data/steam-live.raw.json
+docs/live-screenshots/
 .cache/

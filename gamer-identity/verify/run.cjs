@@ -49,7 +49,7 @@ function walk(dir, out = []) {
 
 async function main() {
   const { MOCK_PLAYERS } = await import('../src/data/mock-player.js');
-  const { computeProfile, PLAYER_TYPES } = await import('../src/domain/profile.js');
+  const { computeProfile, PLAYER_TYPES, resolveTypeId } = await import('../src/domain/profile.js');
   const { deriveStats } = await import('../src/domain/stats.js');
   const { DIMENSIONS, DIMENSION_META, TAG_WEIGHTS } = await import('../src/domain/dimensions.js');
   const { THEMES } = await import('../src/themes/registry.js');
@@ -77,6 +77,25 @@ async function main() {
   });
   check('flagship resolves to STRATEGIC_EXPLORER', () => {
     assert.equal(flagship.playerTypeId, 'STRATEGIC_EXPLORER');
+  });
+  check('near-tie between 2nd and 3rd yields BROAD_SPECTRUM, not a coin-flip type', () => {
+    const s = (v) => ({ score: v });
+    const tied = {
+      EXPLORATION: s(86),
+      IMMERSION: s(88),
+      COMPETITION: s(87),
+      ACHIEVEMENT: s(70),
+      STRATEGY: s(60),
+      SOCIAL: s(50),
+    };
+    assert.equal(resolveTypeId(['IMMERSION', 'COMPETITION', 'EXPLORATION'], tied), 'BROAD_SPECTRUM');
+
+    const clear = { ...tied, EXPLORATION: s(60) };
+    assert.equal(resolveTypeId(['IMMERSION', 'COMPETITION', 'EXPLORATION'], clear), 'STORYWEAVER');
+  });
+  check('BROAD_SPECTRUM is a real type with copy, not a silent fallback', () => {
+    assert.ok(PLAYER_TYPES.BROAD_SPECTRUM);
+    assert.equal(flagship.playerTypeId === 'BROAD_SPECTRUM', false);
   });
   check('adding competitive hours raises Competition only via evidence', () => {
     const boosted = structuredClone(MOCK_PLAYERS.flagship);

@@ -18,6 +18,11 @@ export function Chronicle({ player, theme }: Props) {
     .sort((a, b) => (b.lastPlayedAt ?? '').localeCompare(a.lastPlayedAt ?? ''))
     .slice(0, 5);
 
+  // Counts exist but no titles were exported (browser import): say that, rather
+  // than claiming the account has no achievements.
+  const titlesMissing =
+    player.achievements.length === 0 && player.games.some((g) => g.achievementsTotal != null);
+
   return (
     <section className="gi-section" aria-labelledby="gi-chronicle-title">
       <div className="gi-section-head">
@@ -36,8 +41,10 @@ export function Chronicle({ player, theme }: Props) {
           </h3>
           {achievements.length === 0 ? (
             <div className="gi-empty">
-              <strong>No achievements</strong>
-              <span>{theme.copy.emptyAchievements}</span>
+              <strong>{titlesMissing ? 'No achievement titles' : 'No achievements'}</strong>
+              <span>
+                {titlesMissing ? theme.copy.emptyAchievementTitles : theme.copy.emptyAchievements}
+              </span>
             </div>
           ) : (
             <ul className="gi-ach-list">
@@ -79,9 +86,11 @@ export function Chronicle({ player, theme }: Props) {
                   </div>
                   <div className="gi-rail-meta">
                     {formatPlaytime(game.playtimeMinutes)} total
-                    {game.playtimeTwoWeeksMinutes > 0
-                      ? ` · ${formatPlaytime(game.playtimeTwoWeeksMinutes)} in the last two weeks`
-                      : ' · not played in the last two weeks'}
+                    {game.playtimeTwoWeeksKnown === false
+                      ? ''
+                      : game.playtimeTwoWeeksMinutes > 0
+                        ? ` · ${formatPlaytime(game.playtimeTwoWeeksMinutes)} in the last two weeks`
+                        : ' · not played in the last two weeks'}
                   </div>
                 </li>
               ))}
