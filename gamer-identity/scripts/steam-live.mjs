@@ -322,7 +322,9 @@ async function main() {
   // first, and a private game simply contributes nothing.
   const achievements = [];
   if (WITH_ACHIEVEMENTS && steamId) {
-    const limit = Number(process.env.STEAM_ACHIEVEMENT_GAMES ?? 8);
+    // Every played game is queried, so "recent unlocks" really is the recent
+    // list for the library rather than a sample of the top few games.
+    const limit = Number(process.env.STEAM_ACHIEVEMENT_GAMES ?? 40);
     const targets = records.slice(0, limit);
     for (const [i, rec] of targets.entries()) {
       try {
