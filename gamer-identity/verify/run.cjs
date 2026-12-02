@@ -80,6 +80,7 @@ async function main() {
   const { getTheme, LOCALES, resolveLocale } = await import('../src/themes/registry.js');
   const { fill, formatDate, formatNumber } = await import('../src/domain/format.js');
   const { parseSteamInput } = await import('../scripts/lib/steam-input.mjs');
+  const { buildShareStats } = await import('../src/domain/share.js');
 
   const flagship = buildSignature(MOCK_PLAYERS.flagship);
   const sparse = buildSignature(MOCK_PLAYERS.sparse);
@@ -341,6 +342,73 @@ async function main() {
     assert.ok(privateLib.dataGaps.includes('library_private'));
     assert.ok(sparse.dataGaps.includes('arcs_insufficient'));
     assert.ok(flagship.dataGaps.includes('steam_level_unavailable') || MOCK_PLAYERS.flagship.steamLevel != null);
+  });
+
+  console.log('\n[5b] Trophy vault repeats recorded unlocks');
+  check('latest unlocks come from the imported achievement list', () => {
+    const recorded = new Set(
+      MOCK_PLAYERS.flagship.achievements.map((entry) => `${entry.appId}|${entry.title}`),
+    );
+    for (const entry of flagship.trophies.latest) {
+      assert.ok(
+        recorded.has(`${entry.appId}|${entry.title}`),
+        `${entry.title} is not in the imported unlocks`,
+      );
+    }
+    assert.ok(flagship.trophies.latest.length <= 4, 'the vault shows at most four unlocks');
+  });
+  check('a perfect run requires unlocked === total', () => {
+    for (const player of Object.values(MOCK_PLAYERS)) {
+      const sig = buildSignature(player);
+      for (const game of sig.trophies.perfect) {
+        const source = player.games.find((entry) => entry.appId === game.appId);
+        assert.ok(source, `${game.name} is not in the library`);
+        assert.equal(source.achievementsUnlocked, source.achievementsTotal);
+        assert.ok(source.achievementsTotal > 0);
+      }
+    }
+  });
+  check('no achievement data means no vault, not a guess', () => {
+    const player = {
+      ...MOCK_PLAYERS.sparse,
+      achievements: [],
+      games: MOCK_PLAYERS.sparse.games.map((game) => ({
+        ...game,
+        achievementsUnlocked: null,
+        achievementsTotal: null,
+      })),
+    };
+    const sig = buildSignature(player);
+    assert.equal(sig.trophies.available, false);
+    assert.equal(sig.trophies.latest.length, 0);
+    assert.equal(sig.trophies.perfect.length, 0);
+  });
+  check('achievements are imported from the keyless profile XML', () => {
+    const importer = read('scripts/steam-live.mjs');
+    assert.match(importer, /achievements\/\?xml=1/);
+    assert.ok(!importer.includes('GetPlayerAchievements'), 'the key-only API path is gone');
+  });
+  check('share caption uses the singular for one perfect run', () => {
+    const { copy } = getTheme('cyber-neon', 'en');
+    const stats = buildShareStats(
+      {
+        analysis: { totalHours: 100, analysedGames: 4 },
+        trophies: { available: true, unlocked: 7, perfect: [{ appId: 1 }] },
+      },
+      copy,
+      'en',
+    );
+    assert.match(stats, /1 perfect run\b/);
+    assert.ok(!/perfect runs/.test(stats));
+  });
+  check('share caption drops achievements when there is no data', () => {
+    const { copy } = getTheme('cyber-neon', 'zh');
+    const stats = buildShareStats(
+      { analysis: { totalHours: 100, analysedGames: 4 }, trophies: { available: false } },
+      copy,
+      'zh',
+    );
+    assert.ok(!/成就/.test(stats));
   });
 
   console.log('\n[6] Themes and locales change wording only');

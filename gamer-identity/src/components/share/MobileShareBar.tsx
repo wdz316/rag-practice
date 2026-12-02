@@ -8,6 +8,7 @@ type Props = {
   importedOn: string | null;
   cardUrls: Record<'wide' | 'square' | 'story', string> | null;
   isLive: boolean;
+  stats: string;
   copy: Theme['copy'];
 };
 
@@ -22,6 +23,7 @@ export function MobileShareBar({
   importedOn,
   cardUrls,
   isLive,
+  stats,
   copy,
 }: Props) {
   return (
@@ -38,6 +40,7 @@ export function MobileShareBar({
         importedOn={importedOn}
         cardUrls={cardUrls}
         isLive={isLive}
+        stats={stats}
         copy={copy}
       />
     </div>

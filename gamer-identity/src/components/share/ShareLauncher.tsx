@@ -14,6 +14,8 @@ type Props = {
   importedOn: string | null;
   cardUrls: Record<CardSize, string> | null;
   isLive: boolean;
+  /** One line of numbers already shown on the page: hours, games, achievements. */
+  stats: string;
   copy: Theme['copy'];
 };
 
@@ -37,6 +39,7 @@ export function ShareLauncher({
   importedOn,
   cardUrls,
   isLive,
+  stats,
   copy,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -71,6 +74,7 @@ export function ShareLauncher({
   const shareText = fill(isLive ? copy.shareText : copy.shareTextMock, {
     name,
     title: titleName,
+    stats,
   });
   const cardNote = isLive ? copy.shareCardNote : copy.cardNoteMock;
 
@@ -82,6 +86,15 @@ export function ShareLauncher({
       setStatus(copy.shareCopyFailed);
     }
   }, [copy.shareCopied, copy.shareCopyFailed]);
+
+  const copyCaption = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(`${shareText}\n${window.location.href}`);
+      setStatus(copy.shareCaptionCopied);
+    } catch {
+      setStatus(copy.shareCopyFailed);
+    }
+  }, [copy.shareCaptionCopied, copy.shareCopyFailed, shareText]);
 
   const share = useCallback(async () => {
     setStatus(null);
@@ -207,6 +220,9 @@ export function ShareLauncher({
               ) : null}
               <button type="button" className="gi-btn gi-btn--ghost" onClick={copyLink}>
                 {copy.shareCopy}
+              </button>
+              <button type="button" className="gi-btn gi-btn--ghost" onClick={copyCaption}>
+                {copy.shareCopyCaption}
               </button>
             </div>
 

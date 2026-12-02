@@ -62,6 +62,7 @@ export function buildSignature(player) {
     });
 
   const completion = completionRecord(player);
+  const trophies = trophyRecord(player, completion);
   const dataGaps = collectGaps(player, stats, arcs, completion);
 
   return {
@@ -72,6 +73,7 @@ export function buildSignature(player) {
     signatureGames,
     recentWorlds,
     completion,
+    trophies,
     dataGaps,
     stats: {
       totalHours: Math.round(stats.totalPlaytimeMinutes / 60),
@@ -108,6 +110,63 @@ function completionRecord(player) {
     total,
     games: games.length,
     percent: Math.round((unlocked / total) * 100),
+  };
+}
+
+/**
+ * The trophy vault: counts that already exist in the library plus the dated
+ * unlocks the importer recorded. A game is a "perfect" run only when its own
+ * counts say unlocked === total; nothing is inferred from playtime.
+ */
+function trophyRecord(player, completion) {
+  if (!completion.available) {
+    return {
+      available: false,
+      unlocked: 0,
+      total: 0,
+      games: 0,
+      percent: null,
+      perfect: [],
+      latest: [],
+    };
+  }
+
+  const perfect = (player?.games ?? [])
+    .filter(
+      (game) =>
+        game.availability === 'public' &&
+        (game.achievementsTotal ?? 0) > 0 &&
+        game.achievementsUnlocked === game.achievementsTotal,
+    )
+    .sort((a, b) => b.playtimeMinutes - a.playtimeMinutes || a.appId - b.appId)
+    .map((game) => ({
+      appId: game.appId,
+      name: game.name,
+      coverUrl: game.coverUrl,
+      hours: Math.round((game.playtimeMinutes ?? 0) / 60),
+      count: game.achievementsTotal,
+    }));
+
+  const latest = (player?.achievements ?? [])
+    .filter((entry) => entry?.title && entry?.unlockedAt)
+    .sort((a, b) => String(b.unlockedAt).localeCompare(String(a.unlockedAt)))
+    .slice(0, 4)
+    .map((entry) => ({
+      appId: entry.appId,
+      gameName: entry.gameName,
+      title: entry.title,
+      icon: entry.icon ?? null,
+      unlockedAt: entry.unlockedAt,
+    }));
+
+  return {
+    available: true,
+    unlocked: completion.unlocked,
+    total: completion.total,
+    games: completion.games,
+    percent: completion.percent,
+    perfect,
+    latest,
   };
 }
 

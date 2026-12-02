@@ -1,12 +1,14 @@
 import { PosterHero } from '@/components/PosterHero';
 import { ArcBands } from '@/components/ArcBands';
 import { SignatureGames } from '@/components/SignatureGames';
+import { TrophyVault } from '@/components/TrophyVault';
 import { RecentWorlds } from '@/components/RecentWorlds';
 import { DeepArchive } from '@/components/DeepArchive';
 import { ShareLauncher } from '@/components/share/ShareLauncher';
 import { MobileShareBar } from '@/components/share/MobileShareBar';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { fill, formatDate } from '@/domain/format';
+import { buildShareStats } from '@/domain/share';
 import { buildPageData, cardPath, pagePath } from '@/lib/page-data';
 import type { Locale } from '@/types/player';
 
@@ -41,6 +43,7 @@ export async function ProfileView({
   const sourceLabel = isLive ? copy.liveBadge : copy.mockBadge;
   const importedLabel = importedOn ? formatDate(importedOn, locale) : null;
   const otherLocale: Locale = locale === 'zh' ? 'en' : 'zh';
+  const shareStats = buildShareStats(signature, copy, locale);
 
   return (
     <div className="gi-stage">
@@ -99,6 +102,8 @@ export async function ProfileView({
           <SignatureGames signature={signature} theme={theme} />
         ) : null}
 
+        <TrophyVault signature={signature} theme={theme} />
+
         <RecentWorlds signature={signature} theme={theme} />
 
         <section className="gi-shareband" aria-labelledby="gi-shareband-title">
@@ -118,6 +123,7 @@ export async function ProfileView({
             importedOn={importedLabel}
             cardUrls={hasCard ? cardUrls : null}
             isLive={isLive}
+            stats={shareStats}
             copy={copy}
           />
         </section>
@@ -145,6 +151,7 @@ export async function ProfileView({
         importedOn={importedLabel}
         cardUrls={hasCard ? cardUrls : null}
         isLive={isLive}
+        stats={shareStats}
         copy={copy}
       />
     </div>

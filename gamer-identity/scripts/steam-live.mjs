@@ -60,6 +60,44 @@ async function getJson(url) {
   return res.json();
 }
 
+function cdata(xml, tag) {
+  const match = xml.match(new RegExp(`<${tag}><!\\[CDATA\\[([\\s\\S]*?)\\]\\]></${tag}>`));
+  return match ? match[1].trim() : '';
+}
+
+/**
+ * Achievement names, icons and unlock dates from the public profile XML.
+ * No API key: `?xml=1` has been serving public achievement lists for years.
+ * `closed="1"` means unlocked on this profile; locked rows carry no timestamp.
+ * Names are Steam's canonical (English) strings, which the UI labels as such.
+ */
+function parseAchievementsXml(xml) {
+  const blocks = [...xml.matchAll(/<achievement closed="([01])">([\s\S]*?)<\/achievement>/g)];
+  return blocks
+    .filter(([, closed]) => closed === '1')
+    .map(([, , body]) => ({
+      title: cdata(body, 'name'),
+      apiName: cdata(body, 'apiname'),
+      description: cdata(body, 'description'),
+      icon: cdata(body, 'iconOpen') || null,
+      unlockedAt: Number(body.match(/<unlockTimestamp>(\d+)<\/unlockTimestamp>/)?.[1] ?? 0),
+    }))
+    .filter((entry) => entry.title && entry.unlockedAt > 0);
+}
+
+async function fetchAchievementsXml(steamId, appId) {
+  const res = await fetch(
+    `https://steamcommunity.com/profiles/${steamId}/stats/${appId}/achievements/?xml=1`,
+    { headers: { 'user-agent': UA, 'accept-language': 'en' } },
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const xml = await res.text();
+  const privacy = xml.match(/<privacyState>([^<]+)<\/privacyState>/)?.[1];
+  if (privacy && privacy !== 'public') throw new Error(`achievements ${privacy}`);
+  const total = (xml.match(/<achievement closed="[01]">/g) ?? []).length;
+  return { total, unlocked: parseAchievementsXml(xml) };
+}
+
 /** Steam tag -> our tag vocabulary ("Base Building" -> "base-building"). */
 function kebab(tag) {
   return String(tag)
@@ -279,39 +317,38 @@ async function main() {
   console.log(`  mapped  : ${known.join(', ')}`);
   if (unknown.length) console.log(`  unmapped: ${unknown.join(', ')}`);
 
+  // Achievements come from the public profile XML, so `--achievements` works
+  // without an API key. Only games with playtime are queried, newest unlocks
+  // first, and a private game simply contributes nothing.
   const achievements = [];
-  if (WITH_ACHIEVEMENTS && !raw) {
-    const targets = records.slice(0, 8);
+  if (WITH_ACHIEVEMENTS && steamId) {
+    const limit = Number(process.env.STEAM_ACHIEVEMENT_GAMES ?? 8);
+    const targets = records.slice(0, limit);
     for (const [i, rec] of targets.entries()) {
       try {
-        const [stats, schema] = await Promise.all([
-          getJson(
-            `https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${KEY}&steamid=${steamId}&appid=${rec.appId}`,
-          ),
-          getJson(
-            `https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?key=${KEY}&appid=${rec.appId}`,
-          ),
-        ]);
-        const list = stats?.playerstats?.achievements ?? [];
-        if (list.length === 0) continue;
-        rec.achievementsTotal = list.length;
-        rec.achievementsUnlocked = list.filter((a) => a.achieved === 1).length;
-
-        const names = new Map(
-          (schema?.game?.availableGameStats?.achievements ?? []).map((a) => [a.name, a.displayName]),
-        );
-        for (const a of list.filter((x) => x.achieved === 1 && x.unlocktime > 0).slice(-2)) {
+        const { total, unlocked } = await fetchAchievementsXml(steamId, rec.appId);
+        if (total === 0) continue;
+        rec.achievementsTotal = total;
+        rec.achievementsUnlocked = unlocked.length;
+        for (const entry of unlocked) {
           achievements.push({
             appId: rec.appId,
             gameName: rec.name,
-            title: names.get(a.apiname) ?? a.apiname,
-            unlockedAt: new Date(a.unlocktime * 1000).toISOString(),
+            title: entry.title,
+            description: entry.description,
+            icon: entry.icon,
+            unlockedAt: new Date(entry.unlockedAt * 1000).toISOString(),
           });
         }
+        process.stdout.write(
+          `\r  achievements ${i + 1}/${targets.length} … ${unlocked.length}/${total} ${rec.name.slice(0, 24)}\n`,
+        );
       } catch (err) {
-        process.stdout.write(`\r  achievements ${i + 1}/${targets.length} … ${err.message.slice(0, 40)}\n`);
+        process.stdout.write(
+          `\r  achievements ${i + 1}/${targets.length} … skipped: ${err.message.slice(0, 40)}\n`,
+        );
       }
-      await sleep(300);
+      await sleep(600);
     }
     achievements.sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt));
     console.log(`achievements: ${achievements.length} dated unlocks from ${targets.length} games`);

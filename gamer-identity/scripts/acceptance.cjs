@@ -82,12 +82,12 @@ async function main() {
   });
 
   const cases = [
-    { name: 'zh live', path: '/zh?player=live', lang: 'zh-CN', card: true },
-    { name: 'en live', path: '/?player=live', lang: 'en', card: true },
-    { name: 'zh flagship', path: '/zh?player=flagship', lang: 'zh-CN', card: true },
-    { name: 'zh mixed', path: '/zh?player=mixed', lang: 'zh-CN', card: true },
-    { name: 'zh sparse', path: '/zh?player=sparse', lang: 'zh-CN', card: false },
-    { name: 'zh private', path: '/zh?player=private', lang: 'zh-CN', card: false },
+    { name: 'zh live', path: '/zh?player=live', lang: 'zh-CN', card: true, vault: true },
+    { name: 'en live', path: '/?player=live', lang: 'en', card: true, vault: true },
+    { name: 'zh flagship', path: '/zh?player=flagship', lang: 'zh-CN', card: true, vault: true },
+    { name: 'zh mixed', path: '/zh?player=mixed', lang: 'zh-CN', card: true, vault: true },
+    { name: 'zh sparse', path: '/zh?player=sparse', lang: 'zh-CN', card: false, vault: false },
+    { name: 'zh private', path: '/zh?player=private', lang: 'zh-CN', card: false, vault: false },
   ];
 
   for (const item of cases) {
@@ -113,6 +113,14 @@ async function main() {
     );
     if (item.path.includes('player=live')) {
       check('live pages are not indexed', () => assert.match(html, /name="robots"[^>]+noindex/i));
+      if (item.vault) {
+        check('link preview carries the achievement total', () =>
+          assert.match(
+            meta(html, 'og:description') ?? '',
+            item.lang === 'zh-CN' ? /成就/ : /achievements unlocked/,
+          ),
+        );
+      }
     }
 
     const page = await context.newPage();
@@ -124,6 +132,19 @@ async function main() {
     await checkAsync('title line is not empty', async () =>
       assert.ok(titleText.trim().length > 0),
     );
+
+    if (item.vault) {
+      await checkAsync('trophy vault shows real unlocks', async () => {
+        assert.equal(await page.locator('.gi-vault').count(), 1);
+        assert.equal(await page.locator('.gi-vault-stat--hero b').count(), 1);
+        const unlocks = await page.locator('.gi-vault-list li').count();
+        assert.ok(unlocks >= 1 && unlocks <= 4, `unlock rows: ${unlocks}`);
+      });
+    } else {
+      await checkAsync('thin data hides the trophy vault', async () =>
+        assert.equal(await page.locator('.gi-vault').count(), 0),
+      );
+    }
 
     if (item.card) {
       await page.click('.gi-poster [data-share-open]');
@@ -156,6 +177,16 @@ async function main() {
       await checkAsync('clipboard fallback reports a real result', async () =>
         assert.ok(toast.length > 0, 'no status after copy'),
       );
+
+      if (item.path === '/zh?player=live') {
+        await page.locator('.gi-share-actions .gi-btn--ghost').nth(1).click();
+        await page.waitForTimeout(300);
+        const caption = await page.evaluate(() => navigator.clipboard.readText());
+        await checkAsync('one-click caption carries the statistic line', async () => {
+          assert.match(caption, /项成就/);
+          assert.ok(caption.includes(BASE), 'caption is missing the page URL');
+        });
+      }
       await page.keyboard.press('Escape');
     } else {
       await checkAsync('share stays available on a thin profile', async () =>

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { AvatarHex } from './identity/AvatarHex';
 import { ShareLauncher } from './share/ShareLauncher';
 import { displayWidth, fill, formatDate, formatNumber, formatPlaytime } from '@/domain/format';
+import { buildShareStats } from '@/domain/share';
 import type { PageData } from '@/lib/page-data';
 
 type Props = { data: PageData; cardUrls: Record<'wide' | 'square' | 'story', string> | null };
@@ -13,7 +14,7 @@ type Props = { data: PageData; cardUrls: Record<'wide' | 'square' | 'story', str
 export function PosterHero({ data, cardUrls }: Props) {
   const { theme, player, signature, isLive, importedOn } = data;
   const { copy, titles, arcs: arcCopy } = theme;
-  const { identity, arcs, analysis, signatureGames, completion } = signature;
+  const { identity, arcs, analysis, signatureGames, trophies } = signature;
   const hasIdentity = identity.kind !== 'none' && arcs.length > 0;
   const title = titles[identity.titleId] ?? titles.INSUFFICIENT;
   const importedLabel = importedOn ? formatDate(importedOn, theme.locale) : null;
@@ -35,18 +36,44 @@ export function PosterHero({ data, cardUrls }: Props) {
       ].join(' · ')
     : '';
 
-  const records = [
-    fill(copy.arcHours, { hours: formatNumber(Math.round(analysis.totalHours), theme.locale) }),
-    fill(copy.posterGames, { n: analysis.analysedGames }),
-    completion.available
-      ? fill(copy.posterCompletion, { percent: completion.percent ?? 0 })
-      : copy.posterCompletionUnavailable,
-  ];
-
   const collage = signatureGames.slice(0, 4);
+  const shareStats = buildShareStats(signature, copy, theme.locale);
+
+  const heroStats = [
+    {
+      key: 'hours',
+      value: formatNumber(Math.round(analysis.totalHours), theme.locale),
+      label: copy.statHoursLabel,
+    },
+    { key: 'games', value: String(analysis.analysedGames), label: copy.statGamesLabel },
+    ...(trophies.available
+      ? [
+          {
+            key: 'achievements',
+            value: formatNumber(trophies.unlocked, theme.locale),
+            label: copy.statAchievementsLabel,
+          },
+        ]
+      : []),
+    ...(trophies.perfect.length > 0
+      ? [
+          {
+            key: 'perfect',
+            value: String(trophies.perfect.length),
+            label: copy.statPerfectLabel,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <section className="gi-poster" aria-labelledby="gi-player-name">
+      {collage[0]?.coverUrl ? (
+        <div className="gi-poster-art" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={collage[0].coverUrl} alt="" />
+        </div>
+      ) : null}
       <div className="gi-poster-glow" aria-hidden="true" />
 
       <div className="gi-poster-copy">
@@ -83,9 +110,12 @@ export function PosterHero({ data, cardUrls }: Props) {
         ) : null}
 
         <div className="gi-poster-foot">
-          <ul className="gi-poster-records" aria-label={copy.recordsTitle}>
-            {records.slice(0, 3).map((record) => (
-              <li key={record}>{record}</li>
+          <ul className="gi-poster-stats" aria-label={copy.recordsTitle}>
+            {heroStats.map((stat) => (
+              <li key={stat.key} data-key={stat.key}>
+                <b>{stat.value}</b>
+                <span>{stat.label}</span>
+              </li>
             ))}
           </ul>
           <ShareLauncher
@@ -96,9 +126,24 @@ export function PosterHero({ data, cardUrls }: Props) {
             importedOn={importedLabel}
             cardUrls={hasIdentity ? cardUrls : null}
             isLive={isLive}
+            stats={shareStats}
             copy={copy}
           />
         </div>
+
+        {hasIdentity ? (
+          <div className="gi-poster-strip" aria-hidden="true">
+            {arcs.slice(0, 3).map((arc) => (
+              <i
+                key={arc.id}
+                style={{
+                  flexGrow: Math.max(1, Math.round(arc.share * 100)),
+                  background: theme.arcColors[arc.id],
+                }}
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="gi-poster-visual">

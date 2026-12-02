@@ -267,7 +267,7 @@ export async function renderCard(
   size: CardSize,
 ): Promise<Buffer | null> {
   const { theme, player, signature, isLive, importedOn } = data;
-  const { identity, arcs, analysis, signatureGames } = signature;
+  const { identity, arcs, analysis, signatureGames, trophies } = signature;
   if (identity.kind === 'none' || arcs.length === 0) return null;
 
   const { copy, titles, arcs: arcCopy } = theme;
@@ -303,9 +303,37 @@ export async function renderCard(
   ctx.fillStyle = glow2;
   ctx.fillRect(0, 0, width, height);
 
+  // A thin arc-coloured frame: four corner brackets, no full border.
+  const bracket = Math.round(width * 0.026);
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = `${glowA}88`;
+  ctx.beginPath();
+  ctx.moveTo(26, 26 + bracket);
+  ctx.lineTo(26, 26);
+  ctx.lineTo(26 + bracket, 26);
+  ctx.moveTo(width - 26 - bracket, 26);
+  ctx.lineTo(width - 26, 26);
+  ctx.lineTo(width - 26, 26 + bracket);
+  ctx.stroke();
+  ctx.strokeStyle = `${glowB}77`;
+  ctx.beginPath();
+  ctx.moveTo(26, height - 26 - bracket);
+  ctx.lineTo(26, height - 26);
+  ctx.lineTo(26 + bracket, height - 26);
+  ctx.moveTo(width - 26 - bracket, height - 26);
+  ctx.lineTo(width - 26, height - 26);
+  ctx.lineTo(width - 26, height - 26 - bracket);
+  ctx.stroke();
+  ctx.restore();
+
   const covers = signatureGames.slice(0, 4);
   const images = await Promise.all(covers.map((game) => fetchImage(game.coverUrl)));
   const avatarImage = await fetchImage(player.avatarUrl);
+  const latestTrophies = trophies.latest.slice(0, 3);
+  const trophyImages = await Promise.all(
+    latestTrophies.map((entry) => fetchImage(entry.icon ?? null)),
+  );
 
   const arcLine = arcs
     .slice(0, 3)
@@ -316,10 +344,29 @@ export async function renderCard(
     hours: formatNumber(totalHours, locale),
   });
   const gamesText = fill(copy.posterGames, { n: analysis.analysedGames });
-  const completionText = signature.completion.available
-    ? fill(copy.posterCompletion, { percent: signature.completion.percent ?? 0 })
-    : copy.posterCompletionUnavailable;
-  const records = [hoursText, gamesText, completionText].join(' · ');
+  const recordParts = [hoursText, gamesText];
+  if (trophies.available) {
+    recordParts.push(
+      fill(copy.posterAchievements, { n: formatNumber(trophies.unlocked, locale) }),
+    );
+    if (trophies.perfect.length > 0) {
+      recordParts.push(
+        trophies.perfect.length === 1
+          ? copy.posterPerfectOne
+          : fill(copy.posterPerfect, { n: trophies.perfect.length }),
+      );
+    }
+  } else if (signature.completion.available) {
+    recordParts.push(
+      fill(copy.posterCompletion, { percent: signature.completion.percent ?? 0 }),
+    );
+  }
+  const records = recordParts.join(' · ');
+  const perfectName = trophies.perfect[0]?.name ?? null;
+  const trophyLine =
+    trophies.available && trophies.perfect.length > 0
+      ? `${copy.vaultPerfectBadge} · ${perfectName}`
+      : null;
   const source = isLive ? copy.liveBadge : copy.mockBadge;
   const dateText = importedOn
     ? fill(copy.importedOn, { date: formatDate(importedOn, locale) ?? importedOn })
@@ -413,10 +460,10 @@ export async function renderCard(
     textX = 72;
     textWidth = width - 144;
     avatar = null;
-    nameY = 1040;
-    titleY = 1160;
-    arcY = 1330;
-    recordsY = 1410;
+    nameY = 1006;
+    titleY = 1128;
+    arcY = 1296;
+    recordsY = 1352;
     nameSize = 58;
     titleSize = 112;
     arcSize = 34;
@@ -439,8 +486,8 @@ export async function renderCard(
     ctx.fillStyle = blend;
     ctx.fillRect(0, 820, width, 300);
 
-    drawAvatar(ctx, avatarImage, initials, textX + 52, 1040, 40, fonts.body);
-    drawText(ctx, player.personaName, textX + 114, 1056, {
+    drawAvatar(ctx, avatarImage, initials, textX + 52, 990, 40, fonts.body);
+    drawText(ctx, player.personaName, textX + 114, 1006, {
       size: 46,
       weight: 600,
       family: fonts.display,
@@ -484,11 +531,15 @@ export async function renderCard(
     });
   }
 
-  // Identity title with an accent gradient.
+  // Identity title with an accent gradient that spans the actual glyphs.
   const titleFont = fitFont(ctx, title.name, textWidth, titleSize, 40, 700, fonts.display);
-  const titleGradient = ctx.createLinearGradient(textX, titleY - titleFont, textX + textWidth * 0.8, titleY);
+  ctx.save();
+  ctx.font = `700 ${titleFont}px ${fonts.display}`;
+  const titleWidth = Math.min(textWidth, ctx.measureText(title.name).width);
+  ctx.restore();
+  const titleGradient = ctx.createLinearGradient(textX, titleY - titleFont, textX + titleWidth, titleY);
   titleGradient.addColorStop(0, '#ffffff');
-  titleGradient.addColorStop(0.55, glowA);
+  titleGradient.addColorStop(0.52, glowA);
   titleGradient.addColorStop(1, glowB);
   drawText(ctx, title.name, textX, titleY, {
     size: titleFont,
@@ -499,12 +550,29 @@ export async function renderCard(
   });
 
   drawText(ctx, arcLine, textX, arcY, {
-    size: arcSize,
+    size: fitFont(ctx, arcLine, textWidth, arcSize, 18, 500, fonts.body),
     weight: 500,
     family: fonts.body,
     color: 'rgba(233,237,255,0.82)',
     maxWidth: textWidth,
   });
+
+  // Shares as three real bars, same numbers as the line above.
+  const stripWidth = Math.min(textWidth, size === 'wide' ? 520 : 640);
+  const topArcs = arcs.slice(0, 3);
+  const shareSum = topArcs.reduce((sum, arc) => sum + arc.share, 0) || 1;
+  let cursor = textX;
+  topArcs.forEach((arc) => {
+    const bar = Math.max(8, (arc.share / shareSum) * stripWidth - 8);
+    ctx.save();
+    ctx.fillStyle = theme.arcColors[arc.id];
+    ctx.globalAlpha = 0.9;
+    roundedRect(ctx, cursor, arcY + 14, bar, 5, 2.5);
+    ctx.fill();
+    ctx.restore();
+    cursor += bar + 8;
+  });
+
   drawText(ctx, records, textX, recordsY, {
     size: recordsSize,
     family: fonts.body,
@@ -512,16 +580,80 @@ export async function renderCard(
     maxWidth: textWidth,
   });
 
+  if (trophyLine) {
+    drawText(ctx, trophyLine, textX, recordsY + (size === 'wide' ? 40 : 44), {
+      size: size === 'wide' ? 20 : 24,
+      weight: 600,
+      family: fonts.body,
+      color: '#f5c451',
+      maxWidth: textWidth,
+    });
+  }
+
   // Tagline: the one human sentence behind the title. Only when there is room.
   if (size !== 'wide') {
     const taglineSize = size === 'square' ? 26 : 36;
     const taglineFont = `400 ${taglineSize}px ${fonts.body}`;
-    const startY = size === 'square' ? 862 : 1530;
+    const startY = size === 'square' ? 862 : 1478;
     wrapLines(ctx, title.tagline, textWidth, taglineFont, 3).forEach((line, index) => {
       drawText(ctx, line, textX, startY + index * Math.round(taglineSize * 1.45), {
         size: taglineSize,
         family: fonts.body,
         color: 'rgba(233,237,255,0.72)',
+      });
+    });
+  }
+
+  // Story cards have room for the latest unlocks: icon, exact Steam name and
+  // the game it came from. Names are truncated, never rewritten.
+  if (size === 'story' && latestTrophies.length > 0) {
+    drawText(ctx, copy.vaultLatest, textX, 1600, {
+      size: 16,
+      family: fonts.body,
+      color: 'rgba(154,164,201,0.85)',
+    });
+    latestTrophies.forEach((entry, index) => {
+      const cx = textX + 24;
+      const cy = 1654 + index * 70;
+      const image = trophyImages[index] ?? null;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      if (image) {
+        const scale = Math.max(46 / image.width, 46 / image.height);
+        ctx.drawImage(
+          image,
+          cx - (image.width * scale) / 2,
+          cy - (image.height * scale) / 2,
+          image.width * scale,
+          image.height * scale,
+        );
+      } else {
+        ctx.fillStyle = 'rgba(245,196,81,0.14)';
+        ctx.fillRect(cx - 23, cy - 23, 46, 46);
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245,196,81,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      drawText(ctx, entry.title, textX + 62, cy - 2, {
+        size: 20,
+        weight: 600,
+        family: fonts.body,
+        color: 'rgba(233,237,255,0.9)',
+        maxWidth: textWidth - 72,
+      });
+      drawText(ctx, entry.gameName, textX + 62, cy + 20, {
+        size: 14,
+        family: fonts.body,
+        color: 'rgba(154,164,201,0.75)',
+        maxWidth: textWidth - 72,
       });
     });
   }

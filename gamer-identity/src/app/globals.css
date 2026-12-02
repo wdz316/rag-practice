@@ -240,7 +240,40 @@ button {
   gap: clamp(24px, 4vw, 56px);
   align-items: center;
   padding: clamp(36px, 6vh, 64px) 0 clamp(32px, 5vh, 52px);
+  isolation: isolate;
 }
+
+/* The first cover, pushed far back into the dark. It is the player's own game,
+   not an abstract backdrop, and it never competes with the name. */
+.gi-poster-art {
+  position: absolute;
+  z-index: 0;
+  inset: -16% -26% -6%;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.68;
+  -webkit-mask-image: radial-gradient(120% 110% at 72% 26%, #000 30%, transparent 78%);
+  mask-image: radial-gradient(120% 110% at 72% 26%, #000 30%, transparent 78%);
+}
+
+.gi-poster-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(30px) saturate(1.6) brightness(0.66);
+  transform: scale(1.14);
+}
+
+.gi-poster-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4, 6, 15, 0.12), #04060f 86%),
+    radial-gradient(60% 70% at 28% 28%, rgba(34, 224, 255, 0.16), transparent 70%);
+}
+
+/* Outlined title, sitting behind the composition like a film-poster credit. */
 
 .gi-poster-visual {
   position: relative;
@@ -321,6 +354,7 @@ button {
   background-clip: text;
   color: transparent;
   text-wrap: balance;
+  filter: drop-shadow(0 0 30px rgba(34, 224, 255, 0.22));
 }
 
 .gi-poster-title--empty {
@@ -363,21 +397,68 @@ button {
   margin-top: 10px;
 }
 
-.gi-poster-records {
+.gi-poster-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 0;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
-  color: var(--ink-dim);
+  border-left: 1px solid var(--line);
 }
 
-.gi-poster-records li + li::before {
-  content: '·';
-  margin: 0 10px;
+.gi-poster-stats li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 78px;
+  padding: 1px 18px;
+  border-right: 1px solid var(--line);
+}
+
+.gi-poster-stats b {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(20px, 2.1vw, 30px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.gi-poster-stats li[data-key='achievements'] b {
+  color: var(--accent);
+}
+
+.gi-poster-stats li[data-key='perfect'] b {
+  color: var(--gold);
+  text-shadow: 0 0 22px color-mix(in srgb, var(--gold) 42%, transparent);
+}
+
+.gi-poster-stats span {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+/* Three arc colours, widths taken straight from the computed shares. */
+.gi-poster-strip {
+  display: flex;
+  gap: 3px;
+  width: min(420px, 100%);
+  height: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: 0 0 18px -4px rgba(34, 224, 255, 0.5);
+}
+
+.gi-poster-strip i {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  opacity: 0.92;
 }
 
 /* --------------------------------------------------------------- avatar */
@@ -468,6 +549,7 @@ button {
   align-content: center;
   padding: 8px;
   min-width: 0;
+  transform: perspective(1500px) rotateY(-6deg) rotateX(1.5deg);
 }
 
 .gi-collage::before {
@@ -485,8 +567,18 @@ button {
   overflow: hidden;
   border: 1px solid rgba(233, 237, 255, 0.16);
   background: #0a0f22;
-  box-shadow: 0 22px 50px -28px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.95);
   aspect-ratio: 16 / 8.6;
+  transition: transform 320ms var(--motion-easing, ease), box-shadow 320ms ease, border-color 320ms ease;
+}
+
+.gi-collage-tile:hover {
+  z-index: 2;
+  transform: translateY(-8px) rotate(0deg) scale(1.025);
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow:
+    0 34px 80px -34px rgba(0, 0, 0, 1),
+    0 0 44px -14px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .gi-collage-tile img {
@@ -1002,6 +1094,239 @@ button {
 
 .gi-recent-two-weeks {
   font-size: 10.5px;
+  color: var(--ink-faint);
+}
+
+/* ----------------------------------------------------------- trophy vault */
+
+.gi-vault {
+  --vault-gold: var(--gold);
+}
+
+.gi-vault-stats {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  background: var(--line);
+}
+
+.gi-vault-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 22px 22px 20px;
+  background: linear-gradient(160deg, rgba(13, 19, 40, 0.95), rgba(7, 9, 20, 0.95));
+}
+
+.gi-vault-stat b {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.gi-vault-stat span {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-dim);
+}
+
+.gi-vault-stat small {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.gi-vault-stat--hero b {
+  font-size: clamp(46px, 5.6vw, 76px);
+  background: linear-gradient(96deg, #ffffff 6%, var(--accent) 58%, var(--accent-2) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gi-vault-stat.is-gold b {
+  color: var(--vault-gold);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--vault-gold) 40%, transparent);
+}
+
+.gi-vault-perfect {
+  position: relative;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  margin-top: 14px;
+  padding: 14px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--vault-gold) 46%, transparent);
+  background:
+    radial-gradient(90% 160% at 100% 0%, color-mix(in srgb, var(--vault-gold) 16%, transparent), transparent 62%),
+    linear-gradient(120deg, rgba(30, 24, 12, 0.9), rgba(9, 10, 20, 0.94));
+}
+
+.gi-vault-perfect::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, color-mix(in srgb, var(--vault-gold) 12%, transparent) 48%, transparent 62%);
+}
+
+.gi-vault-perfect-cover {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 7.4;
+  border: 1px solid color-mix(in srgb, var(--vault-gold) 55%, transparent);
+  background: #0a0f22;
+}
+
+.gi-vault-perfect-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gi-vault-perfect-cover span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 12px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--ink-faint);
+}
+
+.gi-vault-perfect-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gi-vault-perfect-badge {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--vault-gold) 70%, transparent);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  color: var(--vault-gold);
+}
+
+.gi-vault-perfect-copy h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.gi-vault-perfect-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+
+.gi-vault-perfect-mark {
+  padding-right: 8px;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 54px);
+  font-weight: 700;
+  color: color-mix(in srgb, var(--vault-gold) 78%, transparent);
+  text-shadow: 0 0 34px color-mix(in srgb, var(--vault-gold) 34%, transparent);
+}
+
+.gi-vault-recent {
+  margin-top: 26px;
+}
+
+.gi-vault-recent h3 {
+  margin: 0 0 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.gi-vault-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gi-vault-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(120deg, rgba(14, 20, 42, 0.9), rgba(8, 10, 22, 0.9));
+}
+
+.gi-vault-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--vault-gold) 38%, transparent);
+  border-radius: 50%;
+  background: linear-gradient(160deg, rgba(245, 196, 81, 0.16), rgba(9, 11, 22, 0.9));
+  color: var(--vault-gold);
+}
+
+.gi-vault-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gi-vault-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.gi-vault-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.gi-vault-entry b {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.gi-vault-entry span {
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  overflow-wrap: anywhere;
+}
+
+.gi-vault-note {
+  margin: 14px 0 0;
+  max-width: 86ch;
+  font-size: 11.5px;
+  line-height: 1.7;
   color: var(--ink-faint);
 }
 
@@ -1573,6 +1898,22 @@ button {
   .gi-composition-legend {
     grid-template-columns: 1fr;
   }
+
+  .gi-vault-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gi-vault-perfect {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .gi-vault-perfect-mark {
+    display: none;
+  }
+
+  .gi-vault-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1614,6 +1955,11 @@ button {
     padding: 26px 0 28px;
   }
 
+  .gi-poster-art {
+    inset: -10% -30% 30%;
+    opacity: 0.4;
+  }
+
   .gi-avatar {
     width: 74px;
     height: 84px;
@@ -1651,8 +1997,29 @@ button {
     align-items: stretch;
   }
 
-  .gi-poster-records {
-    font-size: 12px;
+  .gi-poster-stats {
+    width: 100%;
+    justify-content: space-between;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+
+  .gi-poster-stats li {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 10px 0 0;
+    border-right: 0;
+  }
+
+  .gi-poster-stats li + li {
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+  }
+
+  .gi-poster-stats span {
+    white-space: normal;
+    line-height: 1.35;
   }
 
   .gi-poster-foot .gi-share-trigger {
@@ -1667,6 +2034,7 @@ button {
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     padding: 0;
+    transform: none;
   }
 
   .gi-collage-tile {
@@ -1726,6 +2094,23 @@ button {
   .gi-shareband {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .gi-vault-stat {
+    padding: 16px 14px;
+  }
+
+  .gi-vault-perfect {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .gi-vault-perfect-cover {
+    aspect-ratio: 16 / 7;
+  }
+
+  .gi-vault-list li {
+    padding: 9px 12px 9px 9px;
   }
 
   .gi-shareband .gi-share-trigger {

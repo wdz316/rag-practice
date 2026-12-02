@@ -40,8 +40,19 @@ export function buildMetadata(locale: Locale, requested?: string): Metadata {
       })
     : copy.metaDescriptionNoTitle;
 
+  // Link previews can carry the trophy count too, as long as it is a number the
+  // page itself renders. No achievement data means the sentence is omitted.
+  const trophies = data.signature.trophies;
+  const trophySentence =
+    hasCard && trophies.available && trophies.unlocked > 0
+      ? fill(copy.metaTrophies, {
+          achievements: formatNumber(trophies.unlocked, locale),
+          games: formatNumber(trophies.games, locale),
+        })
+      : '';
+
   const fullDescription = data.isLive
-    ? description
+    ? description + trophySentence
     : `${description} ${copy.metaMockSuffix}`;
 
   const canonical = pagePath(locale, data.playerParam);

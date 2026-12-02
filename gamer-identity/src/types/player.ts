@@ -112,6 +112,7 @@ export interface Signature {
   signatureGames: SignatureGame[];
   recentWorlds: RecentWorld[];
   completion: CompletionRecord;
+  trophies: TrophyRecord;
   dataGaps: DataGapCode[];
   stats: {
     totalHours: number;
@@ -127,6 +128,26 @@ export interface AchievementRecord {
   gameName: string;
   title: string;
   unlockedAt: string;
+  description?: string;
+  icon?: string | null;
+}
+
+export interface PerfectGame {
+  appId: number;
+  name: string;
+  coverUrl: string | null;
+  hours: number;
+  count: number;
+}
+
+export interface TrophyRecord {
+  available: boolean;
+  unlocked: number;
+  total: number;
+  games: number;
+  percent: number | null;
+  perfect: PerfectGame[];
+  latest: AchievementRecord[];
 }
 
 export interface BadgeRecord {

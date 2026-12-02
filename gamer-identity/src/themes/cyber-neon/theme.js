@@ -30,6 +30,7 @@ export const cyberNeon = {
     '--accent-ink': '#04121a',
     '--good': '#3dffc0',
     '--warn': '#ffcc4d',
+    '--gold': '#f5c451',
     '--glow': '0 0 0 1px rgba(34, 224, 255, 0.22), 0 0 34px -6px rgba(34, 224, 255, 0.45)',
     '--glow-soft': '0 18px 60px -30px rgba(34, 224, 255, 0.55)',
     '--radius': '2px',
@@ -174,6 +175,9 @@ export const cyberNeon = {
     posterGames: '{n} games',
     posterCompletion: '{percent}% achievements',
     posterCompletionUnavailable: 'no achievement data',
+    posterAchievements: '{n} achievements',
+    posterPerfect: '{n} perfect runs',
+    posterPerfectOne: '1 perfect run',
     shareCta: 'Share my player identity',
     shareBarCta: 'Share',
     shareHint: 'Link, native share or a downloadable card',
@@ -204,6 +208,22 @@ export const cyberNeon = {
     recentLastPlayed: 'Last played {date}',
     recentHoursTotal: '{time} total',
     recentTwoWeeks: ' · {time} in the last two weeks',
+    vaultKicker: 'TROPHY VAULT',
+    vaultTitle: 'Earned, not guessed',
+    vaultLede:
+      'Counts cover {games} games whose achievement totals are public. Unlock names are quoted exactly as Steam reports them.',
+    vaultUnlocked: 'achievements unlocked',
+    vaultOfTotal: 'of {total} possible',
+    vaultPercent: 'completion',
+    vaultGames: 'games with records',
+    vaultPerfect: 'perfect runs',
+    vaultPerfectBadge: 'PERFECT RUN',
+    vaultPerfectLine: '{count} of {count} achievements',
+    vaultLatest: 'Latest unlocks',
+    vaultNamesNote:
+      'Achievement names and icons come from the public Steam profile. They are English because Steam’s XML feed does not translate them.',
+    vaultNamesMissing:
+      'Steam shared achievement totals for this library but no unlock names. Counts are shown above; no title is invented.',
     archiveKicker: 'DEEP ARCHIVE',
     archiveTitle: 'Deep archive',
     archiveIntro:
@@ -214,6 +234,10 @@ export const cyberNeon = {
     classifiedLine: '{share}% classified ({hours} h)',
     unclassifiedLine: 'Unclassified: {hours} h ({share}%)',
     recordsTitle: 'Records',
+    statHoursLabel: 'hours analysed',
+    statGamesLabel: 'games analysed',
+    statAchievementsLabel: 'achievements',
+    statPerfectLabel: 'perfect runs',
     recordHours: 'Total playtime',
     recordGamesAnalysed: 'Games analysed',
     recordGamesOwned: 'Games owned',
@@ -228,13 +252,15 @@ export const cyberNeon = {
       'Tags come from the public Steam store page. They describe what a game is, not what its player is like.',
     shareStudioTitle: 'Share this poster',
     shareStudioBody:
-      'The card contains only what is already public on this page: nickname, identity title, arc shares, representative games and the import date. No SteamID, friends or precise location.',
+      'The card contains only what is already public on this page: nickname, identity title, arc shares, representative covers, achievement counts and the import date. No SteamID, friends or precise location.',
     shareBandNoCard:
       'Public data is too thin for a highlight card. The link can still be shared; no card is generated.',
     shareNative: 'Share via this device',
     shareDownload: 'Download card',
     shareCopy: 'Copy link',
+    shareCopyCaption: 'Copy caption',
     shareCopied: 'Link copied',
+    shareCaptionCopied: 'Caption and link copied',
     shareCopyFailed: 'Copy failed — select the URL manually',
     shareUnavailable: 'Sharing images is not available here. Download the card and attach it instead.',
     shareNoCard:
@@ -243,14 +269,21 @@ export const cyberNeon = {
     sharePreviewAlt: 'Share card preview, {size}',
     shareCardNote: 'Generated from public Steam data',
     cardNoteMock: 'Prototype dataset — not a real account',
-    shareText: '{name} — {title}. Game arcs from public Steam data.',
-    shareTextMock: '{name} — {title}. A GI prototype profile using mock data.',
+    shareText: '{name} · {title}\n{stats}\nMy game identity, built from public Steam records.',
+    shareTextMock: '{name} · {title}\n{stats}\nGI prototype poster, built from mock data.',
+    shareStatsBase: '{hours} h · {games} games',
+    shareStatsAchievements: '{hours} h · {games} games · {achievements} achievements',
+    shareStatsPerfect:
+      '{hours} h · {games} games · {achievements} achievements · {perfect} perfect runs',
+    shareStatsPerfectOne:
+      '{hours} h · {games} games · {achievements} achievements · 1 perfect run',
     shareTitle: 'Gamer Identity',
     metaDescription:
       '{title}: {list}, out of {hours} analysed hours. Built from public Steam data, not a psychological test.',
     metaDescriptionNoTitle:
       'Public Steam data cannot support a game arc yet. Nothing on this page is guessed.',
     metaArc: '{arc} {share}%',
+    metaTrophies: ' {achievements} achievements unlocked across {games} games.',
     metaListSeparator: ', ',
     metaMockSuffix: 'This page is prototype mock data, not a real Steam account.',
     cardSizes: {
