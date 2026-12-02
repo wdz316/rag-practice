@@ -22,6 +22,7 @@ const BASE = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'http://1
  */
 const LIVE = process.argv.includes('--live');
 const ZH = process.argv.includes('--zh');
+const SHARE = process.argv.includes('--share');
 const OUT = path.resolve(__dirname, '..', 'docs', LIVE ? 'live-screenshots' : 'screenshots');
 const TAG = ZH ? 'zh-' : '';
 const ROOT = ZH ? '/zh' : '/';
@@ -55,6 +56,13 @@ async function settle(page) {
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
+  // A stale screenshot from an older layout is worse than no screenshot. Each
+  // language run only clears its own prefix, so `--zh` and the English run can
+  // share a folder without deleting each other's files.
+  for (const file of fs.readdirSync(OUT)) {
+    if (!file.endsWith('.png')) continue;
+    if (file.startsWith('zh-') === ZH) fs.unlinkSync(path.join(OUT, file));
+  }
   const browser = await chromium.launch();
 
   const desktop = await browser.newContext({
@@ -82,25 +90,61 @@ async function main() {
       path: path.join(OUT, `${TAG}desktop-${state.name}-full.png`),
       fullPage: true,
     });
+    if (SHARE) {
+      await dpage.click('.gi-poster [data-share-open]');
+      await dpage.waitForSelector('.gi-share-dialog');
+      await dpage
+        .waitForFunction(
+          () => {
+            const img = document.querySelector('.gi-share-preview img');
+            return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0;
+          },
+          { timeout: 45000 },
+        )
+        .catch(() => {});
+      await dpage.waitForTimeout(400);
+      await dpage.screenshot({ path: path.join(OUT, `${TAG}desktop-${state.name}-share.png`) });
+      await dpage.keyboard.press('Escape');
+    }
     await dpage.close();
 
     const mpage = await mobile.newPage();
     await mpage.goto(url, { waitUntil: 'domcontentloaded' });
     await settle(mpage);
     await mpage.screenshot({ path: path.join(OUT, `${TAG}mobile-${state.name}.png`) });
-    // second phone screen: the DNA module, reached by scrolling
+    // second phone screen: the strongest arcs
     await mpage.evaluate(() => {
-      const dna = document.querySelector('#gi-dna-title');
-      dna?.scrollIntoView({ block: 'start' });
+      const arcs = document.querySelector('#gi-arcs-title');
+      arcs?.scrollIntoView({ block: 'start' });
       window.scrollBy(0, -70);
     });
     await mpage.waitForTimeout(400);
-    await mpage.screenshot({ path: path.join(OUT, `${TAG}mobile-${state.name}-dna.png`) });
+    await mpage.screenshot({ path: path.join(OUT, `${TAG}mobile-${state.name}-arcs.png`) });
     await mpage.addStyleTag({ content: UNSTICK });
     await mpage.screenshot({
       path: path.join(OUT, `${TAG}mobile-${state.name}-full.png`),
       fullPage: true,
     });
+    if (SHARE) {
+      await mpage.evaluate(() => window.scrollTo(0, 0));
+      // UNSTICK hides the bar for the stitched screenshot; bring it back for
+      // the share flow, which is what a phone user interacts with.
+      await mpage.addStyleTag({ content: '.gi-mobilebar { display: flex !important; }' });
+      await mpage.click('.gi-mobilebar [data-share-open]');
+      await mpage.waitForSelector('.gi-share-dialog');
+      await mpage
+        .waitForFunction(
+          () => {
+            const img = document.querySelector('.gi-share-preview img');
+            return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0;
+          },
+          { timeout: 45000 },
+        )
+        .catch(() => {});
+      await mpage.waitForTimeout(400);
+      await mpage.screenshot({ path: path.join(OUT, `${TAG}mobile-${state.name}-share.png`) });
+      await mpage.keyboard.press('Escape');
+    }
     await mpage.close();
   }
 

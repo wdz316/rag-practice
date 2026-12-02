@@ -30,7 +30,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TAG_WEIGHTS } from '../src/domain/dimensions.js';
+import { ARC_TAG_WEIGHTS } from '../src/domain/arcs.js';
+import { parseSteamInput, profileXmlUrl } from './lib/steam-input.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_FILE = join(ROOT, 'src/data/steam-live.local.json');
@@ -39,7 +40,7 @@ const TAG_CACHE = join(ROOT, '.cache/steam-tags.json');
 const argv = process.argv.slice(2);
 const RAW_INDEX = argv.indexOf('--raw');
 const RAW_FILE = RAW_INDEX >= 0 ? argv[RAW_INDEX + 1] : null;
-const STEAM_ID = RAW_FILE ? '' : (argv[0] ?? '').trim();
+const PROFILE_INPUT = RAW_FILE ? '' : (argv[0] ?? '').trim();
 const KEY = process.env.STEAM_API_KEY ?? '';
 const WITH_ACHIEVEMENTS = argv.includes('--achievements');
 const TOP_GAMES = Number(process.env.STEAM_TOP_GAMES ?? 40);
@@ -88,8 +89,8 @@ async function fetchStoreTags(appId, cache) {
   return cache[appId];
 }
 
-async function fetchProfileXml(steamId) {
-  const res = await fetch(`https://steamcommunity.com/profiles/${steamId}/?xml=1`, {
+async function fetchProfileXml(xmlUrl) {
+  const res = await fetch(xmlUrl, {
     headers: { 'user-agent': UA },
   });
   const xml = await res.text();
@@ -105,6 +106,12 @@ async function fetchProfileXml(steamId) {
     avatarUrl: pick('avatarFull'),
     privacyState: pick('privacyState'),
   };
+}
+
+/** Vanity URL -> steamID64, through the keyless profile XML. */
+async function resolveVanity(vanity) {
+  const profile = await fetchProfileXml(profileXmlUrl(vanity));
+  return profile.steamId;
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -143,17 +150,36 @@ async function main() {
       die(`Cannot read ${RAW_FILE}: ${err.message}`);
     }
     if (!Array.isArray(raw.rows) || raw.rows.length === 0) die(`${RAW_FILE} has no rows.`);
-  } else if (!STEAM_ID) {
-    die('Usage: node scripts/steam-live.mjs <steamid64> [--achievements]\n       node scripts/steam-live.mjs --raw <export.json>');
+  } else if (!PROFILE_INPUT) {
+    die(
+      'Usage:\n' +
+        '  node scripts/steam-live.mjs <profile url | steamid64 | vanity>\n' +
+        '  node scripts/steam-live.mjs <profile> --achievements\n' +
+        '  node scripts/steam-live.mjs --raw <export.json>\n' +
+        'A profile URL or id needs no API key; see README for the library import modes.',
+    );
   }
 
-  const steamId = raw?.steamId ?? STEAM_ID;
+  let steamId = raw?.steamId ?? '';
+  if (!raw) {
+    const parsed = parseSteamInput(PROFILE_INPUT);
+    if (!parsed) die(`Cannot read "${PROFILE_INPUT}" as a Steam profile URL or id.`);
+    steamId = parsed.kind === 'id' ? parsed.steamId : await resolveVanity(parsed.vanity);
+    if (!steamId) die(`Steam did not resolve "${PROFILE_INPUT}" to a profile.`);
+  }
 
   // Always available, key or not: proves the profile exists and is public.
-  const profile = await fetchProfileXml(steamId);
+  const profile = await fetchProfileXml(profileXmlUrl(steamId));
   console.log(`profile   : ${profile.personaName} (${profile.steamId}) — ${profile.privacyState}`);
   if (!profile.personaName) die('Steam returned no profile for that id. Check the id or the profile URL.');
-  if (profile.privacyState !== 'public') die('Profile is not public. Set Profile > Privacy > My profile = Public.');
+  if (profile.privacyState !== 'public') {
+    die(
+      `Profile is not public (privacyState = ${profile.privacyState}).\n` +
+        '  A public Steam URL is readable, but the library is only importable when the owner\n' +
+        '  has set Game details = Public (or has explicitly consented). Friends-only libraries\n' +
+        '  are refused on purpose: friend visibility is not permission to build a profile page.',
+    );
+  }
 
   let persona = profile.personaName;
   let avatarUrl = profile.avatarUrl;
@@ -247,8 +273,8 @@ async function main() {
 
   // Which real tags our weight table does not know about yet.
   const seen = new Set(records.flatMap((r) => r.tags));
-  const unknown = [...seen].filter((t) => !Object.hasOwn(TAG_WEIGHTS, t)).sort();
-  const known = [...seen].filter((t) => Object.hasOwn(TAG_WEIGHTS, t)).sort();
+  const unknown = [...seen].filter((t) => !Object.hasOwn(ARC_TAG_WEIGHTS, t)).sort();
+  const known = [...seen].filter((t) => Object.hasOwn(ARC_TAG_WEIGHTS, t)).sort();
   console.log(`tags      : ${known.length} mapped, ${unknown.length} unmapped`);
   console.log(`  mapped  : ${known.join(', ')}`);
   if (unknown.length) console.log(`  unmapped: ${unknown.join(', ')}`);
@@ -318,3 +344,4 @@ async function main() {
 }
 
 main().catch((err) => die(err.stack ?? String(err)));
+

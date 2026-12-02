@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+/**
+ * Acceptance probe for the shipped page, against a running server.
+ *
+ *   node scripts/acceptance.cjs [baseUrl]
+ *
+ * Checks, for each state:
+ *   - HTTP 200 and the right <html lang>
+ *   - identity title / arc heading present
+ *   - OG + Twitter tags, and no highlight image when data is thin
+ *   - the share dialog opens, preloads the card, offers 3 sizes and a download
+ *   - the no-native-share fallback copies the link and reports it
+ *   - /api/card PNG dimensions match the TV, square and story formats
+ *
+ * No personal values are printed; live data is only checked for structure.
+ */
+
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+const BASE = process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? 'http://127.0.0.1:3210';
+const results = [];
+
+function check(name, fn) {
+  try {
+    const value = fn();
+    if (value && typeof value.then === 'function') throw new Error('async check');
+    results.push({ name, ok: true });
+    console.log(`  [ok]   ${name}`);
+  } catch (error) {
+    results.push({ name, ok: false, error });
+    console.log(`  [FAIL] ${name}\n      ${error.message.split('\n')[0]}`);
+  }
+}
+
+async function checkAsync(name, fn) {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`  [ok]   ${name}`);
+  } catch (error) {
+    results.push({ name, ok: false, error });
+    console.log(`  [FAIL] ${name}\n      ${error.message.split('\n')[0]}`);
+  }
+}
+
+async function pngSize(url) {
+  const response = await fetch(url);
+  const buffer = Buffer.from(await response.arrayBuffer());
+  assert.equal(response.status, 200, `${url} -> ${response.status}`);
+  assert.equal(buffer.subarray(0, 4).toString('hex'), '89504e47', 'not a PNG');
+  return {
+    width: buffer.readUInt32BE(16),
+    height: buffer.readUInt32BE(20),
+    bytes: buffer.length,
+  };
+}
+
+function meta(html, property) {
+  const byProperty = html.match(
+    new RegExp(`<meta[^>]+property="${property}"[^>]+content="([^"]*)"`, 'i'),
+  );
+  if (byProperty) return byProperty[1];
+  const byName = html.match(new RegExp(`<meta[^>]+name="${property}"[^>]+content="([^"]*)"`, 'i'));
+  return byName ? byName[1] : null;
+}
+
+async function main() {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'dark',
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
+  await context.addInitScript(() => {
+    // Force the clipboard fallback so the probe tests a path that works headless.
+    try {
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    } catch {
+      /* ignore */
+    }
+  });
+
+  const cases = [
+    { name: 'zh live', path: '/zh?player=live', lang: 'zh-CN', card: true },
+    { name: 'en live', path: '/?player=live', lang: 'en', card: true },
+    { name: 'zh flagship', path: '/zh?player=flagship', lang: 'zh-CN', card: true },
+    { name: 'zh mixed', path: '/zh?player=mixed', lang: 'zh-CN', card: true },
+    { name: 'zh sparse', path: '/zh?player=sparse', lang: 'zh-CN', card: false },
+    { name: 'zh private', path: '/zh?player=private', lang: 'zh-CN', card: false },
+  ];
+
+  for (const item of cases) {
+    console.log(`\n[${item.name}] ${item.path}`);
+    const response = await fetch(`${BASE}${item.path}`);
+    const html = await response.text();
+    await checkAsync('page returns 200', async () => assert.equal(response.status, 200));
+    check('html lang is correct', () => assert.match(html, new RegExp(`<html lang="${item.lang}"`)));
+    check('OG title and description exist', () => {
+      assert.ok(meta(html, 'og:title'));
+      assert.ok(meta(html, 'og:description'));
+    });
+    check('Twitter uses a large summary card', () => {
+      assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
+    });
+    check(
+      item.card ? 'a highlight card is advertised' : 'no misleading card for thin data',
+      () => {
+        const image = meta(html, 'og:image');
+        if (item.card) assert.ok(image, 'og:image missing');
+        else assert.equal(image, null, `og:image should be absent, got ${image}`);
+      },
+    );
+    if (item.path.includes('player=live')) {
+      check('live pages are not indexed', () => assert.match(html, /name="robots"[^>]+noindex/i));
+    }
+
+    const page = await context.newPage();
+    await page.goto(`${BASE}${item.path}`, { waitUntil: 'domcontentloaded' });
+    await checkAsync('identity title is rendered', async () => {
+      assert.equal(await page.locator('.gi-poster-title').count(), 1);
+    });
+    const titleText = await page.locator('.gi-poster-title').innerText();
+    await checkAsync('title line is not empty', async () =>
+      assert.ok(titleText.trim().length > 0),
+    );
+
+    if (item.card) {
+      await page.click('.gi-poster [data-share-open]');
+      await page.waitForSelector('.gi-share-dialog');
+      await checkAsync('three card sizes are offered', async () =>
+        assert.equal(await page.locator('.gi-share-sizes button').count(), 3),
+      );
+      await page.waitForFunction(
+        () => {
+          const image = document.querySelector('.gi-share-preview img');
+          return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+        },
+        { timeout: 45000 },
+      );
+      await checkAsync('card preview actually loaded', async () => {
+        const loaded = await page.evaluate(() => {
+          const image = document.querySelector('.gi-share-preview img');
+          return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+        });
+        assert.ok(loaded);
+      });
+      const href = await page.locator('.gi-share-actions a[download]').getAttribute('href');
+      await checkAsync('download link points at the card route', async () =>
+        assert.match(href ?? '', /^\/api\/card\//),
+      );
+
+      await page.click('.gi-share-actions .gi-btn--primary');
+      await page.waitForTimeout(500);
+      const toast = (await page.locator('.gi-toast').last().innerText()).trim();
+      await checkAsync('clipboard fallback reports a real result', async () =>
+        assert.ok(toast.length > 0, 'no status after copy'),
+      );
+      await page.keyboard.press('Escape');
+    } else {
+      await checkAsync('share stays available on a thin profile', async () =>
+        assert.ok((await page.locator('.gi-poster [data-share-open]').count()) > 0),
+      );
+    }
+    await page.close();
+  }
+
+  console.log('\n[card dimensions]');
+  for (const [size, width, height] of [
+    ['wide', 1200, 630],
+    ['square', 1080, 1080],
+    ['story', 1080, 1920],
+  ]) {
+    await checkAsync(`${size} is ${width}×${height}`, async () => {
+      const info = await pngSize(`${BASE}/api/card/${size}?player=live&lang=zh`);
+      assert.equal(info.width, width);
+      assert.equal(info.height, height);
+      assert.ok(info.bytes > 20000, `suspiciously small PNG (${info.bytes} bytes)`);
+    });
+  }
+  await checkAsync('thin data returns no highlight card', async () => {
+    const response = await fetch(`${BASE}/api/card/wide?player=sparse&lang=zh`);
+    assert.equal(response.status, 409);
+  });
+  await checkAsync('unknown player is rejected', async () => {
+    const response = await fetch(`${BASE}/api/card/wide?player=../../etc&lang=zh`);
+    assert.equal(response.status, 400);
+  });
+
+  await context.close();
+  await browser.close();
+
+  const failed = results.filter((result) => !result.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} acceptance checks passed`);
+  if (failed.length) process.exit(1);
+  console.log('acceptance: OK');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

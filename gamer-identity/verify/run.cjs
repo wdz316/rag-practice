@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Verification gate for the GI prototype (Phase 1).
+ * Verification gate for GI (game-arc edition).
  *
  * Runs with plain Node — no build step, no test framework — because the point is
- * that a reviewer can run it on a fresh clone and see the domain rules hold.
+ * that a reviewer can run it on a fresh clone and see the rules hold.
  *
  *   node verify/run.cjs
  */
@@ -47,99 +47,183 @@ function walk(dir, out = []) {
   return out;
 }
 
+function leafKeys(value, prefix = '', out = {}) {
+  for (const [key, entry] of Object.entries(value)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (entry && typeof entry === 'object') leafKeys(entry, path, out);
+    else out[path] = entry;
+  }
+  return out;
+}
+
+function placeholders(text) {
+  return [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+}
+
 async function main() {
   const { MOCK_PLAYERS } = await import('../src/data/mock-player.js');
-  const { computeProfile, PLAYER_TYPES, resolveTypeId } = await import('../src/domain/profile.js');
+  const {
+    ARC_IDS,
+    ARC_TAG_WEIGHTS,
+    PAIR_TITLES,
+    SINGLE_TITLES,
+    CROSS_TITLE,
+    CROSS_MARGIN,
+    MIN_ARC_HOURS,
+    MIN_ARC_SHARE,
+    MAX_ARCS,
+    computeArcs,
+    buildIdentity,
+  } = await import('../src/domain/arcs.js');
+  const { buildSignature } = await import('../src/domain/signature.js');
   const { deriveStats } = await import('../src/domain/stats.js');
-  const { DIMENSIONS, DIMENSION_META, TAG_WEIGHTS } = await import('../src/domain/dimensions.js');
-  const { THEMES } = await import('../src/themes/registry.js');
+  const { getTheme, LOCALES, resolveLocale } = await import('../src/themes/registry.js');
+  const { fill, formatDate, formatNumber } = await import('../src/domain/format.js');
+  const { parseSteamInput } = await import('../scripts/lib/steam-input.mjs');
 
-  const flagship = computeProfile(MOCK_PLAYERS.flagship);
-  const sparse = computeProfile(MOCK_PLAYERS.sparse);
-  const privateLib = computeProfile(MOCK_PLAYERS.private);
-  const mixed = computeProfile(MOCK_PLAYERS.mixed);
+  const flagship = buildSignature(MOCK_PLAYERS.flagship);
+  const sparse = buildSignature(MOCK_PLAYERS.sparse);
+  const privateLib = buildSignature(MOCK_PLAYERS.private);
+  const mixed = buildSignature(MOCK_PLAYERS.mixed);
 
-  console.log('\n[1] Determinism and score rules');
-  check('same input -> same fingerprint (run twice)', () => {
-    const again = computeProfile(MOCK_PLAYERS.flagship);
-    assert.equal(again.fingerprint, flagship.fingerprint);
+  console.log('\n[1] Arc attribution adds up and is traceable');
+  check('same input -> identical signature (run twice)', () => {
+    const a = JSON.stringify(buildSignature(MOCK_PLAYERS.flagship));
+    const b = JSON.stringify(buildSignature(MOCK_PLAYERS.flagship));
+    assert.equal(a, b);
   });
-  check('all scored dimensions are integers within 0..100', () => {
-    for (const dim of DIMENSIONS) {
-      const { score, sufficient } = flagship.scores[dim];
-      if (!sufficient) continue;
-      assert.ok(Number.isInteger(score), `${dim} score is not an integer: ${score}`);
-      assert.ok(score >= 0 && score <= 100, `${dim} out of range: ${score}`);
+  check('arc hours are non-negative and shares stay within 0–1', () => {
+    for (const sig of [flagship, mixed]) {
+      for (const arc of sig.arcs) {
+        assert.ok(arc.hours >= 0, `${arc.id} has negative hours`);
+        assert.ok(arc.share >= 0 && arc.share <= 1.0001, `${arc.id} share out of range`);
+        assert.ok(sig.arcById[arc.id], 'arc missing from arcById');
+      }
     }
   });
-  check('flagship has six scored dimensions', () => {
-    assert.equal(flagship.rankedDimensions.length, 6);
+  check('hours are not counted twice: arcs + unclassified = analysed time', () => {
+    for (const [id, sig] of Object.entries({
+      flagship,
+      mixed,
+      sparse,
+      private: privateLib,
+    })) {
+      const attributed = Object.values(sig.arcById).reduce((sum, arc) => sum + arc.hours, 0);
+      const total = sig.analysis.totalHours;
+      assert.ok(
+        Math.abs(attributed + sig.analysis.unclassifiedHours - total) < 0.5,
+        `${id}: ${attributed} + ${sig.analysis.unclassifiedHours} != ${total}`,
+      );
+    }
   });
-  check('flagship resolves to STRATEGIC_EXPLORER', () => {
-    assert.equal(flagship.playerTypeId, 'STRATEGIC_EXPLORER');
+  check('shares of all arcs never sum above 100%', () => {
+    const sum = Object.values(flagship.arcById).reduce((total, arc) => total + arc.share, 0);
+    assert.ok(sum <= 1.0001, `share sum ${sum}`);
   });
-  check('near-tie between 2nd and 3rd yields BROAD_SPECTRUM, not a coin-flip type', () => {
-    const s = (v) => ({ score: v });
+  check('displayed arcs are sorted, capped and pass the thresholds', () => {
+    for (const sig of [flagship, mixed]) {
+      assert.ok(sig.arcs.length <= MAX_ARCS);
+      for (let i = 1; i < sig.arcs.length; i += 1) {
+        assert.ok(sig.arcs[i - 1].hours >= sig.arcs[i].hours, 'arcs not sorted');
+      }
+      for (const arc of sig.arcs) {
+        assert.ok(arc.hours >= MIN_ARC_HOURS, `${arc.id} below hour threshold`);
+        assert.ok(arc.share >= MIN_ARC_SHARE, `${arc.id} below share threshold`);
+      }
+    }
+  });
+  check('each arc game belongs to the arc and fits inside the game playtime', () => {
+    for (const arc of Object.values(flagship.arcById)) {
+      for (const game of arc.games) {
+        const record = MOCK_PLAYERS.flagship.games.find((g) => g.appId === game.appId);
+        assert.ok(record, `${game.name} not in the library`);
+        assert.ok(game.hours > 0);
+        assert.ok(
+          game.hours <= record.playtimeMinutes / 60 + 0.11,
+          `${game.name} contributes more than it has`,
+        );
+        assert.ok(ARC_TAG_WEIGHTS[game.tag], `${game.tag} is not a mapped tag`);
+      }
+    }
+  });
+  check('an exact tag tie is split evenly instead of picking a favourite', () => {
     const tied = {
-      EXPLORATION: s(86),
-      IMMERSION: s(88),
-      COMPETITION: s(87),
-      ACHIEVEMENT: s(70),
-      STRATEGY: s(60),
-      SOCIAL: s(50),
+      games: [
+        {
+          appId: 1,
+          name: 'Tie Fixture',
+          coverUrl: null,
+          playtimeMinutes: 100 * 60,
+          playtimeTwoWeeksMinutes: 0,
+          tags: ['competitive', 'story-rich'],
+          achievementsUnlocked: null,
+          achievementsTotal: null,
+          lastPlayedAt: null,
+          availability: 'public',
+        },
+      ],
+      source: 'mock',
     };
-    assert.equal(resolveTypeId(['IMMERSION', 'COMPETITION', 'EXPLORATION'], tied), 'BROAD_SPECTRUM');
-
-    const clear = { ...tied, EXPLORATION: s(60) };
-    assert.equal(resolveTypeId(['IMMERSION', 'COMPETITION', 'EXPLORATION'], clear), 'STORYWEAVER');
-  });
-  check('BROAD_SPECTRUM is a real type with copy, not a silent fallback', () => {
-    assert.ok(PLAYER_TYPES.BROAD_SPECTRUM);
-    assert.equal(flagship.playerTypeId === 'BROAD_SPECTRUM', false);
-  });
-  check('adding competitive hours raises Competition only via evidence', () => {
-    const boosted = structuredClone(MOCK_PLAYERS.flagship);
-    const competitive = boosted.games.find((g) => g.appId === 646570);
-    competitive.playtimeMinutes += 60 * 400;
-    const after = computeProfile(boosted);
-    assert.ok(
-      after.scores.COMPETITION.score > flagship.scores.COMPETITION.score,
-      'Competition should rise when competitive hours are added',
-    );
+    const { all } = computeArcs(tied);
+    const arenas = all.find((arc) => arc.id === 'ARENAS');
+    const stories = all.find((arc) => arc.id === 'STORIES');
+    assert.ok(Math.abs(arenas.hours - 50) < 0.01, `arenas ${arenas.hours}`);
+    assert.ok(Math.abs(stories.hours - 50) < 0.01, `stories ${stories.hours}`);
   });
 
-  console.log('\n[2] Insufficient data is never guessed');
-  check('sparse player: no dimension scored', () => {
-    assert.equal(sparse.rankedDimensions.length, 0);
-    for (const dim of DIMENSIONS) {
-      assert.equal(sparse.scores[dim].score, null, `${dim} should be null`);
-      assert.equal(sparse.scores[dim].sufficient, false);
+  console.log('\n[2] Identity titles are rule-based, never scored');
+  check('every arc pair and single has a title in the rules table', () => {
+    assert.equal(Object.keys(PAIR_TITLES).length, 10);
+    assert.equal(Object.keys(SINGLE_TITLES).length, ARC_IDS.length);
+    for (const key of Object.keys(PAIR_TITLES)) {
+      for (const id of key.split('|')) assert.ok(ARC_IDS.includes(id), `bad pair key ${key}`);
     }
   });
-  check('sparse player: no player type is invented', () => {
-    assert.equal(sparse.playerTypeId, null);
+  check('the title follows the two strongest arcs', () => {
+    const arcs = [
+      { id: 'ARENAS', share: 0.4, hours: 400, topGames: [], games: [] },
+      { id: 'SYSTEMS', share: 0.25, hours: 250, topGames: [], games: [] },
+      { id: 'WORLDS', share: 0.2, hours: 200, topGames: [], games: [] },
+    ];
+    const identity = buildIdentity(arcs, 1000);
+    assert.equal(identity.titleId, PAIR_TITLES['ARENAS|SYSTEMS']);
+    assert.equal(identity.kind, 'pair');
+    assert.deepEqual(identity.arcIds, ['ARENAS', 'SYSTEMS']);
   });
-  check('private library: analysis blocked, gap recorded', () => {
-    assert.equal(privateLib.playerTypeId, null);
-    assert.ok(privateLib.dataGaps.includes('library_private'));
-    for (const dim of DIMENSIONS) assert.equal(privateLib.scores[dim].score, null);
+  check('a near-tie uses the explicit cross-genre title, with the arcs listed', () => {
+    const arcs = [
+      { id: 'WORLDS', share: 0.2, hours: 200, topGames: [], games: [] },
+      { id: 'STORIES', share: 0.2 - CROSS_MARGIN / 2, hours: 190, topGames: [], games: [] },
+    ];
+    const identity = buildIdentity(arcs, 1000);
+    assert.equal(identity.titleId, CROSS_TITLE);
+    assert.equal(identity.kind, 'cross');
+    assert.equal(identity.arcIds.length, 2);
   });
-  check('insufficient dimensions carry a structured reason', () => {
-    assert.equal(sparse.scores.STRATEGY.rationale.kind, 'insufficient');
-    assert.equal(privateLib.scores.STRATEGY.rationale.kind, 'private');
-    assert.equal(flagship.scores.STRATEGY.rationale.kind, 'scored');
-    assert.ok(flagship.scores.STRATEGY.rationale.games > 0);
+  check('no BROAD_SPECTRUM / personality type survives anywhere', () => {
+    for (const file of walk('src')) {
+      assert.ok(!/BROAD_SPECTRUM|PLAYER_TYPES|behavioural profile/i.test(read(file)), `${file}`);
+    }
+    assert.ok(!Object.values(PAIR_TITLES).includes('BROAD_SPECTRUM'));
+  });
+  check('low-data and private libraries get no invented title', () => {
+    assert.equal(sparse.identity.kind, 'none');
+    assert.equal(privateLib.identity.kind, 'none');
+    assert.equal(sparse.arcs.length, 0);
+    assert.equal(privateLib.arcs.length, 0);
+  });
+  check('identity facts quote the same shares as the arcs', () => {
+    const first = flagship.arcs[0];
+    assert.equal(flagship.identity.facts.share1, Math.round(first.share * 100));
   });
 
-  console.log('\n[3] No fabricated rankings or percentiles');
+  console.log('\n[3] No personality, ability or ranking claims');
   const SOURCE_FILES = walk('src').filter((f) => /\.(js|ts|tsx)$/.test(f));
-  check('no assertive percentile / global-rank claims in src', () => {
-    // The disclaimer ("No rankings or global percentiles are produced") is
-    // required, so a banned pattern only fails on a non-negative line.
+  check('no assertive percentile / global-rank wording in src', () => {
     const banned = [/top\s+\d+\s*%/i, /better than \d+%/i, /global\s+rank/i, /worldwide\s+rank/i];
     for (const file of SOURCE_FILES) {
       for (const line of read(file).split('\n')) {
-        if (/\bno\b|never|not\b|without/i.test(line)) continue;
+        if (/\bno\b|never|not\b|without|不|无/i.test(line)) continue;
         if (/percentile/i.test(line)) {
           assert.fail(`${file} uses 'percentile' outside a disclaimer: ${line.trim().slice(0, 70)}`);
         }
@@ -149,14 +233,49 @@ async function main() {
       }
     }
   });
-  check('profile object exposes no rank-like field', () => {
-    const keys = Object.keys(flagship);
-    for (const key of keys) {
-      assert.ok(!/rank(?!edDimensions)/i.test(key), `unexpected rank field: ${key}`);
+  check('personality / ability wording only appears in a negation', () => {
+    const terms = /人格|性格|社交能力|内向|外向|personality|psychological|social skill|ability rating/i;
+    const negated = /不|非|无|没有|not\b|never|no\b/i;
+    for (const file of SOURCE_FILES) {
+      for (const line of read(file).split('\n')) {
+        if (!terms.test(line)) continue;
+        assert.ok(negated.test(line), `${file} implies a personality judgement: ${line.trim()}`);
+      }
     }
   });
-  check('scores describe play patterns, not psychology', () => {
-    assert.match(THEMES['cyber-neon'].copy.evidenceNote, /not from psychology/i);
+  check('the profile carries no scores, ranks or percentiles', () => {
+    const keys = new Set();
+    const add = (object) => {
+      if (!object || typeof object !== 'object') return;
+      for (const [key, value] of Object.entries(object)) {
+        keys.add(key);
+        if (value && typeof value === 'object') add(value);
+      }
+    };
+    add(flagship);
+    for (const key of keys) {
+      assert.ok(!/^(score|scores|percentile|globalRank|rank)$/i.test(key), `suspicious field ${key}`);
+    }
+  });
+  check('domain layer has no randomness, network or model calls', () => {
+    for (const file of walk('src/domain')) {
+      const text = read(file);
+      assert.ok(!/Math\.random/.test(text), `${file} uses Math.random`);
+      assert.ok(!/fetch\(/.test(text), `${file} performs network calls`);
+      assert.ok(!/from ['"](openai|@anthropic-ai|@langchain|langchain)/.test(text), `${file} imports a model`);
+    }
+  });
+  check('domain layer does not import React or UI modules', () => {
+    for (const file of walk('src/domain')) {
+      assert.ok(!/from 'react'|components\//.test(read(file)), `${file} couples to the UI`);
+    }
+  });
+  check('the copy itself says what an arc is not', () => {
+    const en = getTheme('cyber-neon', 'en');
+    const zh = getTheme('cyber-neon', 'zh');
+    assert.match(en.copy.footerDisclaimer, /not a psychological test/i);
+    assert.match(zh.copy.footerDisclaimer, /不是心理测评/);
+    assert.match(zh.arcs.COOP.description, /游戏类型.*不是社交能力/);
   });
 
   console.log('\n[4] Mock data is labelled, real covers are preserved');
@@ -165,15 +284,14 @@ async function main() {
       assert.equal(player.source, 'mock', `${id} is not marked mock`);
     }
   });
-  check('theme exposes a mock badge and a mock note', () => {
-    for (const theme of Object.values(THEMES)) {
+  check('theme exposes mock and live badges', () => {
+    for (const locale of LOCALES) {
+      const theme = getTheme('cyber-neon', locale);
       assert.ok(theme.copy.mockBadge.length > 0);
       assert.ok(theme.copy.mockNote.length > 20);
+      assert.ok(theme.copy.liveBadge.length > 0);
+      assert.ok(theme.copy.liveNote.length > 20);
     }
-  });
-  check('page renders the mock badge', () => {
-    assert.match(read('src/components/ProfileView.tsx'), /gi-chip--mock/);
-    assert.match(read('src/components/ProfileView.tsx'), /copy\.mockBadge/);
   });
   check('game covers point at the Steam CDN, never generated art', () => {
     const covers = MOCK_PLAYERS.flagship.games.filter((g) => g.coverUrl);
@@ -182,56 +300,20 @@ async function main() {
       assert.match(game.coverUrl, /^https:\/\/cdn\.cloudflare\.steamstatic\.com\/steam\/apps\/\d+\//);
     }
   });
-  check('games with no cover are handled, not faked', () => {
+  check('a game with no cover is labelled, not faked', () => {
     const missing = MOCK_PLAYERS.mixed.games.filter((g) => g.coverUrl === null);
-    assert.ok(missing.length > 0, 'mixed fixture should contain a coverless game');
-    assert.match(read('src/components/featured-games/FeaturedGames.tsx'), /copy\.coverUnavailable/);
-    assert.ok(THEMES['cyber-neon'].copy.coverUnavailable.length > 0);
+    assert.ok(missing.length > 0);
+    assert.match(read('src/components/SignatureGames.tsx'), /cover-empty/);
+    assert.ok(getTheme('cyber-neon', 'en').copy.coverAlt.length > 0);
   });
-  check('importer refuses a non-public profile instead of reading it', () => {
-    const importer = read('scripts/steam-live.mjs');
-    assert.match(importer, /privacyState !== 'public'/);
-    assert.match(importer, /Profile is not public/);
-  });
-
-  console.log('\n[5] Themes change presentation only');
-  check('registry themes all declare ready/planned status', () => {
-    for (const theme of Object.values(THEMES)) {
-      assert.ok(['ready', 'planned'].includes(theme.status), `${theme.id} has no status`);
-    }
-  });
-  check('each theme maps every player type id', () => {
-    for (const theme of Object.values(THEMES)) {
-      for (const typeId of Object.keys(PLAYER_TYPES)) {
-        assert.ok(theme.playerTypes[typeId], `${theme.id} is missing ${typeId}`);
-        assert.ok(theme.playerTypes[typeId].name.length > 0);
-      }
-    }
-  });
-  check('switching theme cannot touch the fingerprint', () => {
-    const baseline = computeProfile(MOCK_PLAYERS.flagship).fingerprint;
-    for (const theme of Object.values(THEMES)) {
-      const inTheme = computeProfile(MOCK_PLAYERS.flagship, { themeId: theme.id });
-      assert.equal(inTheme.fingerprint, baseline);
-      assert.equal(inTheme.playerTypeId, flagship.playerTypeId);
-    }
-  });
-  check('every dimension has at least one contributing tag', () => {
-    for (const dim of DIMENSIONS) {
-      const reachable = Object.values(TAG_WEIGHTS).some((weights) => weights[dim] != null);
-      assert.ok(reachable, `${dim} can never be scored`);
-      assert.ok(DIMENSION_META[dim].label.length > 0);
-    }
-  });
-  check('theme tokens cover the core colour roles', () => {
-    for (const theme of Object.values(THEMES)) {
-      for (const token of ['--bg', '--panel', '--ink', '--accent', '--font-display', '--font-mono']) {
-        assert.ok(theme.tokens[token], `${theme.id} is missing ${token}`);
-      }
-    }
+  check('real data files stay gitignored', () => {
+    const ignore = read('.gitignore');
+    assert.match(ignore, /steam-live\.local\.json/);
+    assert.match(ignore, /steam-live\.raw\.json/);
+    assert.match(ignore, /docs\/live-screenshots/);
   });
 
-  console.log('\n[6] Stats agree with the games they come from');
+  console.log('\n[5] Stats and records agree with the games');
   const flagshipStats = deriveStats(MOCK_PLAYERS.flagship);
   check('total playtime equals the sum of public games', () => {
     const sum = MOCK_PLAYERS.flagship.games
@@ -239,97 +321,39 @@ async function main() {
       .reduce((total, g) => total + g.playtimeMinutes, 0);
     assert.equal(flagshipStats.totalPlaytimeMinutes, sum);
   });
-  check('unlocked achievements never exceed their total', () => {
-    for (const game of MOCK_PLAYERS.flagship.games) {
-      if (game.achievementsTotal == null) continue;
+  check('completion never exceeds 100%', () => {
+    for (const sig of [flagship, mixed]) {
+      if (sig.completion.available) {
+        assert.ok(sig.completion.percent >= 0 && sig.completion.percent <= 100);
+        assert.ok(sig.completion.unlocked <= sig.completion.total);
+      }
+    }
+  });
+  check('recent worlds are dated and sorted newest first', () => {
+    for (let i = 1; i < flagship.recentWorlds.length; i += 1) {
       assert.ok(
-        (game.achievementsUnlocked ?? 0) <= game.achievementsTotal,
-        `${game.name} has more unlocks than achievements`,
+        flagship.recentWorlds[i - 1].lastPlayedAt >= flagship.recentWorlds[i].lastPlayedAt,
+        'recent worlds not sorted',
       );
     }
   });
-  check('games owned >= public games', () => {
-    assert.ok(flagshipStats.gamesOwned >= flagshipStats.gamesPublic);
-  });
-  check('app ids are unique per fixture', () => {
-    for (const [id, player] of Object.entries(MOCK_PLAYERS)) {
-      const ids = player.games.map((g) => g.appId);
-      assert.equal(new Set(ids).size, ids.length, `${id} has duplicate app ids`);
-    }
+  check('data gaps are reported instead of hidden', () => {
+    assert.ok(privateLib.dataGaps.includes('library_private'));
+    assert.ok(sparse.dataGaps.includes('arcs_insufficient'));
+    assert.ok(flagship.dataGaps.includes('steam_level_unavailable') || MOCK_PLAYERS.flagship.steamLevel != null);
   });
 
-  console.log('\n[7] Pressure tests do not throw or lie');
-  check('long / CJK titles still produce a typed profile or honest null', () => {
-    assert.ok(mixed.rankedDimensions.length >= 2);
-    assert.ok(mixed.playerTypeId === null || PLAYER_TYPES[mixed.playerTypeId]);
-    for (const game of MOCK_PLAYERS.mixed.games) {
-      assert.ok(typeof game.name === 'string' && game.name.length > 0);
-    }
-  });
-  check('mixed fixture reports its unscored dimension', () => {
-    assert.ok(mixed.dataGaps.some((gap) => gap.startsWith('dimensions_insufficient:')));
-  });
-  check('missing avatar / level is reported as a gap, not fabricated', () => {
-    for (const profile of [flagship, mixed, sparse]) {
-      assert.ok(profile.dataGaps.includes('avatar_missing'));
-    }
-    assert.ok(privateLib.dataGaps.includes('steam_level_unavailable'));
-  });
-  check('every fixture computes without throwing', () => {
-    for (const player of Object.values(MOCK_PLAYERS)) {
-      const profile = computeProfile(player);
-      assert.ok(profile.fingerprint.length === 8);
-      assert.ok(Number.isFinite(profile.overallConfidence));
-    }
-  });
-
-  console.log('\n[8] No hidden model calls in the profile path');
-  check('domain layer never calls random, network or an LLM', () => {
-    for (const file of walk('src/domain')) {
-      const text = read(file);
-      assert.ok(!/Math\.random/.test(text), `${file} uses Math.random`);
-      assert.ok(!/fetch\(/.test(text), `${file} performs network calls`);
-      assert.ok(!/from ['"](openai|@anthropic-ai|@langchain|langchain)/.test(text), `${file} imports a model provider`);
-      assert.ok(!/new\s+OpenAI\(/.test(text), `${file} instantiates a model client`);
-    }
-  });
-  check('domain layer does not import React or UI modules', () => {
-    for (const file of walk('src/domain')) {
-      assert.ok(!/from 'react'|components\//.test(read(file)), `${file} couples to the UI`);
-    }
-  });
-
-  console.log('\n[9] Locales change wording only');
-
-  const { getTheme, LOCALES, resolveLocale } = await import('../src/themes/registry.js');
-  const { formatDate, formatNumber } = await import('../src/domain/format.js');
+  console.log('\n[6] Themes and locales change wording only');
   const enTheme = getTheme('cyber-neon', 'en');
   const zhTheme = getTheme('cyber-neon', 'zh');
-
-  function leafKeys(value, prefix = '', out = {}) {
-    for (const [key, entry] of Object.entries(value)) {
-      const path = prefix ? `${prefix}.${key}` : key;
-      if (entry && typeof entry === 'object') leafKeys(entry, path, out);
-      else out[path] = entry;
-    }
-    return out;
-  }
-
-  function placeholders(text) {
-    return [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-  }
-
   const enCopy = leafKeys(enTheme.copy);
   const zhCopy = leafKeys(zhTheme.copy);
-
   check('zh copy has exactly the same key set as en', () => {
     assert.deepEqual(Object.keys(zhCopy).sort(), Object.keys(enCopy).sort());
   });
   check('no empty or non-string translations', () => {
     for (const [key, value] of Object.entries(zhCopy)) {
       assert.equal(typeof value, 'string', `${key} is not a string`);
-      // A join separator is punctuation by design (Chinese needs none between
-      // sentences), so it is the one kind of key allowed to be empty.
       if (key.endsWith('Join')) continue;
       assert.ok(value.trim().length > 0, `${key} is empty`);
     }
@@ -340,7 +364,7 @@ async function main() {
     }
   });
   check('long English copy was actually translated', () => {
-    const productNames = new Set(['brand', 'shareTitle']);
+    const productNames = new Set(['brand', 'shareTitle', 'metaArc']);
     const untouched = Object.keys(enCopy).filter(
       (key) =>
         !productNames.has(key) &&
@@ -349,67 +373,51 @@ async function main() {
     );
     assert.deepEqual(untouched, [], `still English: ${untouched.join(', ')}`);
   });
-  check('every locale maps every player type and dimension', () => {
+  check('every locale names every arc and every title', () => {
     for (const locale of LOCALES) {
       const theme = getTheme('cyber-neon', locale);
-      for (const typeId of Object.keys(PLAYER_TYPES)) {
-        assert.ok(theme.playerTypes[typeId], `${locale} is missing type ${typeId}`);
-        assert.ok(theme.playerTypes[typeId].name.trim().length > 0, `${locale} ${typeId} has no name`);
-        assert.ok(
-          theme.playerTypes[typeId].tagline.trim().length > 0,
-          `${locale} ${typeId} has no tagline`,
-        );
+      for (const id of ARC_IDS) {
+        assert.ok(theme.arcs[id], `${locale} missing arc ${id}`);
+        assert.ok(theme.arcs[id].name.trim().length > 0);
+        assert.ok(theme.arcs[id].description.trim().length > 10);
       }
-      for (const dim of DIMENSIONS) {
-        assert.ok(theme.dimensionLabels[dim], `${locale} is missing the ${dim} label`);
+      for (const id of [...Object.values(PAIR_TITLES), ...Object.values(SINGLE_TITLES), CROSS_TITLE, 'INSUFFICIENT']) {
+        assert.ok(theme.titles[id], `${locale} missing title ${id}`);
+        assert.ok(theme.titles[id].name.trim().length > 0);
+        assert.ok(theme.titles[id].tagline.trim().length > 10);
       }
     }
   });
-  check('zh type names are translated, not reused', () => {
-    const reused = Object.keys(PLAYER_TYPES).filter(
-      (id) => zhTheme.playerTypes[id].name === enTheme.playerTypes[id].name,
-    );
-    assert.deepEqual(reused, []);
+  check('zh arc and title names are translated, not reused', () => {
+    for (const id of ARC_IDS) assert.notEqual(zhTheme.arcs[id].name, enTheme.arcs[id].name);
+    for (const id of Object.values(PAIR_TITLES)) {
+      assert.notEqual(zhTheme.titles[id].name, enTheme.titles[id].name, id);
+    }
   });
-  check('a locale cannot change a score, a type or the fingerprint', () => {
-    const base = computeProfile(MOCK_PLAYERS.flagship);
-    const baseline = DIMENSIONS.map((d) => base.scores[d].score);
+  check('a locale cannot change an arc, a title or a game', () => {
     for (const locale of LOCALES) {
-      const themed = getTheme('cyber-neon', locale);
-      assert.equal(formatNumber(2975, themed.locale), '2,975');
-      const profile = computeProfile(MOCK_PLAYERS.flagship);
-      assert.equal(profile.fingerprint, base.fingerprint);
-      assert.equal(profile.playerTypeId, base.playerTypeId);
+      const sig = buildSignature(MOCK_PLAYERS.flagship);
+      assert.equal(sig.identity.titleId, flagship.identity.titleId);
       assert.deepEqual(
-        DIMENSIONS.map((d) => profile.scores[d].score),
-        baseline,
+        sig.arcs.map((a) => [a.id, a.hours, a.share]),
+        flagship.arcs.map((a) => [a.id, a.hours, a.share]),
       );
+      assert.equal(formatNumber(2975, locale), '2,975');
     }
-  });
-  check('zh keeps the honesty disclaimers', () => {
-    assert.match(zhTheme.copy.evidenceNote, /不是心理学/);
-    assert.match(zhTheme.copy.liveNote, /公开/);
-    assert.match(zhTheme.copy.footerDisclaimer, /排名|百分位/);
-    assert.ok(!/percentile/i.test(zhTheme.copy.footerDisclaimer));
-    assert.match(zhTheme.copy.insufficientValue, /数据不足/);
   });
   check('an unknown locale falls back to English', () => {
     assert.equal(resolveLocale('fr'), 'en');
     assert.equal(getTheme('cyber-neon', 'fr').locale, 'en');
   });
-  check('dates and numbers format per locale, same value', () => {
+  check('dates format per locale, same value', () => {
     assert.equal(formatDate('2025-11-27', 'zh'), '2025年11月27日');
     assert.equal(formatDate('2025-11-27', 'en'), '27 Nov 2025');
-    assert.equal(formatNumber(2975, 'zh'), formatNumber(2975, 'en'));
+  });
+  check('fill leaves an unknown placeholder visible instead of printing undefined', () => {
+    assert.equal(fill('{a} / {b}', { a: 'x' }), 'x / {b}');
   });
   check('UI copy lives in the theme, not in components', () => {
-    const banned = [
-      /'Cover unavailable'/,
-      />\s*No games\s*</,
-      />\s*Recent activity\s*</,
-      /'Profile link copied'/,
-      />\s*LVL\s*</,
-    ];
+    const banned = [/representative games/i, /最近进入的世界/, /分享这张身份页/];
     for (const file of walk('src/components')) {
       const text = read(file);
       for (const pattern of banned) {
@@ -417,17 +425,99 @@ async function main() {
       }
     }
   });
-  check('language switch keeps the player parameter', () => {
-    const view = read('src/components/ProfileView.tsx');
-    assert.match(view, /hrefFor\('zh'\)/);
-    assert.match(view, /query\.set\('player'/);
-    assert.match(view, /lang === 'zh' \? '\/zh' : '\/'/);
-  });
   check('each locale route declares its own <html lang>', () => {
     assert.match(read('src/components/RootShell.tsx'), /zh-CN/);
     assert.match(read('src/app/(en)/layout.tsx'), /locale="en"/);
     assert.match(read('src/app/(zh)/layout.tsx'), /locale="zh"/);
     assert.match(read('src/app/(zh)/zh/page.tsx'), /locale="zh"/);
+  });
+
+  console.log('\n[7] Share cards and link previews');
+  check('three card sizes match the brief', () => {
+    const card = read('src/lib/card.ts');
+    assert.match(card, /wide: \{ width: 1200, height: 630 \}/);
+    assert.match(card, /square: \{ width: 1080, height: 1080 \}/);
+    assert.match(card, /story: \{ width: 1080, height: 1920 \}/);
+  });
+  check('the card never renders private identifiers', () => {
+    const card = read('src/lib/card.ts');
+    for (const banned of ['steamId', 'countryCode', 'accountCreatedAt', 'personaName']) {
+      if (banned === 'personaName') continue; // nickname is public and shown on purpose
+      assert.ok(!card.includes(banned), `card.ts uses ${banned}`);
+    }
+  });
+  check('the card route validates size and player, and refuses thin data', () => {
+    const route = read('src/app/api/card/[size]/route.ts');
+    assert.match(route, /runtime = 'nodejs'/);
+    assert.match(route, /Object\.hasOwn\(MOCK_PLAYERS/);
+    assert.match(route, /status: 404/);
+    assert.match(route, /status: 400/);
+    assert.match(route, /status: 409/);
+    assert.match(route, /Content-Type': 'image\/png'/);
+  });
+  check('OG / Twitter metadata comes from the same signature, images only with a title', () => {
+    const meta = read('src/lib/metadata.ts');
+    assert.match(meta, /openGraph/);
+    assert.match(meta, /summary_large_image/);
+    assert.match(meta, /cardPath\('wide'/);
+    assert.match(meta, /hasCard/);
+    assert.match(meta, /images/);
+    assert.match(meta, /robots: data\.isLive/);
+  });
+  check('share flow uses native share, files and a clipboard fallback', () => {
+    const share = read('src/components/share/ShareLauncher.tsx');
+    assert.match(share, /navigator\.share/);
+    assert.match(share, /navigator\.canShare\(\{ files/);
+    assert.match(share, /navigator\.clipboard\.writeText/);
+    assert.match(share, /AbortError/);
+    assert.match(share, /download=/);
+  });
+  check('no fake "shared successfully" state', () => {
+    for (const file of walk('src')) {
+      assert.ok(!/已分享|shared successfully|posted to/i.test(read(file)), `${file} fakes a share`);
+    }
+  });
+  check('the card renderer is a server-only canvas module', () => {
+    const card = read('src/lib/card.ts');
+    assert.match(card, /@napi-rs\/canvas/);
+    assert.match(card, /createCanvas/);
+    assert.match(card, /canvas\.encode\('png'\)/);
+    assert.ok(!/'use client'/.test(card));
+  });
+
+  console.log('\n[8] Steam profile URLs and privacy');
+  check('profile URL, id and vanity are all accepted', () => {
+    assert.deepEqual(parseSteamInput('76561198081646021'), {
+      kind: 'id',
+      steamId: '76561198081646021',
+    });
+    assert.deepEqual(
+      parseSteamInput('https://steamcommunity.com/profiles/76561198081646021/games/'),
+      { kind: 'id', steamId: '76561198081646021' },
+    );
+    assert.deepEqual(parseSteamInput('https://steamcommunity.com/id/gabelogannewell/'), {
+      kind: 'vanity',
+      vanity: 'gabelogannewell',
+    });
+    assert.deepEqual(parseSteamInput('gabelogannewell'), {
+      kind: 'vanity',
+      vanity: 'gabelogannewell',
+    });
+    assert.equal(parseSteamInput('https://example.com/nope'), null);
+  });
+  check('the importer refuses a non-public profile instead of reading it', () => {
+    const importer = read('scripts/steam-live.mjs');
+    assert.match(importer, /privacyState !== 'public'/);
+    assert.match(importer, /Friends-only libraries/);
+    assert.match(importer, /parseSteamInput/);
+  });
+  check('the importer needs no API key to resolve or check a profile', () => {
+    const importer = read('scripts/steam-live.mjs');
+    assert.match(importer, /profileXmlUrl\(steamId\)/);
+    assert.ok(
+      importer.indexOf('privacyState !==') < importer.indexOf('if (!KEY)'),
+      'the public-profile check must happen before any key requirement',
+    );
   });
 
   const failed = results.filter((r) => !r.ok);

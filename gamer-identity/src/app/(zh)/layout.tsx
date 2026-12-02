@@ -4,9 +4,9 @@ import { RootShell } from '@/components/RootShell';
 import '../globals.css';
 
 export const metadata: Metadata = {
-  title: 'Gamer Identity — 玩家画像',
+  title: 'Gamer Identity — 玩家身份海报',
   description:
-    '一个 Steam 玩家画像原型：六维游戏 DNA、代表性游戏和可分享的身份页。第一阶段使用模拟数据。',
+    '由公开 Steam 记录生成的玩家身份海报：游戏轨迹、代表作和可分享的分享卡。不是心理测评。',
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

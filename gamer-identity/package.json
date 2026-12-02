@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -11,6 +12,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "playwright": "^1.65.1",
     "typescript": "^7.0.2"
   },
@@ -19,6 +21,9 @@
     "build": "next build",
     "start": "next start -p 3210",
     "typecheck": "tsc --noEmit",
-    "verify": "node verify/run.cjs"
+    "verify": "node verify/run.cjs",
+    "acceptance": "node scripts/acceptance.cjs",
+    "screenshots": "node scripts/screenshots.cjs",
+    "screenshots:live": "node scripts/screenshots.cjs --live --share"
   }
 }

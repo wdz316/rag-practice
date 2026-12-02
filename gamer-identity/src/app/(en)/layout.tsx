@@ -4,9 +4,9 @@ import { RootShell } from '@/components/RootShell';
 import '../globals.css';
 
 export const metadata: Metadata = {
-  title: 'Gamer Identity — Player Profile',
+  title: 'Gamer Identity — Player Poster',
   description:
-    'A Steam player profile prototype: six-dimension play DNA, featured games and a shareable identity. Phase 1 uses mock data.',
+    'A game identity poster built from public Steam records: game arcs, representative games and a shareable card. Not a personality test.',
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

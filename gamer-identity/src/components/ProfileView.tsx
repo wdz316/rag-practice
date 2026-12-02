@@ -1,37 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { IdentityHero } from '@/components/identity/IdentityHero';
-import { KeyStats } from '@/components/stats/KeyStats';
-import { GamingDna } from '@/components/gaming-dna/GamingDna';
-import { FeaturedGames } from '@/components/featured-games/FeaturedGames';
-import { Chronicle } from '@/components/achievements/Chronicle';
+import { PosterHero } from '@/components/PosterHero';
+import { ArcBands } from '@/components/ArcBands';
+import { SignatureGames } from '@/components/SignatureGames';
+import { RecentWorlds } from '@/components/RecentWorlds';
+import { DeepArchive } from '@/components/DeepArchive';
+import { ShareLauncher } from '@/components/share/ShareLauncher';
 import { MobileShareBar } from '@/components/share/MobileShareBar';
 import { BrandMark } from '@/components/ui/BrandMark';
-import { CityBackdrop } from '@/components/ui/CityBackdrop';
-import { DEFAULT_PLAYER_ID, MOCK_PLAYERS } from '@/data/mock-player';
-import { computeProfile } from '@/domain/profile';
-import { deriveStats } from '@/domain/stats';
-import { describeType, getTheme } from '@/themes/registry';
-import { formatDate, fill } from '@/domain/format';
-import type { Locale, Player, Profile } from '@/types/player';
+import { fill, formatDate } from '@/domain/format';
+import { buildPageData, cardPath, pagePath } from '@/lib/page-data';
+import type { Locale } from '@/types/player';
 
 type SearchParams = Promise<{ player?: string }>;
-
-/**
- * Real-account data, written by scripts/steam-live.mjs. The file is gitignored
- * (it is somebody's play history), so its absence is the normal state: the page
- * simply keeps serving the mock fixtures.
- */
-function loadLivePlayer(): { player: Player; generatedAt: string } | null {
-  try {
-    const file = join(process.cwd(), 'src/data/steam-live.local.json');
-    const parsed = JSON.parse(readFileSync(file, 'utf8'));
-    if (parsed?.player?.source !== 'steam') return null;
-    return { player: parsed.player as Player, generatedAt: String(parsed.generatedAt ?? '') };
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The page body, shared by both languages. Language is a route (`/` and `/zh`)
@@ -46,41 +25,32 @@ export async function ProfileView({
   searchParams: SearchParams;
 }) {
   const params = await searchParams;
-  const requested = params?.player;
-  const live = requested === 'live' ? loadLivePlayer() : null;
-  const playerId =
-    requested && Object.hasOwn(MOCK_PLAYERS, requested) ? requested : DEFAULT_PLAYER_ID;
-
-  const player = (live?.player ??
-    MOCK_PLAYERS[playerId as keyof typeof MOCK_PLAYERS]) as Player;
-  const theme = getTheme(undefined, locale);
+  const data = buildPageData(locale, params?.player);
+  const { theme, player, signature, isLive, importedOn, playerParam } = data;
   const { copy } = theme;
-  const profile = computeProfile(player) as Profile;
-  const stats = deriveStats(player);
-  const type = describeType(theme, profile);
-  const isLive = player.source === 'steam';
-  const importedOn = live?.generatedAt ? live.generatedAt.slice(0, 10) : null;
+  const { identity, arcs } = signature;
 
-  /** Same player, other language. Only `player` is carried across. */
-  const hrefFor = (lang: Locale) => {
-    const query = new URLSearchParams();
-    if (isLive) query.set('player', 'live');
-    else if (requested && Object.hasOwn(MOCK_PLAYERS, requested)) query.set('player', requested);
-    const qs = query.toString();
-    const base = lang === 'zh' ? '/zh' : '/';
-    return qs ? `${base}?${qs}` : base;
+  const hasCard = identity.kind !== 'none' && arcs.length > 0;
+  const cardUrls = {
+    wide: cardPath('wide', locale, playerParam),
+    square: cardPath('square', locale, playerParam),
+    story: cardPath('story', locale, playerParam),
   };
+  const title = theme.titles[identity.titleId] ?? theme.titles.INSUFFICIENT;
+  const titleName = hasIdentityTitle(identity.kind) ? title.name : copy.posterNoTitle;
+  const sourceLabel = isLive ? copy.liveBadge : copy.mockBadge;
+  const importedLabel = importedOn ? formatDate(importedOn, locale) : null;
+  const otherLocale: Locale = locale === 'zh' ? 'en' : 'zh';
 
   return (
     <div className="gi-stage">
-      <CityBackdrop />
       <div className="gi-noise" aria-hidden="true" />
 
       <header className="gi-top">
         <div className="gi-top-inner">
           <a
             className="gi-brand"
-            href={hrefFor(theme.locale)}
+            href={pagePath(locale, playerParam)}
             aria-label={`${copy.brand} ${copy.homeLabel}`}
           >
             <BrandMark />
@@ -92,83 +62,95 @@ export async function ProfileView({
           <div className="gi-top-right">
             <div className="gi-lang" role="group" aria-label={copy.languageLabel}>
               <a
-                href={hrefFor('en')}
+                href={pagePath('en', playerParam)}
                 hrefLang="en"
-                className={theme.locale === 'en' ? 'is-on' : undefined}
-                aria-current={theme.locale === 'en' ? 'true' : undefined}
+                className={locale === 'en' ? 'is-on' : undefined}
+                aria-current={locale === 'en' ? 'true' : undefined}
               >
                 {copy.langEnglish}
               </a>
               <a
-                href={hrefFor('zh')}
+                href={pagePath('zh', playerParam)}
                 hrefLang="zh-CN"
-                className={theme.locale === 'zh' ? 'is-on' : undefined}
-                aria-current={theme.locale === 'zh' ? 'true' : undefined}
+                className={locale === 'zh' ? 'is-on' : undefined}
+                aria-current={locale === 'zh' ? 'true' : undefined}
               >
                 {copy.langChinese}
               </a>
             </div>
-            <span className="gi-chip gi-chip--theme">
-              <i className="gi-chip-dot" aria-hidden="true" />
-              {theme.name}
-            </span>
-            <span
+            <a
               className={`gi-chip ${isLive ? 'gi-chip--live' : 'gi-chip--mock'}`}
+              href={pagePath(otherLocale, playerParam)}
               title={isLive ? copy.liveNote : copy.mockNote}
             >
               <i className="gi-chip-dot" aria-hidden="true" />
-              {isLive ? copy.liveBadge : copy.mockBadge}
-            </span>
+              {sourceLabel}
+            </a>
           </div>
         </div>
       </header>
 
-      <main className="gi-shell">
-        <IdentityHero
-          player={player}
-          profile={profile}
-          theme={theme}
-          type={type}
-          analyzedHours={Math.round(stats.totalPlaytimeMinutes / 60)}
-        />
+      <main className="gi-main">
+        <PosterHero data={data} cardUrls={hasCard ? cardUrls : null} />
 
-        <KeyStats stats={stats} theme={theme} libraryPrivate={player.libraryVisibility === 'private'} />
+        <ArcBands signature={signature} theme={theme} />
 
-        <GamingDna profile={profile} theme={theme} />
+        {signature.arcs.length > 0 ? (
+          <SignatureGames signature={signature} theme={theme} />
+        ) : null}
 
-        <FeaturedGames player={player} theme={theme} />
+        <RecentWorlds signature={signature} theme={theme} />
 
-        <Chronicle player={player} theme={theme} />
+        <section className="gi-shareband" aria-labelledby="gi-shareband-title">
+          <div>
+            <h2 className="gi-shareband-title" id="gi-shareband-title">
+              {copy.shareStudioTitle}
+            </h2>
+            <p className="gi-shareband-body">
+              {hasCard ? copy.shareStudioBody : copy.shareBandNoCard}
+            </p>
+          </div>
+          <ShareLauncher
+            variant="primary"
+            name={player.personaName}
+            titleName={titleName}
+            sourceLabel={sourceLabel}
+            importedOn={importedLabel}
+            cardUrls={hasCard ? cardUrls : null}
+            isLive={isLive}
+            copy={copy}
+          />
+        </section>
+
+        <DeepArchive player={player} signature={signature} theme={theme} />
 
         <footer className="gi-footer">
-          {isLive ? (
-            <p>
-              <strong style={{ color: 'var(--accent)', letterSpacing: '0.14em' }}>
-                {copy.liveBadge}
-              </strong>{' '}
-              — {copy.liveNote}
-              {importedOn
-                ? ` ${fill(copy.footerImported, {
-                    date: formatDate(importedOn, theme.locale) ?? importedOn,
-                  })}`
-                : ''}{' '}
-              {copy.footerDisclaimer}
-            </p>
-          ) : (
-            <p>
-              <strong style={{ color: 'var(--warn)', letterSpacing: '0.14em' }}>
-                {copy.mockBadge}
-              </strong>{' '}
-              — {copy.mockNote} {copy.footerDisclaimer} {copy.footerMockTail}
-            </p>
-          )}
+          <p className="gi-footer-main">
+            <strong className={isLive ? 'is-live' : 'is-mock'}>{sourceLabel}</strong>
+            {' — '}
+            {isLive ? copy.liveNote : copy.mockNote} {copy.footerDisclaimer} {copy.footerNoRank}{' '}
+            {importedLabel ? fill(copy.footerSource, { date: importedLabel }) : ''}
+            {isLive ? '' : ` ${copy.mockTail}`}
+          </p>
           <span className="gi-footer-mark">
             {copy.brand} · {theme.name} · {copy.footerMark}
           </span>
         </footer>
       </main>
 
-      <MobileShareBar name={player.personaName} type={type} theme={theme} />
+      <MobileShareBar
+        name={player.personaName}
+        titleName={titleName}
+        sourceLabel={sourceLabel}
+        importedOn={importedLabel}
+        cardUrls={hasCard ? cardUrls : null}
+        isLive={isLive}
+        copy={copy}
+      />
     </div>
   );
+}
+
+function hasIdentityTitle(kind: string): boolean {
+  return kind === 'pair' || kind === 'single' || kind === 'cross';
 }

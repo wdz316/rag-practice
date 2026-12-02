@@ -4,77 +4,12 @@
  * The domain layer (src/domain/*.js) is plain JS so that `node verify/run.cjs`
  * can import and test it without a build step. These interfaces are the typed
  * contract the components render against.
+ *
+ * There are no personality dimensions here on purpose: an arc is a theme of
+ * recorded play, not a trait, an ability or a score.
  */
 
-export type DimensionId =
-  | 'EXPLORATION'
-  | 'IMMERSION'
-  | 'COMPETITION'
-  | 'ACHIEVEMENT'
-  | 'STRATEGY'
-  | 'SOCIAL';
-
-export interface EvidenceItem {
-  appId: number;
-  name: string;
-  hours: number;
-  weight: number;
-  tag: string | null;
-}
-
-export interface StructuralSignal {
-  key: string;
-  value: number;
-  /** Numbers behind the sentence; the sentence itself is theme copy. */
-  facts: Record<string, number>;
-}
-
-export interface DimensionScore {
-  id: DimensionId;
-  label: string;
-  question: string;
-  score: number | null;
-  sufficient: boolean;
-  confidence: number;
-  share: number;
-  attributedHours: number;
-  contributingGames: number;
-  evidence: EvidenceItem[];
-  structural: StructuralSignal | null;
-  /** Facts behind the score. The sentence around them belongs to the theme. */
-  rationale: RationaleFacts;
-}
-
-export interface RationaleFacts {
-  kind: 'scored' | 'insufficient' | 'private';
-  games: number;
-  hours: number;
-  sharePercent: number;
-}
-
-export interface PlayerType {
-  baseName: string;
-  meaning: string;
-}
-
-export interface Profile {
-  playerTypeId: string | null;
-  playerType: PlayerType | null;
-  topDimensions: DimensionId[];
-  scores: Record<DimensionId, DimensionScore>;
-  rankedDimensions: DimensionId[];
-  overallConfidence: number;
-  confidenceLabel: 'high' | 'medium' | 'low' | 'insufficient';
-  dataGaps: string[];
-  basis: {
-    gamesAnalyzed: number;
-    totalHours: number;
-    achievements: { unlocked: number; total: number; games: number };
-    multiplayerHours: number;
-    distinctTags: number;
-  };
-  fingerprint: string;
-}
+export type ArcId = 'ARENAS' | 'SYSTEMS' | 'WORLDS' | 'STORIES' | 'COOP';
 
 export interface GameRecord {
   appId: number;
@@ -89,6 +24,102 @@ export interface GameRecord {
   achievementsTotal: number | null;
   lastPlayedAt: string | null;
   availability: 'public' | 'private' | 'unavailable';
+}
+
+export interface ArcGame {
+  appId: number;
+  name: string;
+  coverUrl: string | null;
+  hours: number;
+  tag: string;
+  weight: number;
+}
+
+export interface Arc {
+  id: ArcId;
+  hours: number;
+  share: number;
+  games: ArcGame[];
+  contributingGames: number;
+  topGames: ArcGame[];
+  sufficient: boolean;
+}
+
+export interface ArcAnalysis {
+  totalHours: number;
+  analysedGames: number;
+  classifiedHours: number;
+  classifiedShare: number;
+  unclassifiedHours: number;
+}
+
+export type IdentityKind = 'pair' | 'single' | 'cross' | 'none';
+
+export interface Identity {
+  titleId: string;
+  kind: IdentityKind;
+  arcIds: ArcId[];
+  facts: Record<string, number>;
+}
+
+export interface SignatureGameArc {
+  id: ArcId;
+  hours: number;
+  share: number;
+  tag: string;
+}
+
+export interface SignatureGame {
+  appId: number;
+  name: string;
+  coverUrl: string | null;
+  playtimeMinutes: number;
+  arcs: SignatureGameArc[];
+}
+
+export interface RecentWorld {
+  appId: number;
+  name: string;
+  coverUrl: string | null;
+  lastPlayedAt: string;
+  playtimeMinutes: number;
+  playtimeTwoWeeksMinutes: number;
+  playtimeTwoWeeksKnown: boolean;
+  arcId: ArcId | null;
+}
+
+export interface CompletionRecord {
+  available: boolean;
+  unlocked?: number;
+  total?: number;
+  games?: number;
+  percent?: number;
+}
+
+export type DataGapCode =
+  | 'library_private'
+  | 'achievements_unavailable'
+  | 'avatar_missing'
+  | 'steam_level_unavailable'
+  | 'arcs_insufficient'
+  | 'recent_playtime_unavailable';
+
+export interface Signature {
+  arcs: Arc[];
+  arcById: Record<string, Arc>;
+  analysis: ArcAnalysis;
+  identity: Identity;
+  signatureGames: SignatureGame[];
+  recentWorlds: RecentWorld[];
+  completion: CompletionRecord;
+  dataGaps: DataGapCode[];
+  stats: {
+    totalHours: number;
+    playedGames: number;
+    publicGames: number;
+    ownedGames: number;
+    gamesAnalysed: number;
+  };
 }
 
 export interface AchievementRecord {
@@ -134,14 +165,17 @@ export interface DerivedStats {
   };
 }
 
-export interface PlayerTypeCopy {
+export type Locale = 'en' | 'zh';
+
+export interface ArcCopy {
+  name: string;
+  description: string;
+}
+
+export interface TitleCopy {
   name: string;
   tagline: string;
 }
-
-export type ResolvedType = PlayerTypeCopy & { id: string };
-
-export type Locale = 'en' | 'zh';
 
 export interface Theme {
   id: string;
@@ -156,124 +190,18 @@ export interface Theme {
     numerals: string;
     uppercaseTitles: boolean;
   };
-  charts: {
-    radar: string;
-    strokeWidth: number;
-    showAxisLabels: boolean;
-    fillOpacity: number;
-  };
   motion: { duration: string; easing: string; intensity: string };
-  /** Dimension wording, so the domain can stay language-free. */
-  dimensionLabels: Record<DimensionId, string>;
-  copy: {
-    brand: string;
-    brandSub: string;
-    homeLabel: string;
-    identityKicker: string;
-    statsKicker: string;
-    dnaKicker: string;
-    dnaTitle: string;
-    evidenceTitle: string;
-    featuredKicker: string;
-    featuredTitle: string;
-    chronicleKicker: string;
-    chronicleTitle: string;
-    shareCta: string;
-    shareHint: string;
-    shareTitle: string;
-    shareCopied: string;
-    shareCopyFailed: string;
-    confidence: Record<'high' | 'medium' | 'low' | 'insufficient', string>;
-    insufficientValue: string;
-    insufficientBody: string;
-    insufficientProfile: string;
-    mockBadge: string;
-    mockNote: string;
-    liveBadge: string;
-    liveNote: string;
-    emptyAchievementTitles: string;
-    privateLibrary: string;
-    dataGapsTitle: string;
-    evidenceNote: string;
-    emptyGames: string;
-    emptyAchievements: string;
-    emptyChronicle: string;
-    statLabels: { playtime: string; games: string; achievements: string };
-    languageLabel: string;
-    langEnglish: string;
-    langChinese: string;
-    dimensionScoredChip: string;
-    signalChip: string;
-    noSignalChip: string;
-    dnaCaptionNone: string;
-    dnaCaptionPartial: string;
-    dnaCaptionAll: string;
-    confidenceLabel: string;
-    evidenceSummaryScored: string;
-    evidenceSummaryEmpty: string;
-    evidenceHours: string;
-    noContributingTitles: string;
-    rationaleScored: string;
-    rationaleInsufficient: string;
-    rationalePrivate: string;
-    structuralAchievement: string;
-    structuralBreadth: string;
-    structuralRecentCompetitive: string;
-    structuralMultiplayer: string;
-    gapLabels: {
-      libraryPrivate: string;
-      achievementsUnavailable: string;
-      avatarMissing: string;
-      steamLevelUnavailable: string;
-      dimensionsUnscored: string;
-    };
-    statHoursUnit: string;
-    statOwnedUnit: string;
-    statUnlockedUnit: string;
-    statInsufficientValue: string;
-    statAcrossTitles: string;
-    statAcrossOneTitle: string;
-    statNoPlaytime: string;
-    statPrivateSub: string;
-    statPlayedSub: string;
-    statAchievementsSub: string;
-    statAchievementsOneTitle: string;
-    statNoAchievementsSub: string;
-    statsFoot: string;
-    statsFootNoAchievements: string;
-    statsFootNoPlaytime: string;
-    statsFootNothing: string;
-    statsAria: string;
-    noPublicPlaytimeAria: string;
-    featuredTop: string;
-    noGamesTitle: string;
-    coverUnavailable: string;
-    coverAppId: string;
-    noAchievementData: string;
-    coverAlt: string;
-    achievementsColumn: string;
-    activityColumn: string;
-    noAchievementTitles: string;
-    noAchievementsTitle: string;
-    noActivity: string;
-    playtimeTotal: string;
-    playtimeRecent: string;
-    playtimeNoRecent: string;
-    heroAnalyzed: string;
-    heroNoData: string;
-    signatureTitle: string;
-    signatureProfile: string;
-    signatureNA: string;
-    signatureAria: string;
-    avatarAlt: string;
-    avatarMissingAlt: string;
-    levelLabel: string;
-    badgeLevel: string;
-    footerImported: string;
-    footerDisclaimer: string;
-    footerMockTail: string;
-    footerMark: string;
-    radar: { scoredFull: string; scoredPartial: string; missing: string; missingJoin: string; listJoin: string; none: string; na: string };
+  /** One colour per arc, used by bands, bars and the share card. */
+  arcColors: Record<ArcId, string>;
+  /** Localised names for the five arcs. The ids come from the domain. */
+  arcs: Record<ArcId, ArcCopy>;
+  /** Localised identity title names + one-line explanations. */
+  titles: Record<string, TitleCopy>;
+  copy: Record<string, string> & {
+    statLabels: Record<string, string>;
+    gapLabels: Record<string, string>;
+    cardSizes: Record<'wide' | 'square' | 'story', string>;
+    share: Record<string, string>;
+    library: Record<string, string>;
   };
-  playerTypes: Record<string, PlayerTypeCopy>;
 }

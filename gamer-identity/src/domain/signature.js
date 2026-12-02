@@ -1,0 +1,130 @@
+/**
+ * The page-level "game signature": arcs + identity + representative games +
+ * recent worlds + the records shown on the poster.
+ *
+ * This module replaces the old six-dimension profile. It answers "what have you
+ * actually played, and how do we know", never "what kind of person are you".
+ */
+
+import { ARC_IDS, arcWeightsForGame, buildIdentity, computeArcs } from './arcs.js';
+import { deriveStats } from './stats.js';
+
+/**
+ * @param {object} player
+ */
+export function buildSignature(player) {
+  const stats = deriveStats(player);
+  const { arcs, all, analysis } = computeArcs(player);
+  const identity = buildIdentity(arcs, analysis.totalHours);
+
+  const arcById = Object.fromEntries(all.map((arc) => [arc.id, arc]));
+  const publicGames = [...(player?.games ?? [])]
+    .filter((game) => game.availability === 'public' && (game.playtimeMinutes ?? 0) > 0)
+    .sort((a, b) => b.playtimeMinutes - a.playtimeMinutes || a.appId - b.appId);
+
+  // Representative games = the games with the most recorded time. They are the
+  // ones a player would recognise as "yes, that's me", and each one is labelled
+  // with the arc(s) its own tags put it in.
+  const signatureGames = publicGames.slice(0, 4).map((game) => {
+    const sorted = [...gameArcs(game)].sort(
+      (a, b) => b.hours - a.hours || ARC_IDS.indexOf(a.id) - ARC_IDS.indexOf(b.id),
+    );
+    return {
+      appId: game.appId,
+      name: game.name,
+      coverUrl: game.coverUrl,
+      playtimeMinutes: game.playtimeMinutes,
+      arcs: sorted.map((entry) => ({
+        id: entry.id,
+        hours: round(entry.hours, 1),
+        share: round(entry.hours / (game.playtimeMinutes / 60), 4),
+        tag: entry.tag,
+      })),
+    };
+  });
+
+  const recentWorlds = [...(player?.games ?? [])]
+    .filter((game) => game.availability === 'public' && game.lastPlayedAt)
+    .sort((a, b) => (b.lastPlayedAt ?? '').localeCompare(a.lastPlayedAt ?? ''))
+    .slice(0, 4)
+    .map((game) => {
+      const primary = [...gameArcs(game)].sort((a, b) => b.hours - a.hours)[0] ?? null;
+      return {
+        appId: game.appId,
+        name: game.name,
+        coverUrl: game.coverUrl,
+        lastPlayedAt: game.lastPlayedAt,
+        playtimeMinutes: game.playtimeMinutes,
+        playtimeTwoWeeksMinutes: game.playtimeTwoWeeksMinutes,
+        playtimeTwoWeeksKnown: game.playtimeTwoWeeksKnown !== false,
+        arcId: primary?.id ?? null,
+      };
+    });
+
+  const completion = completionRecord(player);
+  const dataGaps = collectGaps(player, stats, arcs, completion);
+
+  return {
+    arcs,
+    arcById,
+    analysis,
+    identity,
+    signatureGames,
+    recentWorlds,
+    completion,
+    dataGaps,
+    stats: {
+      totalHours: Math.round(stats.totalPlaytimeMinutes / 60),
+      playedGames: stats.gamesPlayed,
+      publicGames: stats.gamesPublic,
+      ownedGames: stats.gamesOwned,
+      gamesAnalysed: analysis.analysedGames,
+    },
+  };
+}
+
+/** Which arc(s) one game's own tags put it in, with the hours it brings. */
+function gameArcs(game) {
+  const hours = (game.playtimeMinutes ?? 0) / 60;
+  const weights = arcWeightsForGame(game);
+  const entries = Object.entries(weights);
+  const best = entries.reduce((max, [, value]) => Math.max(max, value.weight), 0);
+  if (best <= 0) return [];
+  const winners = entries.filter(([, value]) => Math.abs(value.weight - best) < 1e-6);
+  return winners.map(([id, value]) => ({ id, hours: hours / winners.length, tag: value.tag }));
+}
+
+function completionRecord(player) {
+  const games = (player?.games ?? []).filter(
+    (game) => game.availability === 'public' && game.achievementsTotal != null,
+  );
+  if (games.length === 0) return { available: false };
+  const unlocked = games.reduce((sum, game) => sum + (game.achievementsUnlocked ?? 0), 0);
+  const total = games.reduce((sum, game) => sum + (game.achievementsTotal ?? 0), 0);
+  if (total <= 0) return { available: false };
+  return {
+    available: true,
+    unlocked,
+    total,
+    games: games.length,
+    percent: Math.round((unlocked / total) * 100),
+  };
+}
+
+function collectGaps(player, stats, arcs, completion) {
+  const gaps = [];
+  if (player?.libraryVisibility === 'private') gaps.push('library_private');
+  if (!player?.avatarUrl) gaps.push('avatar_missing');
+  if (player?.steamLevel == null) gaps.push('steam_level_unavailable');
+  if (!completion.available) gaps.push('achievements_unavailable');
+  if (arcs.length === 0 && stats.gamesPlayed > 0) gaps.push('arcs_insufficient');
+  if (!(player?.games ?? []).some((game) => game.playtimeTwoWeeksKnown !== false)) {
+    gaps.push('recent_playtime_unavailable');
+  }
+  return gaps;
+}
+
+function round(value, digits) {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
