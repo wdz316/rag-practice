@@ -200,8 +200,8 @@ export const cyberNeon = {
     gamesTitle: 'These games made the page',
     gamesIntro:
       'The games with the most recorded time. Each one shows which arc its own tags feed.',
-    collectionKicker: 'IN THE ROTATION',
-    collectionTitle: 'Your rotation',
+    collectionKicker: 'BY TOTAL HOURS',
+    collectionTitle: 'Most played',
     gameArcLine: '{share}% of this game’s hours feed {arc}.',
     gameSplitLine: 'When two tags are equally strong, the hours are split between the arcs.',
     noArcLabel: 'Not in a displayed arc',

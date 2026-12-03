@@ -922,10 +922,10 @@ html[lang='zh-CN'] .gi-poster-title {
 
 .gi-hub-collection-meta {
   overflow: hidden;
-  font-size: 7.5px;
-  letter-spacing: 0.05em;
+  font-size: 8.5px;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-dim);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

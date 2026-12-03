@@ -251,6 +251,11 @@ export function PosterHero({ data, cardUrls }: Props) {
               <ul className="gi-hub-collection-list">
                 {collection.map((game) => {
                   const arc = game.arcs[0] ?? null;
+                  const record =
+                    player.games.find((entry) => entry.appId === game.appId) ?? null;
+                  const lastPlayed = record?.lastPlayedAt
+                    ? formatDate(record.lastPlayedAt, theme.locale)
+                    : null;
                   return (
                     <li key={game.appId}>
                       <span className="gi-hub-collection-cover">
@@ -265,7 +270,11 @@ export function PosterHero({ data, cardUrls }: Props) {
                         <span className="gi-hub-collection-name">{game.name}</span>
                         <span className="gi-hub-collection-meta">
                           {formatPlaytime(game.playtimeMinutes, theme.locale)}
-                          {arc ? ` · ${arcCopy[arc.id]?.name ?? arc.id}` : ''}
+                          {lastPlayed
+                            ? ` · ${fill(copy.recentLastPlayed, { date: lastPlayed })}`
+                            : arc
+                              ? ` · ${arcCopy[arc.id]?.name ?? arc.id}`
+                              : ''}
                         </span>
                         <span className="gi-hub-collection-bar" aria-hidden="true">
                           <i
