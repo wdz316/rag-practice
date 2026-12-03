@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { RootShell } from '@/components/RootShell';
 import '../globals.css';
+import '../aurora.css';
 
 export const metadata: Metadata = {
   title: 'Gamer Identity — Player Poster',

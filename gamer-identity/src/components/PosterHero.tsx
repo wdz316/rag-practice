@@ -1,15 +1,19 @@
 import type { CSSProperties } from 'react';
-import { AvatarHex } from './identity/AvatarHex';
+import { PlayerAvatar } from './identity/PlayerAvatar';
+import { GameArt } from './ui/GameArt';
+import { Icon } from './ui/Icon';
 import { ShareLauncher } from './share/ShareLauncher';
-import { displayWidth, fill, formatDate, formatNumber, formatPlaytime } from '@/domain/format';
+import { fill, formatDate, formatNumber, formatPlaytime } from '@/domain/format';
 import { buildShareStats } from '@/domain/share';
 import type { PageData } from '@/lib/page-data';
 
 type Props = { data: PageData; cardUrls: Record<'wide' | 'square' | 'story', string> | null };
 
 /**
- * The poster: who this is, what they mostly play, and why the page belongs to
- * them. The representative covers are the main visual, not a grid or a chart.
+ * The first screen: one featured game as the artwork, the player card beside it,
+ * and the collection rail under that. Every number is a recorded hour or an
+ * achievement total; the ring is achievement completion, not a personality
+ * score.
  */
 export function PosterHero({ data, cardUrls }: Props) {
   const { theme, player, signature, isLive, importedOn } = data;
@@ -25,6 +29,22 @@ export function PosterHero({ data, cardUrls }: Props) {
           hours: formatNumber(Math.round(analysis.totalHours), theme.locale),
         });
 
+  const featured = signatureGames[0] ?? null;
+  const featuredRecord = featured
+    ? player.games.find((game) => game.appId === featured.appId) ?? null
+    : null;
+  const featuredArc = featured?.arcs[0] ?? null;
+  const featuredArcCopy = featuredArc ? arcCopy[featuredArc.id] : null;
+  const featuredCompletion =
+    featuredRecord?.achievementsTotal && featuredRecord.achievementsTotal > 0
+      ? Math.round(
+          ((featuredRecord.achievementsUnlocked ?? 0) / featuredRecord.achievementsTotal) * 100,
+        )
+      : null;
+
+  const collection = signatureGames.slice(0, 4);
+  const collectionMax = Math.max(1, ...collection.map((game) => game.playtimeMinutes));
+
   const evidence = hasIdentity
     ? [
         ...arcs
@@ -36,30 +56,29 @@ export function PosterHero({ data, cardUrls }: Props) {
       ].join(' · ')
     : '';
 
-  const collage = signatureGames.slice(0, 4);
   const shareStats = buildShareStats(signature, copy, theme.locale);
-  const tickerNames = Array.from(
-    new Map(
-      [...arcs.flatMap((arc) => arc.topGames), ...signatureGames].map((game) => [
-        game.appId,
-        game.name,
-      ]),
-    ).values(),
-  ).slice(0, 10);
+  const sourceLabel = isLive ? copy.liveBadge : copy.mockBadge;
 
   const heroStats = [
     {
       key: 'hours',
       value: formatNumber(Math.round(analysis.totalHours), theme.locale),
       label: copy.statHoursLabel,
+      icon: 'clock' as const,
     },
-    { key: 'games', value: String(analysis.analysedGames), label: copy.statGamesLabel },
+    {
+      key: 'games',
+      value: String(analysis.analysedGames),
+      label: copy.statGamesLabel,
+      icon: 'gamepad' as const,
+    },
     ...(trophies.available
       ? [
           {
             key: 'achievements',
             value: formatNumber(trophies.unlocked, theme.locale),
             label: copy.statAchievementsLabel,
+            icon: 'trophy' as const,
           },
         ]
       : []),
@@ -69,163 +88,202 @@ export function PosterHero({ data, cardUrls }: Props) {
             key: 'perfect',
             value: String(trophies.perfect.length),
             label: copy.statPerfectLabel,
+            icon: 'spark' as const,
           },
         ]
       : []),
   ];
 
   return (
-    <section className="gi-poster" aria-labelledby="gi-player-name">
-      {collage[0]?.coverUrl ? (
-        <div className="gi-poster-art" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={collage[0].coverUrl} alt="" />
-        </div>
-      ) : null}
-      <div className="gi-poster-glow" aria-hidden="true" />
+    <section className="gi-poster" id="identity" aria-labelledby="gi-player-name">
+      <div className="gi-hub-hero">
+        <article
+          className={`gi-hub-feature${featured ? '' : ' gi-hub-feature--empty'}`}
+          style={
+            featuredArc
+              ? ({ '--arc-color': theme.arcColors[featuredArc.id] } as CSSProperties)
+              : undefined
+          }
+        >
+          {featured ? (
+            <GameArt
+              appId={featured.appId}
+              coverUrl={featured.coverUrl}
+              alt={fill(copy.coverAlt, { name: featured.name })}
+              className="gi-hub-feature-art"
+            />
+          ) : null}
+          <div className="gi-hub-feature-scrim" aria-hidden="true" />
 
-      <div className="gi-poster-copy">
-        <div className="gi-poster-id">
-          <AvatarHex
-            name={player.personaName}
-            avatarUrl={player.avatarUrl}
-            level={player.steamLevel}
-            theme={theme}
-          />
-          <div className="gi-poster-idtext">
-            <span className="gi-poster-kicker">{copy.posterKicker}</span>
-            <h1
-              className={`gi-poster-name${
-                displayWidth(player.personaName) > 14 ? ' gi-poster-name--long' : ''
-              }`}
-              id="gi-player-name"
-            >
-              {player.personaName}
-            </h1>
-          </div>
-        </div>
-
-        <h2 className={`gi-poster-title${hasIdentity ? '' : ' gi-poster-title--empty'}`}>
-          {hasIdentity ? title.name : copy.posterNoTitle}
-        </h2>
-        <p className="gi-poster-tagline">
-          {hasIdentity ? title.tagline : noIdentityLine}
-        </p>
-
-        {hasIdentity ? <p className="gi-poster-evidence">{evidence}</p> : null}
-        {importedLabel ? (
-          <p className="gi-poster-source">{fill(copy.importedOn, { date: importedLabel })}</p>
-        ) : null}
-
-        <div className="gi-poster-foot">
-          <ul className="gi-poster-stats" aria-label={copy.recordsTitle}>
-            {heroStats.map((stat) => (
-              <li key={stat.key} data-key={stat.key}>
-                <b>{stat.value}</b>
-                <span>{stat.label}</span>
-              </li>
-            ))}
-          </ul>
-          <ShareLauncher
-            variant="primary"
-            name={player.personaName}
-            titleName={hasIdentity ? title.name : copy.posterNoTitle}
-            sourceLabel={isLive ? copy.liveBadge : copy.mockBadge}
-            importedOn={importedLabel}
-            cardUrls={hasIdentity ? cardUrls : null}
-            isLive={isLive}
-            stats={shareStats}
-            copy={copy}
-          />
-        </div>
-
-        {hasIdentity ? (
-          <div className="gi-poster-strip" aria-hidden="true">
-            {arcs.slice(0, 3).map((arc) => (
-              <i
-                key={arc.id}
-                style={{
-                  flexGrow: Math.max(1, Math.round(arc.share * 100)),
-                  background: theme.arcColors[arc.id],
-                }}
-              />
-            ))}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="gi-poster-visual">
-        {collage.length > 0 ? (
-          <div
-            className="gi-collage"
-            aria-label={fill(copy.collageAlt, { n: collage.length })}
-            role="img"
-          >
-            {collage.map((game, index) => (
-              <figure className="gi-collage-tile" data-index={index} key={game.appId}>
-                {game.coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={game.coverUrl}
-                    alt={fill(copy.coverAlt, { name: game.name })}
-                    width={460}
-                    height={215}
-                    loading={index === 0 ? 'eager' : 'lazy'}
-                  />
-                ) : (
-                  <div className="gi-collage-empty">
-                    <span>{game.name}</span>
-                  </div>
-                )}
-              </figure>
-            ))}
-          </div>
-        ) : (
-          <div className="gi-poster-empty">
-            <span aria-hidden="true">◈</span>
-            <p>{copy.posterEmptyVisual}</p>
-          </div>
-        )}
-
-        {arcs[0] ? (
-          <div className="gi-poster-toparc" style={{ '--arc-color': theme.arcColors[arcs[0].id] } as CSSProperties}>
-            <span className="gi-poster-toparc-kicker">{copy.arcsKicker}</span>
-            <div className="gi-poster-toparc-head">
-              <h3>{arcCopy[arcs[0].id]?.name ?? arcs[0].id}</h3>
-              <span>
-                {fill(copy.arcHours, {
-                  hours: formatNumber(Math.round(arcs[0].hours), theme.locale),
-                })}{' '}
-                · {fill(copy.arcShare, { share: Math.round(arcs[0].share * 100) })}
-              </span>
-            </div>
-            <p>{arcCopy[arcs[0].id]?.description}</p>
-            {arcs[0].topGames[0] ? (
-              <span className="gi-poster-toparc-game">
-                {arcs[0].topGames[0].name} ·{' '}
-                {formatPlaytime(arcs[0].topGames[0].hours * 60, theme.locale)}
-              </span>
+          <div className="gi-hub-feature-top">
+            <span className="gi-hub-pill gi-hub-pill--live">
+              <i aria-hidden="true" />
+              {copy.posterKicker}
+            </span>
+            {featuredArcCopy ? (
+              <span className="gi-hub-pill gi-hub-pill--arc">{featuredArcCopy.name}</span>
             ) : null}
           </div>
-        ) : null}
-      </div>
 
-      {hasIdentity && tickerNames.length > 2 ? (
-        <div className="gi-poster-ticker" aria-hidden="true">
-          <div className="gi-poster-ticker-track">
-            {[0, 1].map((run) => (
-              <span className="gi-poster-ticker-run" key={run}>
-                {tickerNames.map((name, index) => (
-                  <b key={`${run}-${index}`}>
-                    {name}
-                    <i>/</i>
-                  </b>
-                ))}
-              </span>
-            ))}
+          {featured ? (
+            <div className="gi-hub-feature-body">
+              <span className="gi-hub-feature-kicker">{copy.posterGames}</span>
+              <h2 className="gi-hub-feature-name">{featured.name}</h2>
+              <div className="gi-hub-feature-meta">
+                <span>
+                  <b>{formatNumber(Math.round(featured.playtimeMinutes / 60), theme.locale)}</b>
+                  {copy.statHoursLabel}
+                </span>
+                {featuredRecord?.achievementsTotal ? (
+                  <span>
+                    <b>
+                      {featuredRecord.achievementsUnlocked ?? 0}/{featuredRecord.achievementsTotal}
+                    </b>
+                    {copy.statAchievementsLabel}
+                  </span>
+                ) : null}
+                {featuredArc ? (
+                  <span>
+                    <b>{Math.round(featuredArc.share * 100)}%</b>
+                    {featuredArcCopy?.name}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <div className="gi-hub-feature-body gi-hub-feature-body--empty">
+              <span className="gi-hub-feature-kicker">{copy.posterKicker}</span>
+              <h2 className="gi-hub-feature-name">{copy.posterNoTitle}</h2>
+              <p className="gi-hub-feature-emptyline">{noIdentityLine}</p>
+            </div>
+          )}
+
+          {featuredCompletion != null ? (
+            <div className="gi-hub-ring" aria-hidden="true">
+              <svg viewBox="0 0 120 120">
+                <circle className="gi-hub-ring-track" cx="60" cy="60" r="50" />
+                <circle
+                  className="gi-hub-ring-fill"
+                  cx="60"
+                  cy="60"
+                  r="50"
+                  style={{
+                    strokeDasharray: `${Math.max(2, featuredCompletion) * 3.14} 314`,
+                  }}
+                />
+              </svg>
+              <span className="gi-hub-ring-value">{featuredCompletion}%</span>
+              <span className="gi-hub-ring-label">{copy.vaultPercent}</span>
+            </div>
+          ) : null}
+        </article>
+
+        <aside className="gi-hub-side">
+          <div className="gi-hub-profile">
+            <div className="gi-hub-profile-head">
+              <PlayerAvatar
+                name={player.personaName}
+                avatarUrl={player.avatarUrl}
+                level={player.steamLevel}
+                theme={theme}
+                size="lg"
+                online={isLive}
+              />
+              <div className="gi-hub-profile-id">
+                <span className="gi-hub-profile-kicker">{copy.posterKicker}</span>
+                <h1 className="gi-poster-name" id="gi-player-name">
+                  {player.personaName}
+                </h1>
+                <span className={`gi-hub-source${isLive ? ' is-live' : ' is-mock'}`}>
+                  <i aria-hidden="true" />
+                  {sourceLabel}
+                </span>
+              </div>
+            </div>
+
+            <h2 className={`gi-poster-title${hasIdentity ? '' : ' gi-poster-title--empty'}`}>
+              {hasIdentity ? title.name : copy.posterNoTitle}
+            </h2>
+            <p className="gi-poster-tagline">{hasIdentity ? title.tagline : noIdentityLine}</p>
+            {hasIdentity ? <p className="gi-poster-evidence">{evidence}</p> : null}
+
+            <ul className="gi-hub-stats" aria-label={copy.recordsTitle}>
+              {heroStats.map((stat) => (
+                <li key={stat.key} data-key={stat.key}>
+                  <Icon name={stat.icon} size={16} />
+                  <b>{stat.value}</b>
+                  <span>{stat.label}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="gi-hub-profile-actions">
+              <ShareLauncher
+                variant="primary"
+                name={player.personaName}
+                titleName={hasIdentity ? title.name : copy.posterNoTitle}
+                sourceLabel={sourceLabel}
+                importedOn={importedLabel}
+                cardUrls={hasIdentity ? cardUrls : null}
+                isLive={isLive}
+                stats={shareStats}
+                copy={copy}
+              />
+              {importedLabel ? (
+                <p className="gi-poster-source">
+                  {fill(copy.importedOn, { date: importedLabel })}
+                </p>
+              ) : null}
+            </div>
           </div>
-        </div>
-      ) : null}
+
+          {collection.length > 0 ? (
+            <div className="gi-hub-collection">
+              <div className="gi-hub-collection-head">
+                <div>
+                  <span>{copy.collectionKicker}</span>
+                  <b>{copy.collectionTitle}</b>
+                </div>
+                <span className="gi-hub-collection-count">
+                  {String(collection.length).padStart(2, '0')}
+                </span>
+              </div>
+              <ul className="gi-hub-collection-list">
+                {collection.map((game) => {
+                  const arc = game.arcs[0] ?? null;
+                  return (
+                    <li key={game.appId}>
+                      <span className="gi-hub-collection-cover">
+                        {game.coverUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={game.coverUrl} alt="" width={184} height={86} loading="lazy" />
+                        ) : (
+                          <span aria-hidden="true" />
+                        )}
+                      </span>
+                      <span className="gi-hub-collection-main">
+                        <span className="gi-hub-collection-name">{game.name}</span>
+                        <span className="gi-hub-collection-meta">
+                          {formatPlaytime(game.playtimeMinutes, theme.locale)}
+                          {arc ? ` · ${arcCopy[arc.id]?.name ?? arc.id}` : ''}
+                        </span>
+                        <span className="gi-hub-collection-bar" aria-hidden="true">
+                          <i
+                            style={{
+                              width: `${Math.max(4, (game.playtimeMinutes / collectionMax) * 100)}%`,
+                              background: arc ? theme.arcColors[arc.id] : 'var(--accent)',
+                            }}
+                          />
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+        </aside>
+      </div>
     </section>
   );
 }

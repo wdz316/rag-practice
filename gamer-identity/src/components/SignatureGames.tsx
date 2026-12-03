@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { Icon } from './ui/Icon';
 import { fill, formatPlaytime } from '@/domain/format';
 import type { Signature, Theme } from '@/types/player';
 
@@ -14,10 +15,13 @@ export function SignatureGames({ signature, theme }: Props) {
   if (signatureGames.length === 0) return null;
 
   return (
-    <section className="gi-section" aria-labelledby="gi-games-title">
+    <section className="gi-section gi-games" id="games" aria-labelledby="gi-games-title">
       <header className="gi-section-head">
-        <div>
-          <div className="gi-section-eyebrow">{copy.gamesKicker}</div>
+        <div className="gi-section-heading">
+          <span className="gi-section-eyebrow">
+            <Icon name="gamepad" size={14} />
+            {copy.gamesKicker}
+          </span>
           <h2 className="gi-section-title" id="gi-games-title">
             {copy.gamesTitle}
           </h2>
@@ -53,14 +57,15 @@ export function SignatureGames({ signature, theme }: Props) {
                 ) : (
                   <span className="gi-sig-cover-empty">{game.name}</span>
                 )}
+                <span className="gi-sig-rank" aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span className="gi-sig-hours">{formatPlaytime(game.playtimeMinutes, theme.locale)}</span>
+                <span className="gi-sig-shade" aria-hidden="true" />
+                <h3 className="gi-sig-name">{game.name}</h3>
               </div>
+
               <div className="gi-sig-body">
-                <div className="gi-sig-title-row">
-                  <h3 className="gi-sig-name">{game.name}</h3>
-                  <span className="gi-sig-hours">
-                    {formatPlaytime(game.playtimeMinutes, theme.locale)}
-                  </span>
-                </div>
                 {primary && meta ? (
                   <>
                     <p className="gi-sig-line">
@@ -72,10 +77,7 @@ export function SignatureGames({ signature, theme }: Props) {
                     <ul className="gi-sig-arcs">
                       {game.arcs.slice(0, 2).map((arc) => (
                         <li key={arc.id}>
-                          <i
-                            aria-hidden="true"
-                            style={{ background: arcColors[arc.id] }}
-                          />
+                          <i aria-hidden="true" style={{ background: arcColors[arc.id] }} />
                           {arcCopy[arc.id]?.name ?? arc.id} {Math.round(arc.share * 100)}%
                         </li>
                       ))}

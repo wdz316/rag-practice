@@ -16,7 +16,7 @@ import { cyberNeon } from '../theme.js';
 const CJK = "'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif";
 
 export const zh = {
-  name: '赛博霓虹',
+  name: '极光',
   tokens: {
     ...cyberNeon.tokens,
     '--font-display': cyberNeon.tokens['--font-display'].replace(/,\s*sans-serif$/, `, ${CJK}`),
@@ -157,6 +157,8 @@ export const zh = {
     gamesKicker: '代表作',
     gamesTitle: '这些游戏构成了我',
     gamesIntro: '记录时长最长的几款游戏。每张卡都写明它的标签主要计入哪条轨迹。',
+    collectionKicker: '常驻阵容',
+    collectionTitle: '你的常驻游戏',
     gameArcLine: '这款游戏 {share}% 的时长计入{arc}。',
     gameSplitLine: '当两类标签强度相同时，时长对半分给两条轨迹。',
     noArcLabel: '未归入展示中的轨迹',

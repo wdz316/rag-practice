@@ -32,6 +32,16 @@ const CJK_FAMILIES = [
 const LATIN_FAMILIES = ['Segoe UI', 'Helvetica Neue', 'Arial'];
 const DISPLAY_FAMILIES = ['Franklin Gothic Heavy', 'Arial Black', 'Segoe UI', 'Arial'];
 
+const BG = '#06050d';
+const VIOLET = '#a78bfa';
+const VIOLET_DEEP = '#7c3aed';
+const MAGENTA = '#ff3d9a';
+const CYAN = '#38bdf8';
+const GOLD = '#fbbf24';
+const INK = '#f7f4ff';
+const DIM = 'rgba(226, 219, 255, 0.64)';
+const FAINT = 'rgba(226, 219, 255, 0.4)';
+
 function families(): Set<string> {
   return new Set(GlobalFonts.families.map((entry) => entry.family));
 }
@@ -70,6 +80,25 @@ async function fetchImage(url: string | null): Promise<Image | null> {
   }
 }
 
+function roundRect(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+/** One cover plate: rounded glass frame, artwork, soft violet glow. */
 function drawCover(
   ctx: SKRSContext2D,
   image: Image | null,
@@ -78,45 +107,52 @@ function drawCover(
   y: number,
   w: number,
   h: number,
+  radius: number,
+  border: string,
   font: string,
 ) {
-  // Print-style plate: solid block, hard edge, bone border.
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-  ctx.shadowBlur = 34;
-  ctx.shadowOffsetY = 18;
-  ctx.fillStyle = '#0b0d0f';
-  ctx.fillRect(x, y, w, h);
+  ctx.shadowColor = 'rgba(124, 58, 237, 0.55)';
+  ctx.shadowBlur = 42;
+  ctx.shadowOffsetY = 16;
+  ctx.fillStyle = '#0b0918';
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.fill();
   ctx.restore();
 
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
+  roundRect(ctx, x, y, w, h, radius);
   ctx.clip();
   if (image) {
-    // object-fit: cover
     const scale = Math.max(w / image.width, h / image.height);
     const dw = image.width * scale;
     const dh = image.height * scale;
     ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   } else {
     const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
-    gradient.addColorStop(0, '#171a1d');
-    gradient.addColorStop(1, '#0b0d0f');
+    gradient.addColorStop(0, '#1d1738');
+    gradient.addColorStop(1, '#0b0918');
     ctx.fillStyle = gradient;
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#d8ff3e';
-    ctx.font = `700 ${Math.round(h * 0.16)}px ${font}`;
+    ctx.fillStyle = VIOLET;
+    ctx.font = `700 ${Math.round(h * 0.18)}px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(name.slice(0, 1).toUpperCase(), x + w / 2, y + h / 2);
   }
+  // Bottom scrim keeps any overlaid label readable on bright art.
+  const scrim = ctx.createLinearGradient(0, y + h * 0.55, 0, y + h);
+  scrim.addColorStop(0, 'rgba(6, 5, 13, 0)');
+  scrim.addColorStop(1, 'rgba(6, 5, 13, 0.72)');
+  ctx.fillStyle = scrim;
+  ctx.fillRect(x, y + h * 0.55, w, h * 0.45);
   ctx.restore();
 
   ctx.save();
-  ctx.strokeStyle = '#f4efe3';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, radius);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -130,6 +166,15 @@ function drawAvatar(
   font: string,
 ) {
   ctx.save();
+  ctx.shadowColor = 'rgba(167, 139, 250, 0.8)';
+  ctx.shadowBlur = 26;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fillStyle = '#0b0918';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.closePath();
@@ -140,21 +185,77 @@ function drawAvatar(
     const dh = image.height * scale;
     ctx.drawImage(image, cx - dw / 2, cy - dh / 2, dw, dh);
   } else {
-    ctx.fillStyle = '#14171b';
+    ctx.fillStyle = '#1a1430';
     ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-    ctx.fillStyle = '#d8ff3e';
-    ctx.font = `700 ${Math.round(radius * 0.8)}px ${font}`;
+    ctx.fillStyle = VIOLET;
+    ctx.font = `700 ${Math.round(radius * 0.78)}px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(initials, cx, cy + 2);
   }
   ctx.restore();
+
+  const ring = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+  ring.addColorStop(0, VIOLET);
+  ring.addColorStop(0.55, MAGENTA);
+  ring.addColorStop(1, CYAN);
   ctx.save();
-  ctx.strokeStyle = '#d8ff3e';
+  ctx.strokeStyle = ring;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+}
+
+/** Achievement completion ring, drawn over the hero plate. */
+function drawRing(
+  ctx: SKRSContext2D,
+  percent: number,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string,
+  label: string,
+  font: string,
+) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+  ctx.shadowBlur = 22;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 10, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(8, 6, 18, 0.82)';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.max(0, Math.min(100, percent))) / 100);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.font = `700 ${Math.round(radius * 0.52)}px ${font}`;
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${percent}%`, cx, cy - 3);
+  ctx.font = `500 ${Math.round(radius * 0.17)}px ${font}`;
+  ctx.fillStyle = FAINT;
+  ctx.fillText(label.toUpperCase(), cx, cy + radius * 0.42);
   ctx.restore();
 }
 
@@ -192,7 +293,7 @@ function drawText(
 ) {
   ctx.save();
   ctx.font = `${options.weight ?? 400} ${options.size}px ${options.family}`;
-  ctx.fillStyle = options.color ?? '#e9edff';
+  ctx.fillStyle = options.color ?? INK;
   ctx.textAlign = options.align ?? 'left';
   ctx.textBaseline = 'alphabetic';
   if (options.maxWidth && ctx.measureText(text).width > options.maxWidth) {
@@ -207,51 +308,6 @@ function drawText(
   ctx.restore();
 }
 
-/** Wraps by measured width, capped to `maxLines`; the last line gets an ellipsis. */
-function wrapLines(
-  ctx: SKRSContext2D,
-  text: string,
-  maxWidth: number,
-  font: string,
-  maxLines: number,
-): string[] {
-  ctx.save();
-  ctx.font = font;
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-      continue;
-    }
-    if (current) lines.push(current);
-    // A single word longer than the line (CJK has no spaces) is cut by glyph.
-    let rest = word;
-    while (ctx.measureText(rest).width > maxWidth && rest.length > 1) {
-      let cut = rest.length - 1;
-      while (cut > 1 && ctx.measureText(rest.slice(0, cut)).width > maxWidth) cut -= 1;
-      lines.push(rest.slice(0, cut));
-      rest = rest.slice(cut);
-    }
-    current = rest;
-    if (lines.length >= maxLines) break;
-  }
-  if (current && lines.length < maxLines) lines.push(current);
-  if (lines.length > maxLines) lines.length = maxLines;
-  if (lines.length === maxLines) {
-    const last = lines[maxLines - 1];
-    if (ctx.measureText(last).width > maxWidth || text.length > lines.join(' ').length) {
-      let cut = last;
-      while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
-      lines[maxLines - 1] = `${cut}…`;
-    }
-  }
-  ctx.restore();
-  return lines;
-}
-
 function initialsOf(name: string): string {
   const clean = String(name ?? '').trim();
   if (!clean) return '??';
@@ -260,57 +316,53 @@ function initialsOf(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/** Registration crosses in the margins: a printed sheet, not a UI card. */
-function drawMark(
-  ctx: SKRSContext2D,
-  x: number,
-  y: number,
-  size: number,
-  color: string,
-) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x - size, y);
-  ctx.lineTo(x + size, y);
-  ctx.moveTo(x, y - size);
-  ctx.lineTo(x, y + size);
-  ctx.stroke();
-  ctx.restore();
-}
-
 type StatBlock = { value: string; label: string; color: string };
 
-/** Four hard numbers, printed like a box score rather than a progress bar. */
+/** Four recorded numbers, each in its own rounded tile. */
 function drawStats(
   ctx: SKRSContext2D,
   stats: StatBlock[],
   x: number,
-  baseline: number,
+  y: number,
   width: number,
+  tileHeight: number,
   valueSize: number,
   labelSize: number,
   fonts: { display: string; body: string },
 ) {
   if (stats.length === 0) return;
-  const gap = 18;
+  const gap = 10;
   const column = (width - gap * (stats.length - 1)) / stats.length;
   stats.forEach((stat, index) => {
     const columnX = x + index * (column + gap);
-    drawText(ctx, stat.value, columnX, baseline, {
+    ctx.save();
+    roundRect(ctx, columnX, y, column, tileHeight, 14);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(167, 139, 250, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = stat.color;
+    roundRect(ctx, columnX + 14, y + 13, 3, tileHeight - 26, 2);
+    ctx.fill();
+    ctx.restore();
+
+    drawText(ctx, stat.value, columnX + 27, y + valueSize + 9, {
       size: valueSize,
       weight: 700,
       family: fonts.display,
       color: stat.color,
-      maxWidth: column,
+      maxWidth: column - 38,
     });
-    drawText(ctx, stat.label.toUpperCase(), columnX, baseline + labelSize + 16, {
+    drawText(ctx, stat.label.toUpperCase(), columnX + 27, y + tileHeight - 12, {
       size: labelSize,
       weight: 500,
       family: fonts.body,
-      color: 'rgba(244, 239, 227, 0.52)',
-      maxWidth: column,
+      color: FAINT,
+      maxWidth: column - 38,
     });
   });
 }
@@ -336,42 +388,69 @@ export async function renderCard(
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
 
-  const acid = theme.tokens['--accent'] ?? '#d8ff3e';
-  const bone = '#f4efe3';
-  const gold = theme.tokens['--gold'] ?? '#f2c14e';
   const title = titles[identity.titleId] ?? titles.INSUFFICIENT;
   const initials = initialsOf(player.personaName);
 
-  // Ink-black sheet with two tinted glows, then a light grain so the PNG does
-  // not read as a flat vector template.
-  ctx.fillStyle = '#08090b';
+  // Aurora backdrop: indigo sheet, three colour blooms, faint grid.
+  ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
-  const glowA = arcs[0] ? theme.arcColors[arcs[0].id] : acid;
-  const glowB = arcs[1] ? theme.arcColors[arcs[1].id] : theme.tokens['--accent-2'] ?? '#ff4d2e';
-  const leftGlow = ctx.createRadialGradient(0, 0, 20, 0, 0, width * 0.9);
-  leftGlow.addColorStop(0, `${glowA}1f`);
+
+  const glowA = arcs[0] ? theme.arcColors[arcs[0].id] : VIOLET;
+  const glowB = arcs[1] ? theme.arcColors[arcs[1].id] : MAGENTA;
+  const leftGlow = ctx.createRadialGradient(width * 0.1, 0, 20, width * 0.1, 0, width * 0.85);
+  leftGlow.addColorStop(0, `${glowA}4d`);
   leftGlow.addColorStop(1, 'transparent');
   ctx.fillStyle = leftGlow;
   ctx.fillRect(0, 0, width, height);
-  const rightGlow = ctx.createRadialGradient(width, 0, 20, width, 0, width * 0.7);
-  rightGlow.addColorStop(0, `${glowB}24`);
+  const rightGlow = ctx.createRadialGradient(width, height * 0.04, 20, width, height * 0.04, width * 0.7);
+  rightGlow.addColorStop(0, `${glowB}33`);
   rightGlow.addColorStop(1, 'transparent');
   ctx.fillStyle = rightGlow;
   ctx.fillRect(0, 0, width, height);
+  const lowGlow = ctx.createRadialGradient(width * 0.5, height, 20, width * 0.5, height, width * 0.7);
+  lowGlow.addColorStop(0, `${CYAN}22`);
+  lowGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = lowGlow;
+  ctx.fillRect(0, 0, width, height);
 
   ctx.save();
-  ctx.fillStyle = 'rgba(244, 239, 227, 0.05)';
-  for (let i = 0; i < 1100; i += 1) {
-    const a = Math.sin(i * 127.1) * 43758.5453;
-    const b = Math.sin(i * 311.7) * 24634.6345;
-    const gx = (a - Math.floor(a)) * width;
-    const gy = (b - Math.floor(b)) * height;
-    ctx.fillRect(gx, gy, 1, 1);
+  ctx.strokeStyle = 'rgba(167, 139, 250, 0.06)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx <= width; gx += 56) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, height);
+    ctx.stroke();
+  }
+  for (let gy = 0; gy <= height; gy += 56) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(width, gy);
+    ctx.stroke();
   }
   ctx.restore();
 
-  drawMark(ctx, 30, 30, 7, 'rgba(244, 239, 227, 0.32)');
-  drawMark(ctx, width - 30, 30, 7, 'rgba(244, 239, 227, 0.32)');
+  // The card itself is one rounded glass panel, like a game client window.
+  const inset = size === 'wide' ? 14 : 18;
+  const panelRadius = size === 'wide' ? 30 : 36;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+  ctx.shadowBlur = 60;
+  ctx.shadowOffsetY = 24;
+  roundRect(ctx, inset, inset, width - inset * 2, height - inset * 2, panelRadius);
+  const panel = ctx.createLinearGradient(inset, inset, width - inset, height - inset);
+  panel.addColorStop(0, 'rgba(32, 25, 62, 0.94)');
+  panel.addColorStop(0.55, 'rgba(14, 11, 30, 0.96)');
+  panel.addColorStop(1, 'rgba(8, 6, 17, 0.98)');
+  ctx.fillStyle = panel;
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = 'rgba(167, 139, 250, 0.28)';
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, inset + 0.75, inset + 0.75, width - inset * 2 - 1.5, height - inset * 2 - 1.5, panelRadius);
+  ctx.stroke();
+  ctx.restore();
 
   const covers = signatureGames.slice(0, size === 'story' ? 4 : 3);
   const images = await Promise.all(covers.map((game) => fetchImage(game.coverUrl)));
@@ -387,21 +466,21 @@ export async function renderCard(
     .join('  ·  ');
   const totalHours = Math.round(analysis.totalHours);
   const stats: StatBlock[] = [
-    { value: formatNumber(totalHours, locale), label: copy.statHoursLabel, color: bone },
-    { value: String(analysis.analysedGames), label: copy.statGamesLabel, color: bone },
+    { value: formatNumber(totalHours, locale), label: copy.statHoursLabel, color: INK },
+    { value: String(analysis.analysedGames), label: copy.statGamesLabel, color: INK },
   ];
   if (trophies.available) {
     stats.push({
       value: formatNumber(trophies.unlocked, locale),
       label: copy.statAchievementsLabel,
-      color: acid,
+      color: VIOLET,
     });
   }
   if (trophies.perfect.length > 0) {
     stats.push({
       value: String(trophies.perfect.length),
       label: copy.statPerfectLabel,
-      color: gold,
+      color: GOLD,
     });
   }
 
@@ -418,122 +497,156 @@ export async function renderCard(
     .filter(Boolean)
     .join(' · ');
 
-  // Per-format composition. Text always occupies the left or lower band; the
-  // covers are printed at an angle and never squeezed into a grid.
-  let textX = 56;
-  let textWidth = 690;
-  let headerBrandY = 58;
-  let headerSubY = 84;
-  let nameX = 154;
-  let nameY = 158;
-  let nameSize = 34;
-  let avatar: { cx: number; cy: number; r: number } | null = { cx: 98, cy: 168, r: 38 };
-  let titleFirst = 252;
-  let titleMax = 76;
-  let titleLead = 72;
-  let statsValue = 32;
-  let statsLabel = 9;
-  let footerH = 56;
-  let footerSize = 15;
+  // Per-format composition: a text column plus a stack of rounded cover plates.
+  let textX = 62;
+  let textWidth = 592;
+  let brandY = 70;
+  let brandSize = 20;
+  let subY = 92;
+  let avatar: { cx: number; cy: number; r: number } | null = { cx: 100, cy: 156, r: 34 };
+  let nameX = 148;
+  let nameY = 168;
+  let nameSize = 30;
+  let titleFirst = 250;
+  let titleMax = 62;
+  let titleLead = 58;
+  let arcSize = 19;
+  let stripWidth = 520;
+  let statsY = 436;
+  let statTileH = 64;
+  let statValue = 26;
+  let statLabel = 10;
+  let footerH = 54;
+  let footerSize = 13;
   let unlockHeaderY = 0;
   let unlockFirstY = 0;
   let unlockGap = 0;
-  let tiles: { x: number; y: number; w: number; h: number; angle: number }[] = [];
+  let hero: { x: number; y: number; w: number; h: number } | null = null;
+  let thumbs: { x: number; y: number; w: number; h: number }[] = [];
 
   if (size === 'wide') {
-    tiles = [
-      { x: 800, y: 90, w: 310, h: 172, angle: -3.5 },
-      { x: 878, y: 262, w: 288, h: 160, angle: 3 },
-      { x: 772, y: 402, w: 300, h: 164, angle: -2 },
+    hero = { x: 712, y: 58, w: 426, h: 268 };
+    thumbs = [
+      { x: 712, y: 342, w: 206, h: 148 },
+      { x: 932, y: 342, w: 206, h: 148 },
     ];
   } else if (size === 'square') {
     textX = 64;
     textWidth = 952;
-    headerBrandY = 62;
-    headerSubY = 88;
-    avatar = { cx: 112, cy: 558, r: 44 };
-    nameX = 170;
+    brandY = 82;
+    brandSize = 22;
+    subY = 106;
+    avatar = { cx: 112, cy: 536, r: 42 };
+    nameX = 176;
     nameY = 550;
-    nameSize = 36;
-    titleFirst = 676;
-    titleMax = 92;
-    titleLead = 86;
-    statsValue = 40;
-    statsLabel = 10;
-    footerH = 72;
-    footerSize = 16;
-    tiles = [
-      { x: 40, y: 150, w: 380, h: 214, angle: -3 },
-      { x: 362, y: 132, w: 360, h: 202, angle: 2 },
-      { x: 682, y: 158, w: 360, h: 202, angle: -2 },
-    ];
-    const scrim = ctx.createLinearGradient(0, 360, 0, 560);
-    scrim.addColorStop(0, 'rgba(8, 9, 11, 0)');
-    scrim.addColorStop(1, '#08090b');
-    ctx.fillStyle = scrim;
-    ctx.fillRect(0, 360, width, 200);
+    nameSize = 34;
+    titleFirst = 646;
+    titleMax = 80;
+    titleLead = 76;
+    arcSize = 22;
+    stripWidth = 700;
+    statsY = 872;
+    statTileH = 70;
+    statValue = 30;
+    statLabel = 11;
+    footerH = 60;
+    footerSize = 14;
+    hero = { x: 64, y: 126, w: 952, h: 340 };
   } else {
-    textX = 72;
-    textWidth = 936;
-    headerBrandY = 84;
-    headerSubY = 112;
-    avatar = { cx: 126, cy: 1108, r: 52 };
-    nameX = 192;
-    nameY = 1100;
-    nameSize = 46;
-    titleFirst = 1246;
-    titleMax = 100;
-    titleLead = 94;
-    statsValue = 48;
-    statsLabel = 12;
-    footerH = 80;
-    footerSize = 18;
-    unlockHeaderY = 1612;
-    unlockFirstY = 1662;
-    unlockGap = 64;
-    tiles = [
-      { x: 36, y: 200, w: 470, h: 264, angle: -2.5 },
-      { x: 540, y: 250, w: 480, h: 270, angle: 2.5 },
-      { x: 80, y: 492, w: 480, h: 270, angle: 2 },
-      { x: 600, y: 560, w: 440, h: 248, angle: -2 },
+    textX = 74;
+    textWidth = 932;
+    brandY = 96;
+    brandSize = 26;
+    subY = 122;
+    avatar = { cx: 132, cy: 800, r: 56 };
+    nameX = 210;
+    nameY = 816;
+    nameSize = 44;
+    titleFirst = 916;
+    titleMax = 96;
+    titleLead = 90;
+    arcSize = 26;
+    stripWidth = 820;
+    statsY = 1180;
+    statTileH = 90;
+    statValue = 42;
+    statLabel = 13;
+    footerH = 74;
+    footerSize = 16;
+    unlockHeaderY = 1370;
+    unlockFirstY = 1424;
+    unlockGap = 76;
+    hero = { x: 74, y: 160, w: 932, h: 536 };
+    thumbs = [
+      { x: 74, y: 1690, w: 296, h: 116 },
+      { x: 392, y: 1690, w: 296, h: 116 },
+      { x: 710, y: 1690, w: 296, h: 116 },
     ];
-    const scrim = ctx.createLinearGradient(0, 780, 0, 1060);
-    scrim.addColorStop(0, 'rgba(8, 9, 11, 0)');
-    scrim.addColorStop(1, '#08090b');
-    ctx.fillStyle = scrim;
-    ctx.fillRect(0, 780, width, 280);
   }
 
-  // Cover plates, rotated around their centre.
-  tiles.forEach((tile, index) => {
-    const game = covers[index];
+  // Hero plate and thumbnail plates.
+  if (hero && covers[0]) {
+    drawCover(
+      ctx,
+      images[0] ?? null,
+      covers[0].name,
+      hero.x,
+      hero.y,
+      hero.w,
+      hero.h,
+      size === 'story' ? 30 : 26,
+      `${glowA}80`,
+      fonts.body,
+    );
+    if (trophies.available && trophies.percent != null) {
+      drawRing(
+        ctx,
+        trophies.percent,
+        hero.x + hero.w - 54,
+        hero.y + hero.h - 54,
+        size === 'story' ? 40 : 34,
+        VIOLET,
+        copy.vaultPercent,
+        fonts.display,
+      );
+    }
+  }
+  thumbs.forEach((tile, index) => {
+    const game = covers[index + 1];
     if (!game) return;
-    ctx.save();
-    ctx.translate(tile.x + tile.w / 2, tile.y + tile.h / 2);
-    ctx.rotate((tile.angle * Math.PI) / 180);
-    drawCover(ctx, images[index] ?? null, game.name, -tile.w / 2, -tile.h / 2, tile.w, tile.h, fonts.body);
-    ctx.restore();
+    drawCover(
+      ctx,
+      images[index + 1] ?? null,
+      game.name,
+      tile.x,
+      tile.y,
+      tile.w,
+      tile.h,
+      18,
+      'rgba(167, 139, 250, 0.32)',
+      fonts.body,
+    );
   });
 
   // Header: brand left, import date right.
-  drawText(ctx, copy.brand.toUpperCase(), textX, headerBrandY, {
-    size: size === 'story' ? 24 : 20,
+  drawText(ctx, copy.brand.toUpperCase(), textX, brandY, {
+    size: brandSize,
     weight: 700,
     family: fonts.display,
-    color: bone,
+    color: INK,
   });
-  drawText(ctx, copy.brandSub.toUpperCase(), textX, headerSubY, {
+  drawText(ctx, copy.brandSub.toUpperCase(), textX, subY, {
     size: size === 'story' ? 14 : 12,
     weight: 500,
     family: fonts.body,
-    color: 'rgba(244, 239, 227, 0.5)',
+    color: FAINT,
   });
-  if (importedOn) {
-    drawText(ctx, dateText.toUpperCase(), width - 56, headerBrandY, {
+  if (importedOn && size !== 'wide') {
+    drawText(ctx, dateText.toUpperCase(), width - textX, brandY, {
       size: size === 'story' ? 16 : 13,
       weight: 500,
       family: fonts.body,
-      color: acid,
+      color: VIOLET,
       align: 'right',
       maxWidth: width * 0.5,
     });
@@ -544,12 +657,12 @@ export async function renderCard(
     size: nameSize,
     weight: 700,
     family: fonts.display,
-    color: bone,
+    color: INK,
     maxWidth: textWidth - (nameX - textX),
   });
 
-  // Identity title: bone, tight, uppercase in English, split into words so it
-  // can be set at poster scale instead of shrinking to fit one line.
+  // Identity title: white-to-lavender gradient, split into words so it can be
+  // set at poster scale instead of shrinking to fit one line.
   const rawTitle = locale === 'en' ? title.name.toUpperCase() : title.name;
   const words = rawTitle.split(/\s+/).filter(Boolean);
   let titleLines = [rawTitle];
@@ -562,53 +675,67 @@ export async function renderCard(
     ...titleLines.map((line) => fitFont(ctx, line, textWidth, titleMax, 30, 700, fonts.display)),
   );
   const lead = Math.round(Math.min(titleLead, titleSize * 0.96));
+  const titleGradient = ctx.createLinearGradient(textX, titleFirst - titleSize, textX + textWidth * 0.8, titleFirst);
+  titleGradient.addColorStop(0, '#ffffff');
+  titleGradient.addColorStop(0.6, '#e6dcff');
+  titleGradient.addColorStop(1, '#c4b5fd');
   titleLines.forEach((line, index) => {
     drawText(ctx, line, textX, titleFirst + index * lead, {
       size: titleSize,
       weight: 700,
       family: fonts.display,
-      color: bone,
+      color: titleGradient,
       maxWidth: textWidth,
     });
   });
   const titleBottom = titleFirst + (titleLines.length - 1) * lead;
   const barY = titleBottom + Math.round(titleSize * 0.34);
+  const bar = ctx.createLinearGradient(textX, 0, textX + 120, 0);
+  bar.addColorStop(0, VIOLET);
+  bar.addColorStop(1, MAGENTA);
   ctx.save();
-  ctx.fillStyle = acid;
-  ctx.fillRect(textX, barY, Math.round(titleSize * 0.86), Math.max(7, Math.round(titleSize * 0.1)));
+  ctx.shadowColor = 'rgba(167, 139, 250, 0.8)';
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = bar;
+  roundRect(ctx, textX, barY, Math.round(titleSize * 0.9), Math.max(6, Math.round(titleSize * 0.08)), 4);
+  ctx.fill();
   ctx.restore();
 
-  const arcY = barY + Math.round(titleSize * 0.72) + 26;
+  const arcY = barY + Math.round(titleSize * 0.62) + 30;
   drawText(ctx, arcLine, textX, arcY, {
-    size: fitFont(ctx, arcLine, textWidth, size === 'story' ? 26 : size === 'square' ? 23 : 20, 15, 500, fonts.body),
+    size: fitFont(ctx, arcLine, textWidth, arcSize, 15, 500, fonts.body),
     weight: 500,
     family: fonts.body,
-    color: 'rgba(244, 239, 227, 0.74)',
+    color: DIM,
     maxWidth: textWidth,
   });
 
-  // Same three-colour strip as the page, proportional to the real shares.
-  const stripY = arcY + (size === 'story' ? 16 : 13);
-  const stripWidth = Math.min(textWidth, size === 'wide' ? 500 : 640);
+  // Same proportional colour strip as the page, with soft glow.
+  const stripY = arcY + 16;
   const topArcs = arcs.slice(0, 3);
   const shareSum = topArcs.reduce((sum, arc) => sum + arc.share, 0) || 1;
   let cursor = textX;
   topArcs.forEach((arc) => {
-    const bar = Math.max(8, (arc.share / shareSum) * stripWidth - 8);
-    ctx.fillStyle = theme.arcColors[arc.id];
-    ctx.fillRect(cursor, stripY, bar, 5);
-    cursor += bar + 8;
+    const barWidth = Math.max(10, (arc.share / shareSum) * stripWidth - 8);
+    const color = theme.arcColors[arc.id];
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = color;
+    roundRect(ctx, cursor, stripY, barWidth, 6, 3);
+    ctx.fill();
+    ctx.restore();
+    cursor += barWidth + 8;
   });
 
-  const statsBaseline = stripY + (size === 'story' ? 96 : size === 'square' ? 78 : 68);
-  drawStats(ctx, stats, textX, statsBaseline, textWidth, statsValue, statsLabel, fonts);
+  drawStats(ctx, stats, textX, statsY, textWidth, statTileH, statValue, statLabel, fonts);
 
   if (trophyLine) {
-    drawText(ctx, trophyLine, textX, statsBaseline + statsLabel + 16 + (size === 'story' ? 44 : 34), {
-      size: size === 'story' ? 20 : 16,
+    drawText(ctx, trophyLine, textX, statsY + statTileH + (size === 'story' ? 38 : 30), {
+      size: size === 'story' ? 20 : 15,
       weight: 600,
       family: fonts.body,
-      color: gold,
+      color: GOLD,
       maxWidth: textWidth,
     });
   }
@@ -619,19 +746,24 @@ export async function renderCard(
       size: 14,
       weight: 500,
       family: fonts.body,
-      color: 'rgba(244, 239, 227, 0.5)',
+      color: FAINT,
     });
     latestTrophies.forEach((entry, index) => {
-      const cx = textX + 24;
+      const cx = textX + 28;
       const cy = unlockFirstY + index * unlockGap;
       const image = trophyImages[index] ?? null;
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
-      ctx.closePath();
+      ctx.shadowColor = 'rgba(251, 191, 36, 0.45)';
+      ctx.shadowBlur = 18;
+      roundRect(ctx, cx - 26, cy - 26, 52, 52, 14);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.1)';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      roundRect(ctx, cx - 26, cy - 26, 52, 52, 14);
       ctx.clip();
       if (image) {
-        const scale = Math.max(44 / image.width, 44 / image.height);
+        const scale = Math.max(52 / image.width, 52 / image.height);
         ctx.drawImage(
           image,
           cx - (image.width * scale) / 2,
@@ -639,43 +771,50 @@ export async function renderCard(
           image.width * scale,
           image.height * scale,
         );
-      } else {
-        ctx.fillStyle = 'rgba(242, 193, 78, 0.16)';
-        ctx.fillRect(cx - 22, cy - 22, 44, 44);
       }
       ctx.restore();
       ctx.save();
-      ctx.strokeStyle = 'rgba(242, 193, 78, 0.7)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.lineWidth = 1.2;
+      roundRect(ctx, cx - 26, cy - 26, 52, 52, 14);
       ctx.stroke();
       ctx.restore();
-      drawText(ctx, entry.title, textX + 62, cy - 1, {
-        size: 20,
+      drawText(ctx, entry.title, textX + 72, cy - 4, {
+        size: 22,
         weight: 600,
         family: fonts.body,
-        color: bone,
-        maxWidth: textWidth - 72,
+        color: INK,
+        maxWidth: textWidth - 84,
       });
-      drawText(ctx, entry.gameName, textX + 62, cy + 21, {
-        size: 14,
+      drawText(ctx, entry.gameName, textX + 72, cy + 20, {
+        size: 15,
         family: fonts.body,
-        color: 'rgba(244, 239, 227, 0.5)',
-        maxWidth: textWidth - 72,
+        color: FAINT,
+        maxWidth: textWidth - 84,
       });
     });
   }
 
-  // Acid footer band: the one loud block, carrying only already-public facts.
-  const footerTop = height - footerH;
-  ctx.fillStyle = acid;
-  ctx.fillRect(0, footerTop, width, footerH);
+  // Footer band: a quiet translucent strip, never a loud block of colour.
+  const footerTop = height - inset - footerH;
+  ctx.save();
+  roundRect(ctx, inset + 1, footerTop, width - inset * 2 - 2, footerH, 0);
+  ctx.fillStyle = 'rgba(167, 139, 250, 0.08)';
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = 'rgba(167, 139, 250, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(inset + 1, footerTop);
+  ctx.lineTo(width - inset - 1, footerTop);
+  ctx.stroke();
+  ctx.restore();
   drawText(ctx, footer, textX, footerTop + footerH / 2 + Math.round(footerSize * 0.36), {
     size: footerSize,
     weight: 500,
     family: fonts.body,
-    color: '#0a0b05',
+    color: DIM,
     maxWidth: width - textX * 2,
   });
 

@@ -7,6 +7,8 @@ import { DeepArchive } from '@/components/DeepArchive';
 import { ShareLauncher } from '@/components/share/ShareLauncher';
 import { MobileShareBar } from '@/components/share/MobileShareBar';
 import { BrandMark } from '@/components/ui/BrandMark';
+import { Icon } from '@/components/ui/Icon';
+import { PlayerAvatar } from '@/components/identity/PlayerAvatar';
 import { fill, formatDate } from '@/domain/format';
 import { buildShareStats } from '@/domain/share';
 import { buildPageData, cardPath, pagePath } from '@/lib/page-data';
@@ -33,6 +35,7 @@ export async function ProfileView({
   const { identity, arcs } = signature;
 
   const hasCard = identity.kind !== 'none' && arcs.length > 0;
+  const hasVault = signature.trophies.available && signature.trophies.unlocked > 0 && arcs.length > 0;
   const cardUrls = {
     wide: cardPath('wide', locale, playerParam),
     square: cardPath('square', locale, playerParam),
@@ -45,104 +48,173 @@ export async function ProfileView({
   const otherLocale: Locale = locale === 'zh' ? 'en' : 'zh';
   const shareStats = buildShareStats(signature, copy, locale);
 
+  const nav = [
+    { href: '#identity', label: copy.homeLabel, icon: 'home' as const },
+    ...(arcs.length > 0
+      ? [{ href: '#arcs', label: copy.arcsTitle, icon: 'compass' as const }]
+      : []),
+    ...(signature.signatureGames.length > 0
+      ? [{ href: '#games', label: copy.gamesTitle, icon: 'gamepad' as const }]
+      : []),
+    ...(hasVault ? [{ href: '#vault', label: copy.vaultTitle, icon: 'trophy' as const }] : []),
+    { href: '#share', label: copy.shareStudioTitle, icon: 'share' as const },
+  ];
+
   return (
     <div className="gi-stage">
-      <div className="gi-noise" aria-hidden="true" />
+      <div className="gi-aurora" aria-hidden="true" />
+      <div className="gi-grid" aria-hidden="true" />
 
-      <header className="gi-top">
-        <div className="gi-top-inner">
+      <div className="gi-shell">
+        <aside className="gi-rail" aria-label={copy.homeLabel}>
           <a
-            className="gi-brand"
+            className="gi-rail-logo"
             href={pagePath(locale, playerParam)}
             aria-label={`${copy.brand} ${copy.homeLabel}`}
           >
             <BrandMark />
-            <span className="gi-brand-text">
-              <span className="gi-brand-name">{copy.brand}</span>
-              <span className="gi-brand-sub">{copy.brandSub}</span>
-            </span>
           </a>
-          <div className="gi-top-right">
-            <div className="gi-lang" role="group" aria-label={copy.languageLabel}>
-              <a
-                href={pagePath('en', playerParam)}
-                hrefLang="en"
-                className={locale === 'en' ? 'is-on' : undefined}
-                aria-current={locale === 'en' ? 'true' : undefined}
-              >
-                {copy.langEnglish}
+          <nav className="gi-rail-nav">
+            {nav.map((item) => (
+              <a key={item.href} href={item.href} aria-label={item.label} title={item.label}>
+                <Icon name={item.icon} size={19} />
               </a>
-              <a
-                href={pagePath('zh', playerParam)}
-                hrefLang="zh-CN"
-                className={locale === 'zh' ? 'is-on' : undefined}
-                aria-current={locale === 'zh' ? 'true' : undefined}
-              >
-                {copy.langChinese}
-              </a>
-            </div>
-            <a
-              className={`gi-chip ${isLive ? 'gi-chip--live' : 'gi-chip--mock'}`}
-              href={pagePath(otherLocale, playerParam)}
-              title={isLive ? copy.liveNote : copy.mockNote}
-            >
-              <i className="gi-chip-dot" aria-hidden="true" />
-              {sourceLabel}
+            ))}
+          </nav>
+          {player.steamLevel != null ? (
+            <span className="gi-rail-level" aria-label={`${copy.levelLabel} ${player.steamLevel}`}>
+              <small>{copy.levelLabel}</small>
+              <b>{player.steamLevel}</b>
+            </span>
+          ) : null}
+        </aside>
+
+        <div className="gi-app">
+          <header className="gi-appbar">
+            <a className="gi-appbar-brand" href={pagePath(locale, playerParam)}>
+              <span className="gi-appbar-brandtext">
+                <b>{copy.brand}</b>
+                <small>{copy.brandSub}</small>
+              </span>
             </a>
-          </div>
+
+            <div className="gi-appbar-right">
+              <div className="gi-lang" role="group" aria-label={copy.languageLabel}>
+                <a
+                  href={pagePath('en', playerParam)}
+                  hrefLang="en"
+                  className={locale === 'en' ? 'is-on' : undefined}
+                  aria-current={locale === 'en' ? 'true' : undefined}
+                >
+                  {copy.langEnglish}
+                </a>
+                <a
+                  href={pagePath('zh', playerParam)}
+                  hrefLang="zh-CN"
+                  className={locale === 'zh' ? 'is-on' : undefined}
+                  aria-current={locale === 'zh' ? 'true' : undefined}
+                >
+                  {copy.langChinese}
+                </a>
+              </div>
+              <a
+                className={`gi-chip ${isLive ? 'gi-chip--live' : 'gi-chip--mock'}`}
+                href={pagePath(otherLocale, playerParam)}
+                title={isLive ? copy.liveNote : copy.mockNote}
+              >
+                <i className="gi-chip-dot" aria-hidden="true" />
+                {sourceLabel}
+              </a>
+              <span className="gi-appbar-avatar">
+                <PlayerAvatar
+                  name={player.personaName}
+                  avatarUrl={player.avatarUrl}
+                  level={null}
+                  theme={theme}
+                  size="sm"
+                  online={isLive}
+                />
+              </span>
+            </div>
+          </header>
+
+          <main className="gi-main">
+            <PosterHero data={data} cardUrls={hasCard ? cardUrls : null} />
+
+            <ArcBands signature={signature} theme={theme} />
+
+            {signature.arcs.length > 0 ? (
+              <SignatureGames signature={signature} theme={theme} />
+            ) : null}
+
+            <TrophyVault signature={signature} theme={theme} />
+
+            <RecentWorlds signature={signature} theme={theme} />
+
+            <section className="gi-shareband" id="share" aria-labelledby="gi-shareband-title">
+              <div className="gi-shareband-copy">
+                <span className="gi-section-eyebrow">
+                  <Icon name="share" size={14} />
+                  {copy.shareStudioTitle}
+                </span>
+                <h2 className="gi-shareband-title" id="gi-shareband-title">
+                  {copy.shareStudioTitle}
+                </h2>
+                <p className="gi-shareband-body">
+                  {hasCard ? copy.shareStudioBody : copy.shareBandNoCard}
+                </p>
+                <ShareLauncher
+                  variant="bar"
+                  name={player.personaName}
+                  titleName={titleName}
+                  sourceLabel={sourceLabel}
+                  importedOn={importedLabel}
+                  cardUrls={hasCard ? cardUrls : null}
+                  isLive={isLive}
+                  stats={shareStats}
+                  copy={copy}
+                />
+              </div>
+              {hasCard ? (
+                <div className="gi-shareband-preview">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={cardUrls.wide}
+                    alt={fill(copy.sharePreviewAlt, { size: copy.cardSizes.wide })}
+                    width={1200}
+                    height={630}
+                    loading="lazy"
+                  />
+                  <span className="gi-shareband-preview-tag">
+                    <Icon name="spark" size={13} />
+                    {copy.cardSizes.wide}
+                  </span>
+                </div>
+              ) : (
+                <div className="gi-shareband-empty">
+                  <Icon name="share" size={34} />
+                  <p>{copy.shareNoCard}</p>
+                </div>
+              )}
+            </section>
+
+            <DeepArchive player={player} signature={signature} theme={theme} />
+
+            <footer className="gi-footer">
+              <p className="gi-footer-main">
+                <strong className={isLive ? 'is-live' : 'is-mock'}>{sourceLabel}</strong>
+                {' — '}
+                {isLive ? copy.liveNote : copy.mockNote} {copy.footerDisclaimer} {copy.footerNoRank}{' '}
+                {importedLabel ? fill(copy.footerSource, { date: importedLabel }) : ''}
+                {isLive ? '' : ` ${copy.mockTail}`}
+              </p>
+              <span className="gi-footer-mark">
+                {copy.brand} · {theme.name} · {copy.footerMark}
+              </span>
+            </footer>
+          </main>
         </div>
-      </header>
-
-      <main className="gi-main">
-        <PosterHero data={data} cardUrls={hasCard ? cardUrls : null} />
-
-        <ArcBands signature={signature} theme={theme} />
-
-        {signature.arcs.length > 0 ? (
-          <SignatureGames signature={signature} theme={theme} />
-        ) : null}
-
-        <TrophyVault signature={signature} theme={theme} />
-
-        <RecentWorlds signature={signature} theme={theme} />
-
-        <section className="gi-shareband" aria-labelledby="gi-shareband-title">
-          <div>
-            <h2 className="gi-shareband-title" id="gi-shareband-title">
-              {copy.shareStudioTitle}
-            </h2>
-            <p className="gi-shareband-body">
-              {hasCard ? copy.shareStudioBody : copy.shareBandNoCard}
-            </p>
-          </div>
-          <ShareLauncher
-            variant="primary"
-            name={player.personaName}
-            titleName={titleName}
-            sourceLabel={sourceLabel}
-            importedOn={importedLabel}
-            cardUrls={hasCard ? cardUrls : null}
-            isLive={isLive}
-            stats={shareStats}
-            copy={copy}
-          />
-        </section>
-
-        <DeepArchive player={player} signature={signature} theme={theme} />
-
-        <footer className="gi-footer">
-          <p className="gi-footer-main">
-            <strong className={isLive ? 'is-live' : 'is-mock'}>{sourceLabel}</strong>
-            {' — '}
-            {isLive ? copy.liveNote : copy.mockNote} {copy.footerDisclaimer} {copy.footerNoRank}{' '}
-            {importedLabel ? fill(copy.footerSource, { date: importedLabel }) : ''}
-            {isLive ? '' : ` ${copy.mockTail}`}
-          </p>
-          <span className="gi-footer-mark">
-            {copy.brand} · {theme.name} · {copy.footerMark}
-          </span>
-        </footer>
-      </main>
+      </div>
 
       <MobileShareBar
         name={player.personaName}
