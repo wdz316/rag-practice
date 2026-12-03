@@ -127,6 +127,7 @@ export const zh = {
     liveNote: '从公开 Steam 游戏资料导入。轨迹在本地按标签与记录时长计算，不向任何服务器发送数据。',
     importedOn: '导入于 {date}',
     posterKicker: '玩家身份海报',
+    profileKicker: '玩家档案',
     posterNoTitle: '数据不足',
     posterNoArcLine: '已分析 {hours} 小时，还不足以归入一条游戏轨迹。缺口没有猜测填充。',
     privateLibrary: '游戏库为私密，只能展示汇总记录。',

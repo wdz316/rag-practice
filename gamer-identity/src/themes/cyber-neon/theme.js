@@ -166,6 +166,7 @@ export const cyberNeon = {
       'Imported from a public Steam library. Arcs are computed locally from tags and recorded hours; nothing is sent to a server.',
     importedOn: 'Imported {date}',
     posterKicker: 'PLAYER POSTER',
+    profileKicker: 'PLAYER PROFILE',
     posterNoTitle: 'Not enough data',
     posterNoArcLine:
       'Analysed {hours} hours, which is not enough to support a game arc yet. Nothing is guessed to fill the gap.',

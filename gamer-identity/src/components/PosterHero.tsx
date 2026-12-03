@@ -190,7 +190,7 @@ export function PosterHero({ data, cardUrls }: Props) {
                 online={isLive}
               />
               <div className="gi-hub-profile-id">
-                <span className="gi-hub-profile-kicker">{copy.posterKicker}</span>
+                <span className="gi-hub-profile-kicker">{copy.profileKicker}</span>
                 <h1 className="gi-poster-name" id="gi-player-name">
                   {player.personaName}
                 </h1>
