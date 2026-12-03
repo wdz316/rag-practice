@@ -3,9 +3,9 @@ export function BrandMark() {
     <svg className="gi-brand-mark" viewBox="0 0 34 38" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="gi-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#22e0ff" />
-          <stop offset="60%" stopColor="#8b5cf6" />
-          <stop offset="100%" stopColor="#ff3d9a" />
+          <stop offset="0%" stopColor="var(--accent)" />
+          <stop offset="62%" stopColor="var(--accent-2)" />
+          <stop offset="100%" stopColor="var(--ink)" />
         </linearGradient>
       </defs>
       <path

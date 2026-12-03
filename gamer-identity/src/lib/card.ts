@@ -30,6 +30,7 @@ const CJK_FAMILIES = [
   'WenQuanYi Micro Hei',
 ];
 const LATIN_FAMILIES = ['Segoe UI', 'Helvetica Neue', 'Arial'];
+const DISPLAY_FAMILIES = ['Franklin Gothic Heavy', 'Arial Black', 'Segoe UI', 'Arial'];
 
 function families(): Set<string> {
   return new Set(GlobalFonts.families.map((entry) => entry.family));
@@ -38,7 +39,10 @@ function families(): Set<string> {
 export function pickFonts(locale: Locale): { display: string; body: string } {
   const available = families();
   const latin = LATIN_FAMILIES.find((family) => available.has(family)) ?? 'sans-serif';
-  if (locale === 'en') return { display: latin, body: latin };
+  if (locale === 'en') {
+    const display = DISPLAY_FAMILIES.find((family) => available.has(family)) ?? latin;
+    return { display, body: latin };
+  }
   const cjk = CJK_FAMILIES.find((family) => available.has(family));
   return { display: cjk ?? latin, body: cjk ?? latin };
 }
@@ -66,17 +70,6 @@ async function fetchImage(url: string | null): Promise<Image | null> {
   }
 }
 
-function roundedRect(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
-}
-
 function drawCover(
   ctx: SKRSContext2D,
   image: Image | null,
@@ -87,8 +80,18 @@ function drawCover(
   h: number,
   font: string,
 ) {
+  // Print-style plate: solid block, hard edge, bone border.
   ctx.save();
-  roundedRect(ctx, x, y, w, h, 10);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 18;
+  ctx.fillStyle = '#0b0d0f';
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
   ctx.clip();
   if (image) {
     // object-fit: cover
@@ -98,12 +101,12 @@ function drawCover(
     ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   } else {
     const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
-    gradient.addColorStop(0, '#141b35');
-    gradient.addColorStop(1, '#28123a');
+    gradient.addColorStop(0, '#171a1d');
+    gradient.addColorStop(1, '#0b0d0f');
     ctx.fillStyle = gradient;
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = 'rgba(233, 237, 255, 0.55)';
-    ctx.font = `600 ${Math.round(h * 0.14)}px ${font}`;
+    ctx.fillStyle = '#d8ff3e';
+    ctx.font = `700 ${Math.round(h * 0.16)}px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(name.slice(0, 1).toUpperCase(), x + w / 2, y + h / 2);
@@ -111,10 +114,9 @@ function drawCover(
   ctx.restore();
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(233, 237, 255, 0.18)';
-  ctx.lineWidth = 1;
-  roundedRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 10);
-  ctx.stroke();
+  ctx.strokeStyle = '#f4efe3';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
   ctx.restore();
 }
 
@@ -138,18 +140,18 @@ function drawAvatar(
     const dh = image.height * scale;
     ctx.drawImage(image, cx - dw / 2, cy - dh / 2, dw, dh);
   } else {
-    ctx.fillStyle = '#1a2244';
+    ctx.fillStyle = '#14171b';
     ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-    ctx.fillStyle = '#9aa4c9';
-    ctx.font = `600 ${Math.round(radius * 0.8)}px ${font}`;
+    ctx.fillStyle = '#d8ff3e';
+    ctx.font = `700 ${Math.round(radius * 0.8)}px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(initials, cx, cy + 2);
   }
   ctx.restore();
   ctx.save();
-  ctx.strokeStyle = 'rgba(34, 224, 255, 0.7)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#d8ff3e';
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.stroke();
@@ -258,6 +260,61 @@ function initialsOf(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+/** Registration crosses in the margins: a printed sheet, not a UI card. */
+function drawMark(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x - size, y);
+  ctx.lineTo(x + size, y);
+  ctx.moveTo(x, y - size);
+  ctx.lineTo(x, y + size);
+  ctx.stroke();
+  ctx.restore();
+}
+
+type StatBlock = { value: string; label: string; color: string };
+
+/** Four hard numbers, printed like a box score rather than a progress bar. */
+function drawStats(
+  ctx: SKRSContext2D,
+  stats: StatBlock[],
+  x: number,
+  baseline: number,
+  width: number,
+  valueSize: number,
+  labelSize: number,
+  fonts: { display: string; body: string },
+) {
+  if (stats.length === 0) return;
+  const gap = 18;
+  const column = (width - gap * (stats.length - 1)) / stats.length;
+  stats.forEach((stat, index) => {
+    const columnX = x + index * (column + gap);
+    drawText(ctx, stat.value, columnX, baseline, {
+      size: valueSize,
+      weight: 700,
+      family: fonts.display,
+      color: stat.color,
+      maxWidth: column,
+    });
+    drawText(ctx, stat.label.toUpperCase(), columnX, baseline + labelSize + 16, {
+      size: labelSize,
+      weight: 500,
+      family: fonts.body,
+      color: 'rgba(244, 239, 227, 0.52)',
+      maxWidth: column,
+    });
+  });
+}
+
 /**
  * Draws one card. Returns null when there is no identity to show: an
  * insufficient profile must not produce a highlight card.
@@ -279,58 +336,47 @@ export async function renderCard(
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
 
+  const acid = theme.tokens['--accent'] ?? '#d8ff3e';
+  const bone = '#f4efe3';
+  const gold = theme.tokens['--gold'] ?? '#f2c14e';
   const title = titles[identity.titleId] ?? titles.INSUFFICIENT;
   const initials = initialsOf(player.personaName);
 
-  // Background: deep base + two glows tinted by the top arcs.
-  const base = ctx.createLinearGradient(0, 0, width, height);
-  base.addColorStop(0, '#04060f');
-  base.addColorStop(0.55, '#070b1b');
-  base.addColorStop(1, '#0c0618');
-  ctx.fillStyle = base;
+  // Ink-black sheet with two tinted glows, then a light grain so the PNG does
+  // not read as a flat vector template.
+  ctx.fillStyle = '#08090b';
+  ctx.fillRect(0, 0, width, height);
+  const glowA = arcs[0] ? theme.arcColors[arcs[0].id] : acid;
+  const glowB = arcs[1] ? theme.arcColors[arcs[1].id] : theme.tokens['--accent-2'] ?? '#ff4d2e';
+  const leftGlow = ctx.createRadialGradient(0, 0, 20, 0, 0, width * 0.9);
+  leftGlow.addColorStop(0, `${glowA}1f`);
+  leftGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = leftGlow;
+  ctx.fillRect(0, 0, width, height);
+  const rightGlow = ctx.createRadialGradient(width, 0, 20, width, 0, width * 0.7);
+  rightGlow.addColorStop(0, `${glowB}24`);
+  rightGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = rightGlow;
   ctx.fillRect(0, 0, width, height);
 
-  const glowA = arcs[0] ? theme.arcColors[arcs[0].id] : '#22e0ff';
-  const glowB = arcs[1] ? theme.arcColors[arcs[1].id] : '#8b5cf6';
-  const glow = ctx.createRadialGradient(width * 0.15, height * 0.2, 10, width * 0.15, height * 0.2, width * 0.7);
-  glow.addColorStop(0, `${glowA}33`);
-  glow.addColorStop(1, 'transparent');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, width, height);
-  const glow2 = ctx.createRadialGradient(width * 0.9, height * 0.85, 10, width * 0.9, height * 0.85, width * 0.6);
-  glow2.addColorStop(0, `${glowB}26`);
-  glow2.addColorStop(1, 'transparent');
-  ctx.fillStyle = glow2;
-  ctx.fillRect(0, 0, width, height);
-
-  // A thin arc-coloured frame: four corner brackets, no full border.
-  const bracket = Math.round(width * 0.026);
   ctx.save();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = `${glowA}88`;
-  ctx.beginPath();
-  ctx.moveTo(26, 26 + bracket);
-  ctx.lineTo(26, 26);
-  ctx.lineTo(26 + bracket, 26);
-  ctx.moveTo(width - 26 - bracket, 26);
-  ctx.lineTo(width - 26, 26);
-  ctx.lineTo(width - 26, 26 + bracket);
-  ctx.stroke();
-  ctx.strokeStyle = `${glowB}77`;
-  ctx.beginPath();
-  ctx.moveTo(26, height - 26 - bracket);
-  ctx.lineTo(26, height - 26);
-  ctx.lineTo(26 + bracket, height - 26);
-  ctx.moveTo(width - 26 - bracket, height - 26);
-  ctx.lineTo(width - 26, height - 26);
-  ctx.lineTo(width - 26, height - 26 - bracket);
-  ctx.stroke();
+  ctx.fillStyle = 'rgba(244, 239, 227, 0.05)';
+  for (let i = 0; i < 1100; i += 1) {
+    const a = Math.sin(i * 127.1) * 43758.5453;
+    const b = Math.sin(i * 311.7) * 24634.6345;
+    const gx = (a - Math.floor(a)) * width;
+    const gy = (b - Math.floor(b)) * height;
+    ctx.fillRect(gx, gy, 1, 1);
+  }
   ctx.restore();
 
-  const covers = signatureGames.slice(0, 4);
+  drawMark(ctx, 30, 30, 7, 'rgba(244, 239, 227, 0.32)');
+  drawMark(ctx, width - 30, 30, 7, 'rgba(244, 239, 227, 0.32)');
+
+  const covers = signatureGames.slice(0, size === 'story' ? 4 : 3);
   const images = await Promise.all(covers.map((game) => fetchImage(game.coverUrl)));
   const avatarImage = await fetchImage(player.avatarUrl);
-  const latestTrophies = trophies.latest.slice(0, 3);
+  const latestTrophies = size === 'story' ? trophies.latest.slice(0, 3) : [];
   const trophyImages = await Promise.all(
     latestTrophies.map((entry) => fetchImage(entry.icon ?? null)),
   );
@@ -338,30 +384,27 @@ export async function renderCard(
   const arcLine = arcs
     .slice(0, 3)
     .map((arc) => `${arcCopy[arc.id]?.name ?? arc.id} ${Math.round(arc.share * 100)}%`)
-    .join(' · ');
+    .join('  ·  ');
   const totalHours = Math.round(analysis.totalHours);
-  const hoursText = fill(copy.arcHours, {
-    hours: formatNumber(totalHours, locale),
-  });
-  const gamesText = fill(copy.posterGames, { n: analysis.analysedGames });
-  const recordParts = [hoursText, gamesText];
+  const stats: StatBlock[] = [
+    { value: formatNumber(totalHours, locale), label: copy.statHoursLabel, color: bone },
+    { value: String(analysis.analysedGames), label: copy.statGamesLabel, color: bone },
+  ];
   if (trophies.available) {
-    recordParts.push(
-      fill(copy.posterAchievements, { n: formatNumber(trophies.unlocked, locale) }),
-    );
-    if (trophies.perfect.length > 0) {
-      recordParts.push(
-        trophies.perfect.length === 1
-          ? copy.posterPerfectOne
-          : fill(copy.posterPerfect, { n: trophies.perfect.length }),
-      );
-    }
-  } else if (signature.completion.available) {
-    recordParts.push(
-      fill(copy.posterCompletion, { percent: signature.completion.percent ?? 0 }),
-    );
+    stats.push({
+      value: formatNumber(trophies.unlocked, locale),
+      label: copy.statAchievementsLabel,
+      color: acid,
+    });
   }
-  const records = recordParts.join(' · ');
+  if (trophies.perfect.length > 0) {
+    stats.push({
+      value: String(trophies.perfect.length),
+      label: copy.statPerfectLabel,
+      color: gold,
+    });
+  }
+
   const perfectName = trophies.perfect[0]?.name ?? null;
   const trophyLine =
     trophies.available && trophies.perfect.length > 0
@@ -375,254 +418,220 @@ export async function renderCard(
     .filter(Boolean)
     .join(' · ');
 
-  // Layout per aspect ratio.
-  let textX = 64;
-  let nameY = 0;
-  let titleY = 0;
-  let arcY = 0;
-  let recordsY = 0;
-  let nameSize = 0;
-  let titleSize = 0;
-  let arcSize = 0;
-  let recordsSize = 0;
-  let avatar: { cx: number; cy: number; r: number } | null = null;
-  let textWidth = width - 128;
+  // Per-format composition. Text always occupies the left or lower band; the
+  // covers are printed at an angle and never squeezed into a grid.
+  let textX = 56;
+  let textWidth = 690;
+  let headerBrandY = 58;
+  let headerSubY = 84;
+  let nameX = 154;
+  let nameY = 158;
+  let nameSize = 34;
+  let avatar: { cx: number; cy: number; r: number } | null = { cx: 98, cy: 168, r: 38 };
+  let titleFirst = 252;
+  let titleMax = 76;
+  let titleLead = 72;
+  let statsValue = 32;
+  let statsLabel = 9;
+  let footerH = 56;
+  let footerSize = 15;
+  let unlockHeaderY = 0;
+  let unlockFirstY = 0;
+  let unlockGap = 0;
+  let tiles: { x: number; y: number; w: number; h: number; angle: number }[] = [];
 
   if (size === 'wide') {
-    textX = 64;
-    textWidth = 660;
-    avatar = { cx: 112, cy: 196, r: 42 };
-    nameY = 212;
-    titleY = 336;
-    arcY = 402;
-    recordsY = 468;
-    nameSize = 52;
-    titleSize = 68;
-    arcSize = 24;
-    recordsSize = 22;
-
-    const tiles = [
-      { x: 820, y: 66, w: 318, h: 180 },
-      { x: 900, y: 238, w: 280, h: 158 },
-      { x: 772, y: 388, w: 300, h: 170 },
+    tiles = [
+      { x: 800, y: 90, w: 310, h: 172, angle: -3.5 },
+      { x: 878, y: 262, w: 288, h: 160, angle: 3 },
+      { x: 772, y: 402, w: 300, h: 164, angle: -2 },
     ];
-    tiles.forEach((tile, index) => {
-      const game = covers[index];
-      if (!game) return;
-      drawCover(ctx, images[index] ?? null, game.name, tile.x, tile.y, tile.w, tile.h, fonts.body);
-    });
-    // Blend the collage into the poster.
-    const blend = ctx.createLinearGradient(width * 0.58, 0, width * 0.78, 0);
-    blend.addColorStop(0, '#05070f');
-    blend.addColorStop(0.7, 'rgba(5,7,15,0.55)');
-    blend.addColorStop(1, 'rgba(5,7,15,0)');
-    ctx.fillStyle = blend;
-    ctx.fillRect(width * 0.55, 0, width * 0.45, height);
   } else if (size === 'square') {
-    textX = 68;
-    textWidth = width - 136;
-    avatar = null;
-    nameY = 486;
-    titleY = 620;
-    arcY = 700;
-    recordsY = 770;
-    nameSize = 50;
-    titleSize = 76;
-    arcSize = 26;
-    recordsSize = 24;
-
-    const tiles = [
-      { x: -30, y: 70, w: 420, h: 236 },
-      { x: 350, y: 30, w: 400, h: 225 },
-      { x: 720, y: 90, w: 420, h: 236 },
+    textX = 64;
+    textWidth = 952;
+    headerBrandY = 62;
+    headerSubY = 88;
+    avatar = { cx: 112, cy: 558, r: 44 };
+    nameX = 170;
+    nameY = 550;
+    nameSize = 36;
+    titleFirst = 676;
+    titleMax = 92;
+    titleLead = 86;
+    statsValue = 40;
+    statsLabel = 10;
+    footerH = 72;
+    footerSize = 16;
+    tiles = [
+      { x: 40, y: 150, w: 380, h: 214, angle: -3 },
+      { x: 362, y: 132, w: 360, h: 202, angle: 2 },
+      { x: 682, y: 158, w: 360, h: 202, angle: -2 },
     ];
-    tiles.forEach((tile, index) => {
-      const game = covers[index];
-      if (!game) return;
-      drawCover(ctx, images[index] ?? null, game.name, tile.x, tile.y, tile.w, tile.h, fonts.body);
-    });
-    const blend = ctx.createLinearGradient(0, 250, 0, 520);
-    blend.addColorStop(0, 'rgba(5,7,15,0)');
-    blend.addColorStop(1, '#05070f');
-    ctx.fillStyle = blend;
-    ctx.fillRect(0, 250, width, 300);
-
-    drawAvatar(ctx, avatarImage, initials, textX + 46, 470, 34, fonts.body);
-    drawText(ctx, player.personaName, textX + 100, 486, {
-      size: 36,
-      weight: 600,
-      family: fonts.display,
-      color: '#e9edff',
-      maxWidth: width - textX * 2 - 110,
-    });
+    const scrim = ctx.createLinearGradient(0, 360, 0, 560);
+    scrim.addColorStop(0, 'rgba(8, 9, 11, 0)');
+    scrim.addColorStop(1, '#08090b');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 360, width, 200);
   } else {
-    // story 1080 × 1920
     textX = 72;
-    textWidth = width - 144;
-    avatar = null;
-    nameY = 1006;
-    titleY = 1128;
-    arcY = 1296;
-    recordsY = 1352;
-    nameSize = 58;
-    titleSize = 112;
-    arcSize = 34;
-    recordsSize = 30;
-
-    const tiles = [
-      { x: 40, y: 180, w: 470, h: 264 },
-      { x: 550, y: 260, w: 490, h: 275 },
-      { x: 80, y: 500, w: 490, h: 275 },
-      { x: 600, y: 600, w: 440, h: 248 },
+    textWidth = 936;
+    headerBrandY = 84;
+    headerSubY = 112;
+    avatar = { cx: 126, cy: 1108, r: 52 };
+    nameX = 192;
+    nameY = 1100;
+    nameSize = 46;
+    titleFirst = 1246;
+    titleMax = 100;
+    titleLead = 94;
+    statsValue = 48;
+    statsLabel = 12;
+    footerH = 80;
+    footerSize = 18;
+    unlockHeaderY = 1612;
+    unlockFirstY = 1662;
+    unlockGap = 64;
+    tiles = [
+      { x: 36, y: 200, w: 470, h: 264, angle: -2.5 },
+      { x: 540, y: 250, w: 480, h: 270, angle: 2.5 },
+      { x: 80, y: 492, w: 480, h: 270, angle: 2 },
+      { x: 600, y: 560, w: 440, h: 248, angle: -2 },
     ];
-    tiles.forEach((tile, index) => {
-      const game = covers[index];
-      if (!game) return;
-      drawCover(ctx, images[index] ?? null, game.name, tile.x, tile.y, tile.w, tile.h, fonts.body);
-    });
-    const blend = ctx.createLinearGradient(0, 820, 0, 1080);
-    blend.addColorStop(0, 'rgba(5,7,15,0)');
-    blend.addColorStop(1, '#05070f');
-    ctx.fillStyle = blend;
-    ctx.fillRect(0, 820, width, 300);
-
-    drawAvatar(ctx, avatarImage, initials, textX + 52, 990, 40, fonts.body);
-    drawText(ctx, player.personaName, textX + 114, 1006, {
-      size: 46,
-      weight: 600,
-      family: fonts.display,
-      color: '#e9edff',
-      maxWidth: width - textX * 2 - 130,
-    });
+    const scrim = ctx.createLinearGradient(0, 780, 0, 1060);
+    scrim.addColorStop(0, 'rgba(8, 9, 11, 0)');
+    scrim.addColorStop(1, '#08090b');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 780, width, 280);
   }
 
-  // Header mark
-  if (size === 'square') {
-    // The collage bleeds off the top edge, so the mark needs its own plate to
-    // stay legible against cover art.
+  // Cover plates, rotated around their centre.
+  tiles.forEach((tile, index) => {
+    const game = covers[index];
+    if (!game) return;
     ctx.save();
-    ctx.fillStyle = 'rgba(4, 6, 15, 0.72)';
-    roundedRect(ctx, textX - 14, 44, 330, 78, 10);
-    ctx.fill();
+    ctx.translate(tile.x + tile.w / 2, tile.y + tile.h / 2);
+    ctx.rotate((tile.angle * Math.PI) / 180);
+    drawCover(ctx, images[index] ?? null, game.name, -tile.w / 2, -tile.h / 2, tile.w, tile.h, fonts.body);
     ctx.restore();
-  }
-  drawText(ctx, copy.brand, textX, size === 'story' ? 96 : 76, {
-    size: size === 'story' ? 26 : 22,
+  });
+
+  // Header: brand left, import date right.
+  drawText(ctx, copy.brand.toUpperCase(), textX, headerBrandY, {
+    size: size === 'story' ? 24 : 20,
     weight: 700,
     family: fonts.display,
-    color: 'rgba(233,237,255,0.72)',
+    color: bone,
   });
-  drawText(ctx, copy.brandSub, textX, size === 'story' ? 126 : 102, {
-    size: size === 'story' ? 16 : 14,
-    family: fonts.body,
-    color: 'rgba(154,164,201,0.8)',
-  });
-
-  if (avatar) drawAvatar(ctx, avatarImage, initials, avatar.cx, avatar.cy, avatar.r, fonts.body);
-
-  // Name (unless already drawn in the square/story block)
-  if (size === 'wide') {
-    drawText(ctx, player.personaName, textX + 120, nameY, {
-      size: fitFont(ctx, player.personaName, textWidth - 120, nameSize, 30, 700, fonts.display),
-      weight: 700,
-      family: fonts.display,
-      color: '#e9edff',
-      maxWidth: textWidth - 120,
-    });
-  }
-
-  // Identity title with an accent gradient that spans the actual glyphs.
-  const titleFont = fitFont(ctx, title.name, textWidth, titleSize, 40, 700, fonts.display);
-  ctx.save();
-  ctx.font = `700 ${titleFont}px ${fonts.display}`;
-  const titleWidth = Math.min(textWidth, ctx.measureText(title.name).width);
-  ctx.restore();
-  const titleGradient = ctx.createLinearGradient(textX, titleY - titleFont, textX + titleWidth, titleY);
-  titleGradient.addColorStop(0, '#ffffff');
-  titleGradient.addColorStop(0.52, glowA);
-  titleGradient.addColorStop(1, glowB);
-  drawText(ctx, title.name, textX, titleY, {
-    size: titleFont,
-    weight: 700,
-    family: fonts.display,
-    color: titleGradient,
-    maxWidth: textWidth,
-  });
-
-  drawText(ctx, arcLine, textX, arcY, {
-    size: fitFont(ctx, arcLine, textWidth, arcSize, 18, 500, fonts.body),
+  drawText(ctx, copy.brandSub.toUpperCase(), textX, headerSubY, {
+    size: size === 'story' ? 14 : 12,
     weight: 500,
     family: fonts.body,
-    color: 'rgba(233,237,255,0.82)',
+    color: 'rgba(244, 239, 227, 0.5)',
+  });
+  if (importedOn) {
+    drawText(ctx, dateText.toUpperCase(), width - 56, headerBrandY, {
+      size: size === 'story' ? 16 : 13,
+      weight: 500,
+      family: fonts.body,
+      color: acid,
+      align: 'right',
+      maxWidth: width * 0.5,
+    });
+  }
+
+  if (avatar) drawAvatar(ctx, avatarImage, initials, avatar.cx, avatar.cy, avatar.r, fonts.body);
+  drawText(ctx, player.personaName, nameX, nameY, {
+    size: nameSize,
+    weight: 700,
+    family: fonts.display,
+    color: bone,
+    maxWidth: textWidth - (nameX - textX),
+  });
+
+  // Identity title: bone, tight, uppercase in English, split into words so it
+  // can be set at poster scale instead of shrinking to fit one line.
+  const rawTitle = locale === 'en' ? title.name.toUpperCase() : title.name;
+  const words = rawTitle.split(/\s+/).filter(Boolean);
+  let titleLines = [rawTitle];
+  if (words.length > 1) {
+    const single = fitFont(ctx, rawTitle, textWidth, titleMax, 30, 700, fonts.display);
+    if (single < titleMax * 0.86) titleLines = words;
+  }
+  const titleSize = Math.min(
+    titleMax,
+    ...titleLines.map((line) => fitFont(ctx, line, textWidth, titleMax, 30, 700, fonts.display)),
+  );
+  const lead = Math.round(Math.min(titleLead, titleSize * 0.96));
+  titleLines.forEach((line, index) => {
+    drawText(ctx, line, textX, titleFirst + index * lead, {
+      size: titleSize,
+      weight: 700,
+      family: fonts.display,
+      color: bone,
+      maxWidth: textWidth,
+    });
+  });
+  const titleBottom = titleFirst + (titleLines.length - 1) * lead;
+  const barY = titleBottom + Math.round(titleSize * 0.34);
+  ctx.save();
+  ctx.fillStyle = acid;
+  ctx.fillRect(textX, barY, Math.round(titleSize * 0.86), Math.max(7, Math.round(titleSize * 0.1)));
+  ctx.restore();
+
+  const arcY = barY + Math.round(titleSize * 0.72) + 26;
+  drawText(ctx, arcLine, textX, arcY, {
+    size: fitFont(ctx, arcLine, textWidth, size === 'story' ? 26 : size === 'square' ? 23 : 20, 15, 500, fonts.body),
+    weight: 500,
+    family: fonts.body,
+    color: 'rgba(244, 239, 227, 0.74)',
     maxWidth: textWidth,
   });
 
-  // Shares as three real bars, same numbers as the line above.
-  const stripWidth = Math.min(textWidth, size === 'wide' ? 520 : 640);
+  // Same three-colour strip as the page, proportional to the real shares.
+  const stripY = arcY + (size === 'story' ? 16 : 13);
+  const stripWidth = Math.min(textWidth, size === 'wide' ? 500 : 640);
   const topArcs = arcs.slice(0, 3);
   const shareSum = topArcs.reduce((sum, arc) => sum + arc.share, 0) || 1;
   let cursor = textX;
   topArcs.forEach((arc) => {
     const bar = Math.max(8, (arc.share / shareSum) * stripWidth - 8);
-    ctx.save();
     ctx.fillStyle = theme.arcColors[arc.id];
-    ctx.globalAlpha = 0.9;
-    roundedRect(ctx, cursor, arcY + 14, bar, 5, 2.5);
-    ctx.fill();
-    ctx.restore();
+    ctx.fillRect(cursor, stripY, bar, 5);
     cursor += bar + 8;
   });
 
-  drawText(ctx, records, textX, recordsY, {
-    size: recordsSize,
-    family: fonts.body,
-    color: 'rgba(154,164,201,0.9)',
-    maxWidth: textWidth,
-  });
+  const statsBaseline = stripY + (size === 'story' ? 96 : size === 'square' ? 78 : 68);
+  drawStats(ctx, stats, textX, statsBaseline, textWidth, statsValue, statsLabel, fonts);
 
   if (trophyLine) {
-    drawText(ctx, trophyLine, textX, recordsY + (size === 'wide' ? 40 : 44), {
-      size: size === 'wide' ? 20 : 24,
+    drawText(ctx, trophyLine, textX, statsBaseline + statsLabel + 16 + (size === 'story' ? 44 : 34), {
+      size: size === 'story' ? 20 : 16,
       weight: 600,
       family: fonts.body,
-      color: '#f5c451',
+      color: gold,
       maxWidth: textWidth,
     });
   }
 
-  // Tagline: the one human sentence behind the title. Only when there is room.
-  if (size !== 'wide') {
-    const taglineSize = size === 'square' ? 26 : 36;
-    const taglineFont = `400 ${taglineSize}px ${fonts.body}`;
-    const startY = size === 'square' ? 862 : 1478;
-    wrapLines(ctx, title.tagline, textWidth, taglineFont, 3).forEach((line, index) => {
-      drawText(ctx, line, textX, startY + index * Math.round(taglineSize * 1.45), {
-        size: taglineSize,
-        family: fonts.body,
-        color: 'rgba(233,237,255,0.72)',
-      });
-    });
-  }
-
-  // Story cards have room for the latest unlocks: icon, exact Steam name and
-  // the game it came from. Names are truncated, never rewritten.
+  // Story cards carry three named unlocks: the proof behind the number.
   if (size === 'story' && latestTrophies.length > 0) {
-    drawText(ctx, copy.vaultLatest, textX, 1600, {
-      size: 16,
+    drawText(ctx, copy.vaultLatest.toUpperCase(), textX, unlockHeaderY, {
+      size: 14,
+      weight: 500,
       family: fonts.body,
-      color: 'rgba(154,164,201,0.85)',
+      color: 'rgba(244, 239, 227, 0.5)',
     });
     latestTrophies.forEach((entry, index) => {
       const cx = textX + 24;
-      const cy = 1654 + index * 70;
+      const cy = unlockFirstY + index * unlockGap;
       const image = trophyImages[index] ?? null;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
       ctx.closePath();
       ctx.clip();
       if (image) {
-        const scale = Math.max(46 / image.width, 46 / image.height);
+        const scale = Math.max(44 / image.width, 44 / image.height);
         ctx.drawImage(
           image,
           cx - (image.width * scale) / 2,
@@ -631,38 +640,42 @@ export async function renderCard(
           image.height * scale,
         );
       } else {
-        ctx.fillStyle = 'rgba(245,196,81,0.14)';
-        ctx.fillRect(cx - 23, cy - 23, 46, 46);
+        ctx.fillStyle = 'rgba(242, 193, 78, 0.16)';
+        ctx.fillRect(cx - 22, cy - 22, 44, 44);
       }
       ctx.restore();
       ctx.save();
-      ctx.strokeStyle = 'rgba(245,196,81,0.7)';
+      ctx.strokeStyle = 'rgba(242, 193, 78, 0.7)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      drawText(ctx, entry.title, textX + 62, cy - 2, {
+      drawText(ctx, entry.title, textX + 62, cy - 1, {
         size: 20,
         weight: 600,
         family: fonts.body,
-        color: 'rgba(233,237,255,0.9)',
+        color: bone,
         maxWidth: textWidth - 72,
       });
-      drawText(ctx, entry.gameName, textX + 62, cy + 20, {
+      drawText(ctx, entry.gameName, textX + 62, cy + 21, {
         size: 14,
         family: fonts.body,
-        color: 'rgba(154,164,201,0.75)',
+        color: 'rgba(244, 239, 227, 0.5)',
         maxWidth: textWidth - 72,
       });
     });
   }
 
-  // Footer
-  drawText(ctx, footer, textX, height - (size === 'story' ? 72 : 44), {
-    size: size === 'story' ? 20 : 17,
+  // Acid footer band: the one loud block, carrying only already-public facts.
+  const footerTop = height - footerH;
+  ctx.fillStyle = acid;
+  ctx.fillRect(0, footerTop, width, footerH);
+  drawText(ctx, footer, textX, footerTop + footerH / 2 + Math.round(footerSize * 0.36), {
+    size: footerSize,
+    weight: 500,
     family: fonts.body,
-    color: 'rgba(154,164,201,0.72)',
+    color: '#0a0b05',
     maxWidth: width - textX * 2,
   });
 

@@ -38,6 +38,14 @@ export function PosterHero({ data, cardUrls }: Props) {
 
   const collage = signatureGames.slice(0, 4);
   const shareStats = buildShareStats(signature, copy, theme.locale);
+  const tickerNames = Array.from(
+    new Map(
+      [...arcs.flatMap((arc) => arc.topGames), ...signatureGames].map((game) => [
+        game.appId,
+        game.name,
+      ]),
+    ).values(),
+  ).slice(0, 10);
 
   const heroStats = [
     {
@@ -201,6 +209,23 @@ export function PosterHero({ data, cardUrls }: Props) {
           </div>
         ) : null}
       </div>
+
+      {hasIdentity && tickerNames.length > 2 ? (
+        <div className="gi-poster-ticker" aria-hidden="true">
+          <div className="gi-poster-ticker-track">
+            {[0, 1].map((run) => (
+              <span className="gi-poster-ticker-run" key={run}>
+                {tickerNames.map((name, index) => (
+                  <b key={`${run}-${index}`}>
+                    {name}
+                    <i>/</i>
+                  </b>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
