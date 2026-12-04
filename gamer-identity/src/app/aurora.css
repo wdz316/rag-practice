@@ -1621,7 +1621,129 @@ html[lang='zh-CN'] .gi-sig-name {
   color: var(--ink-faint);
 }
 
-/* --------------------------------------------------------------- recent */
+/* --------------------------------------------------------------- windows */
+
+.gi-windows-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+  align-items: start;
+  gap: 11px;
+}
+
+.gi-window {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid rgba(167, 139, 250, 0.18);
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(167, 139, 250, 0.13), transparent 62%),
+    rgba(255, 255, 255, 0.022);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.gi-window--year {
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(56, 189, 248, 0.13), transparent 62%),
+    rgba(255, 255, 255, 0.022);
+}
+
+.gi-window-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gi-window-label {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.gi-window-count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.gi-window-count b {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 0.85;
+  color: #fff;
+}
+
+.gi-window-count small {
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
+.gi-window-empty {
+  margin: 0;
+  padding: 10px 2px;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+}
+
+.gi-window-note {
+  margin: 0;
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.gi-window-overlap {
+  margin: 0;
+  font-size: 9.5px;
+  color: var(--ink-dim);
+}
+
+.gi-window-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gi-window-chips li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid rgba(167, 139, 250, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gi-window-chip-name {
+  overflow: hidden;
+  font-size: 10px;
+  color: #efeaff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gi-window-chip-date {
+  flex: none;
+  font-size: 8px;
+  color: var(--ink-faint);
+}
+
+.gi-window-more {
+  margin: 0;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
 
 .gi-recent-list {
   display: flex;
@@ -1642,28 +1764,66 @@ html[lang='zh-CN'] .gi-sig-name {
   background: rgba(255, 255, 255, 0.025);
 }
 
+.gi-recent-cover {
+  flex: none;
+}
+
 .gi-recent-cover img,
 .gi-recent-cover span {
+  display: block;
   width: 70px;
   height: 34px;
   border-radius: 7px;
   object-fit: cover;
 }
 
+.gi-recent-main {
+  min-width: 0;
+}
+
 .gi-recent-name {
+  display: block;
+  overflow: hidden;
   font-size: 11.5px;
   color: #f4f1ff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gi-recent-meta {
+  display: block;
   font-size: 8.5px;
   color: var(--ink-faint);
 }
 
+.gi-recent-ago {
+  margin-right: 6px;
+  font-style: normal;
+  color: var(--accent);
+}
+
+.gi-recent-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
 .gi-recent-hours {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
   margin-left: auto;
   font-size: 9.5px;
   color: var(--ink-dim);
+}
+
+.gi-recent-two-weeks {
+  font-size: 8px;
+  color: var(--ink-faint);
 }
 
 .gi-empty {
@@ -2138,6 +2298,10 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
     grid-template-columns: 1fr;
   }
 
+  .gi-windows-grid {
+    grid-template-columns: 1fr;
+  }
+
   .gi-shareband {
     grid-template-columns: 1fr;
     gap: 18px;
@@ -2248,6 +2412,29 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
   .gi-vault-list {
     grid-template-columns: 1fr;
+  }
+
+  .gi-window {
+    padding: 13px;
+  }
+
+  .gi-window-count b {
+    font-size: 24px;
+  }
+
+  .gi-recent {
+    gap: 9px;
+    padding: 8px 9px;
+  }
+
+  .gi-recent-cover img,
+  .gi-recent-cover span {
+    width: 58px;
+    height: 28px;
+  }
+
+  .gi-recent-hours {
+    font-size: 8.5px;
   }
 
   .gi-section-head {

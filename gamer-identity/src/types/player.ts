@@ -77,7 +77,7 @@ export interface SignatureGame {
   arcs: SignatureGameArc[];
 }
 
-export interface RecentWorld {
+export interface RecentActivityEntry {
   appId: number;
   name: string;
   coverUrl: string | null;
@@ -86,6 +86,15 @@ export interface RecentWorld {
   playtimeTwoWeeksMinutes: number;
   playtimeTwoWeeksKnown: boolean;
   arcId: ArcId | null;
+}
+
+export interface RecentActivity {
+  /** False when the library has no public last-played dates at all. */
+  available: boolean;
+  /** The date the windows are counted back from, ISO, or null. */
+  referenceAt: string | null;
+  last30: RecentActivityEntry[];
+  lastYear: RecentActivityEntry[];
 }
 
 export interface CompletionRecord {
@@ -110,7 +119,7 @@ export interface Signature {
   analysis: ArcAnalysis;
   identity: Identity;
   signatureGames: SignatureGame[];
-  recentWorlds: RecentWorld[];
+  recentActivity: RecentActivity;
   completion: CompletionRecord;
   trophies: TrophyRecord;
   dataGaps: DataGapCode[];

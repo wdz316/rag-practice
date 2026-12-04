@@ -11,8 +11,11 @@ import { deriveStats } from './stats.js';
 
 /**
  * @param {object} player
+ * @param {{ now?: string }} [options] Snapshot date for the recency windows.
+ *   Live imports pass the import timestamp; fixtures fall back to their newest
+ *   recorded session so the demo stays meaningful instead of ageing out.
  */
-export function buildSignature(player) {
+export function buildSignature(player, options = {}) {
   const stats = deriveStats(player);
   const { arcs, all, analysis } = computeArcs(player);
   const identity = buildIdentity(arcs, analysis.totalHours);
@@ -43,23 +46,7 @@ export function buildSignature(player) {
     };
   });
 
-  const recentWorlds = [...(player?.games ?? [])]
-    .filter((game) => game.availability === 'public' && game.lastPlayedAt)
-    .sort((a, b) => (b.lastPlayedAt ?? '').localeCompare(a.lastPlayedAt ?? ''))
-    .slice(0, 4)
-    .map((game) => {
-      const primary = [...gameArcs(game)].sort((a, b) => b.hours - a.hours)[0] ?? null;
-      return {
-        appId: game.appId,
-        name: game.name,
-        coverUrl: game.coverUrl,
-        lastPlayedAt: game.lastPlayedAt,
-        playtimeMinutes: game.playtimeMinutes,
-        playtimeTwoWeeksMinutes: game.playtimeTwoWeeksMinutes,
-        playtimeTwoWeeksKnown: game.playtimeTwoWeeksKnown !== false,
-        arcId: primary?.id ?? null,
-      };
-    });
+  const recentActivity = buildRecentActivity(player, options.now);
 
   const completion = completionRecord(player);
   const trophies = trophyRecord(player, completion);
@@ -71,7 +58,7 @@ export function buildSignature(player) {
     analysis,
     identity,
     signatureGames,
-    recentWorlds,
+    recentActivity,
     completion,
     trophies,
     dataGaps,
@@ -94,6 +81,66 @@ function gameArcs(game) {
   if (best <= 0) return [];
   const winners = entries.filter(([, value]) => Math.abs(value.weight - best) < 1e-6);
   return winners.map(([id, value]) => ({ id, hours: hours / winners.length, tag: value.tag }));
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WINDOW_DAYS = { last30: 30, lastYear: 365 };
+
+/**
+ * Two recency windows counted back from the library snapshot. They answer
+ * "which games have a recorded session inside this window", never "how many
+ * hours were played inside it": the library only carries a last-played date
+ * and lifetime totals, so anything else would be invented.
+ */
+function buildRecentActivity(player, now) {
+  const dated = (player?.games ?? [])
+    .filter((game) => game.availability === 'public' && game.lastPlayedAt)
+    .map((game) => ({ game, time: Date.parse(game.lastPlayedAt) }))
+    .filter((entry) => Number.isFinite(entry.time));
+
+  const reference = resolveReference(now, dated);
+  if (!reference) {
+    return { available: false, referenceAt: null, last30: [], lastYear: [] };
+  }
+
+  const referenceTime = Date.parse(reference);
+  const sorted = dated
+    // A date after the snapshot is a source error, not a session: leave it out.
+    .filter((entry) => entry.time <= referenceTime)
+    .sort((a, b) => b.time - a.time || a.game.appId - b.game.appId);
+
+  const within = (days) =>
+    sorted
+      .filter((entry) => referenceTime - entry.time <= days * DAY_MS)
+      .map((entry) => recentEntry(entry.game));
+
+  return {
+    available: true,
+    referenceAt: reference,
+    last30: within(WINDOW_DAYS.last30),
+    lastYear: within(WINDOW_DAYS.lastYear),
+  };
+}
+
+function resolveReference(now, dated) {
+  const explicit = Date.parse(now ?? '');
+  if (Number.isFinite(explicit)) return new Date(explicit).toISOString();
+  if (dated.length === 0) return null;
+  return new Date(Math.max(...dated.map((entry) => entry.time))).toISOString();
+}
+
+function recentEntry(game) {
+  const primary = [...gameArcs(game)].sort((a, b) => b.hours - a.hours)[0] ?? null;
+  return {
+    appId: game.appId,
+    name: game.name,
+    coverUrl: game.coverUrl,
+    lastPlayedAt: game.lastPlayedAt,
+    playtimeMinutes: game.playtimeMinutes,
+    playtimeTwoWeeksMinutes: game.playtimeTwoWeeksMinutes,
+    playtimeTwoWeeksKnown: game.playtimeTwoWeeksKnown !== false,
+    arcId: primary?.id ?? null,
+  };
 }
 
 function completionRecord(player) {

@@ -330,12 +330,45 @@ async function main() {
       }
     }
   });
-  check('recent worlds are dated and sorted newest first', () => {
-    for (let i = 1; i < flagship.recentWorlds.length; i += 1) {
+  check('recency windows nest, are sorted and stay inside their range', () => {
+    const { referenceAt, last30, lastYear } = flagship.recentActivity;
+    assert.ok(referenceAt, 'no reference date');
+    const ref = Date.parse(referenceAt);
+    const day = 86_400_000;
+    const yearIds = new Set(lastYear.map((entry) => entry.appId));
+    for (const entry of last30) {
+      assert.ok(yearIds.has(entry.appId), `${entry.name} is in 30d but not 1y`);
       assert.ok(
-        flagship.recentWorlds[i - 1].lastPlayedAt >= flagship.recentWorlds[i].lastPlayedAt,
-        'recent worlds not sorted',
+        ref - Date.parse(entry.lastPlayedAt) <= 30 * day,
+        `${entry.name} is outside the 30-day window`,
       );
+    }
+    for (const entry of lastYear) {
+      assert.ok(
+        ref - Date.parse(entry.lastPlayedAt) <= 365 * day,
+        `${entry.name} is outside the one-year window`,
+      );
+      assert.ok(Date.parse(entry.lastPlayedAt) <= ref, `${entry.name} is dated after the snapshot`);
+    }
+    for (const list of [last30, lastYear]) {
+      for (let i = 1; i < list.length; i += 1) {
+        assert.ok(list[i - 1].lastPlayedAt >= list[i].lastPlayedAt, 'windows not sorted');
+      }
+    }
+  });
+  check('recency counts dated public sessions only', () => {
+    const dated = (player) =>
+      player.games.filter((game) => game.availability === 'public' && game.lastPlayedAt).length;
+    assert.equal(flagship.recentActivity.lastYear.length, dated(MOCK_PLAYERS.flagship));
+    assert.equal(sparse.recentActivity.lastYear.length, dated(MOCK_PLAYERS.sparse));
+    assert.equal(privateLib.recentActivity.available, false);
+    assert.equal(privateLib.recentActivity.lastYear.length, 0);
+  });
+  check('recent rows carry lifetime hours, not invented window hours', () => {
+    for (const entry of flagship.recentActivity.last30) {
+      const record = MOCK_PLAYERS.flagship.games.find((game) => game.appId === entry.appId);
+      assert.ok(record, `${entry.name} is not in the library`);
+      assert.equal(entry.playtimeMinutes, record.playtimeMinutes);
     }
   });
   check('data gaps are reported instead of hidden', () => {

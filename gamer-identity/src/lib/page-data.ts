@@ -40,7 +40,11 @@ export function buildPageData(locale: Locale, requested?: string): PageData {
 
   const player = (live?.player ?? MOCK_PLAYERS[mockId as keyof typeof MOCK_PLAYERS]) as Player;
   const theme = getTheme(undefined, locale);
-  const signature = buildSignature(player) as Signature;
+  const signature = buildSignature(player, {
+    // Live windows are counted from the import timestamp; fixtures fall back to
+    // their newest recorded session so the demo does not age out.
+    now: live?.generatedAt || undefined,
+  }) as Signature;
   const importedOn = live?.generatedAt ? live.generatedAt.slice(0, 10) : null;
 
   return {

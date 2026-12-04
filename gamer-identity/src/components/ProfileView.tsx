@@ -2,7 +2,7 @@ import { PosterHero } from '@/components/PosterHero';
 import { ArcBands } from '@/components/ArcBands';
 import { SignatureGames } from '@/components/SignatureGames';
 import { TrophyVault } from '@/components/TrophyVault';
-import { RecentWorlds } from '@/components/RecentWorlds';
+import { RecentActivity } from '@/components/RecentActivity';
 import { DeepArchive } from '@/components/DeepArchive';
 import { ShareLauncher } from '@/components/share/ShareLauncher';
 import { MobileShareBar } from '@/components/share/MobileShareBar';
@@ -57,6 +57,9 @@ export async function ProfileView({
       ? [{ href: '#games', label: copy.gamesTitle, icon: 'gamepad' as const }]
       : []),
     ...(hasVault ? [{ href: '#vault', label: copy.vaultTitle, icon: 'trophy' as const }] : []),
+    ...(signature.recentActivity.available
+      ? [{ href: '#recent', label: copy.recentTitle, icon: 'clock' as const }]
+      : []),
     { href: '#share', label: copy.shareStudioTitle, icon: 'share' as const },
   ];
 
@@ -149,7 +152,7 @@ export async function ProfileView({
 
             <TrophyVault signature={signature} theme={theme} />
 
-            <RecentWorlds signature={signature} theme={theme} />
+            <RecentActivity signature={signature} theme={theme} />
 
             <section className="gi-shareband" id="share" aria-labelledby="gi-shareband-title">
               <div className="gi-shareband-copy">

@@ -146,7 +146,29 @@ async function main() {
       );
     }
 
-    if (item.card) {
+    await checkAsync('recency windows are rendered or honestly empty', async () => {
+      assert.equal(await page.locator('.gi-windows').count(), 1);
+      const windows = await page.locator('.gi-window').count();
+      if (windows === 0) {
+        assert.equal(await page.locator('.gi-windows .gi-empty').count(), 1);
+        return;
+      }
+      assert.equal(windows, 2);
+      const labels = await page.locator('.gi-window-label').allTextContents();
+      assert.equal(labels.length, 2);
+      assert.match(labels[0], /30/);
+    });
+    if ((await page.locator('.gi-window').count()) === 2) {
+      await checkAsync('the one-year count covers the 30-day count', async () => {
+        const counts = await page.locator('.gi-window-count b').allTextContents();
+        const value = (text) => Number(text.replace(/[^\d]/g, ''));
+        assert.ok(value(counts[1]) >= value(counts[0]), `year ${counts[1]} < 30d ${counts[0]}`);
+      });
+    }
+    await checkAsync('every recent row shows a real date', async () => {
+      const metas = await page.locator('.gi-window--30 .gi-recent-meta').allTextContents();
+      for (const meta of metas) assert.match(meta, /\d{4}/, `no year in "${meta}"`);
+    });    if (item.card) {
       await page.click('.gi-poster [data-share-open]');
       await page.waitForSelector('.gi-share-dialog');
       await checkAsync('three card sizes are offered', async () =>
