@@ -377,6 +377,47 @@ async function main() {
     assert.ok(flagship.dataGaps.includes('steam_level_unavailable') || MOCK_PLAYERS.flagship.steamLevel != null);
   });
 
+  console.log('\n[5a] Achievement timeline is a dated, traceable series');
+  check('timeline years are contiguous and match the recorded window', () => {
+    const timeline = flagship.achievementTimeline;
+    assert.equal(timeline.available, true);
+    assert.equal(timeline.years.length, 6);
+    for (let i = 1; i < timeline.years.length; i += 1) {
+      assert.equal(Number(timeline.years[i]), Number(timeline.years[i - 1]) + 1);
+    }
+    const inWindow = MOCK_PLAYERS.flagship.achievements.filter((entry) => {
+      const year = new Date(entry.unlockedAt).getUTCFullYear();
+      return year >= timeline.startYear && year <= timeline.endYear;
+    }).length;
+    assert.equal(timeline.total, inWindow);
+  });
+  check('timeline series stay inside the arcs and never exceed the total', () => {
+    const timeline = flagship.achievementTimeline;
+    const drawn = timeline.series.reduce(
+      (sum, entry) => sum + entry.counts.reduce((a, b) => a + b, 0),
+      0,
+    );
+    assert.ok(drawn <= timeline.total, `${drawn} drawn > ${timeline.total} total`);
+    for (const entry of timeline.series) {
+      assert.ok(ARC_IDS.includes(entry.id), `${entry.id} is not an arc`);
+      assert.equal(entry.counts.length, timeline.years.length);
+    }
+    assert.ok(timeline.max >= 1);
+  });
+  check('no dated achievements means no chart, not a guess', () => {
+    for (const sig of [sparse, privateLib]) {
+      assert.equal(sig.achievementTimeline.available, false);
+      assert.deepEqual(sig.achievementTimeline.series, []);
+      assert.equal(sig.achievementTimeline.total, 0);
+    }
+  });
+  check('the portal panel does not print invented global statistics', () => {
+    const home = read('src/components/HomeView.tsx');
+    for (const banned of ['28.4', '39.2', '全球玩家分布', 'global player distribution']) {
+      assert.ok(!home.includes(banned), `HomeView hardcodes ${banned}`);
+    }
+  });
+
   console.log('\n[5b] Trophy vault repeats recorded unlocks');
   check('latest unlocks come from the imported achievement list', () => {
     const recorded = new Set(

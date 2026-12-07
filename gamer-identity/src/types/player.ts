@@ -97,6 +97,24 @@ export interface RecentActivity {
   lastYear: RecentActivityEntry[];
 }
 
+export interface AchievementYearSeries {
+  id: ArcId;
+  /** One count per year in `years`, oldest first. */
+  counts: number[];
+}
+
+export interface AchievementTimeline {
+  /** False when the dated unlocks cannot support a trend. */
+  available: boolean;
+  years: string[];
+  series: AchievementYearSeries[];
+  /** Largest single-year count across the drawn series. */
+  max: number;
+  total: number;
+  startYear: number | null;
+  endYear: number | null;
+}
+
 export interface CompletionRecord {
   available: boolean;
   unlocked?: number;
@@ -120,6 +138,7 @@ export interface Signature {
   identity: Identity;
   signatureGames: SignatureGame[];
   recentActivity: RecentActivity;
+  achievementTimeline: AchievementTimeline;
   completion: CompletionRecord;
   trophies: TrophyRecord;
   dataGaps: DataGapCode[];

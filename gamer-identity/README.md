@@ -25,8 +25,8 @@ npm install
 npm run dev                 # http://localhost:3210
 
 npm run build && npm start  # production build on :3210
-npm run verify              # 59 rule checks, no build step
-npm run acceptance          # 133 browser checks against a running server
+npm run verify              # 63 rule checks, no build step
+npm run acceptance          # 141 browser checks against a running server
 npm run screenshots         # docs/screenshots (needs the server)
 npm run screenshots:live    # real account -> gitignored docs/live-screenshots
 ```
@@ -106,6 +106,17 @@ the page; the gate re-computes them from the same file.
 ---
 
 ## Page structure
+
+### Portal (`/`, `/zh`)
+
+Nav, hero with the player's own card, three panels and a closing CTA. The panels
+are: most-played games with last-played dates; dated achievement unlocks per
+year (the only real time series the public profile exposes); and the recorded
+hours split across arcs. The split replaces the reference's invented "global
+player distribution", and the chart replaces a per-year playtime series Steam
+does not provide.
+
+### Profile (`/player`, `/zh/player`)
 
 1. **Poster** — avatar, nickname, identity title, one data-backed line, 2–3
    records, the four most-played covers. On phones the strongest arc and a share

@@ -47,6 +47,7 @@ export function buildSignature(player, options = {}) {
   });
 
   const recentActivity = buildRecentActivity(player, options.now);
+  const achievementTimeline = buildAchievementTimeline(player);
 
   const completion = completionRecord(player);
   const trophies = trophyRecord(player, completion);
@@ -59,6 +60,7 @@ export function buildSignature(player, options = {}) {
     identity,
     signatureGames,
     recentActivity,
+    achievementTimeline,
     completion,
     trophies,
     dataGaps,
@@ -140,6 +142,90 @@ function recentEntry(game) {
     playtimeTwoWeeksMinutes: game.playtimeTwoWeeksMinutes,
     playtimeTwoWeeksKnown: game.playtimeTwoWeeksKnown !== false,
     arcId: primary?.id ?? null,
+  };
+}
+
+const TIMELINE_YEARS = 6;
+const TIMELINE_MIN_UNLOCKS = 4;
+
+/**
+ * Dated achievements per calendar year, split by the arc of the game each one
+ * belongs to. This is the only real time series the public profile exposes:
+ * Steam has lifetime totals, not per-year hours, so nothing here is estimated.
+ * Years without a dated unlock stay at zero instead of being filled in.
+ */
+function buildAchievementTimeline(player) {
+  const games = new Map(
+    (player?.games ?? [])
+      .filter((game) => game.availability === 'public')
+      .map((game) => [game.appId, game]),
+  );
+
+  const dated = (player?.achievements ?? [])
+    .map((entry) => {
+      const time = Date.parse(entry?.unlockedAt ?? '');
+      if (!Number.isFinite(time)) return null;
+      const game = games.get(Number(entry.appId));
+      if (!game) return null;
+      return { year: new Date(time).getUTCFullYear(), arcId: primaryArcId(game) };
+    })
+    .filter(Boolean);
+
+  if (dated.length === 0) return emptyTimeline();
+
+  const endYear = Math.max(...dated.map((entry) => entry.year));
+  const startYear = endYear - (TIMELINE_YEARS - 1);
+  const years = Array.from({ length: TIMELINE_YEARS }, (_, index) => String(startYear + index));
+  const counts = Object.fromEntries(ARC_IDS.map((id) => [id, years.map(() => 0)]));
+
+  let total = 0;
+  for (const entry of dated) {
+    const index = entry.year - startYear;
+    if (index < 0 || index >= TIMELINE_YEARS) continue;
+    total += 1;
+    if (entry.arcId) counts[entry.arcId][index] += 1;
+  }
+
+  const series = ARC_IDS.map((id) => ({ id, counts: counts[id] })).filter((entry) =>
+    entry.counts.some((value) => value > 0),
+  );
+  const max = Math.max(0, ...series.flatMap((entry) => entry.counts));
+  const activeYears = years.filter((_, index) =>
+    series.some((entry) => entry.counts[index] > 0),
+  ).length;
+
+  return {
+    available: total >= TIMELINE_MIN_UNLOCKS && activeYears >= 2 && max > 0,
+    years,
+    series,
+    max,
+    total,
+    startYear,
+    endYear,
+  };
+}
+
+/** The strongest arc for one game; exact ties follow the canonical arc order. */
+function primaryArcId(game) {
+  const entries = Object.entries(arcWeightsForGame(game));
+  const best = entries.reduce((max, [, value]) => Math.max(max, value.weight), 0);
+  if (best <= 0) return null;
+  const winners = entries
+    .filter(([, value]) => Math.abs(value.weight - best) < 1e-6)
+    .map(([id]) => id)
+    .sort((a, b) => ARC_IDS.indexOf(a) - ARC_IDS.indexOf(b));
+  return winners[0] ?? null;
+}
+
+function emptyTimeline() {
+  return {
+    available: false,
+    years: [],
+    series: [],
+    max: 0,
+    total: 0,
+    startYear: null,
+    endYear: null,
   };
 }
 

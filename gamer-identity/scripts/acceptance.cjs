@@ -106,10 +106,29 @@ async function main() {
       assert.equal(await page.locator('.gi-home-panels .gi-home-panel').count(), 3);
       assert.equal(await page.locator('.gi-home-cta').count(), 1);
     });
-    await checkAsync('there is exactly one entry point', async () => {
+    await checkAsync('there is exactly one entry point, in the middle column', async () => {
       assert.equal(await page.locator('.gi-home-hero-cta').count(), 1);
+      const navText = await page.locator('.gi-home-nav').innerText();
+      assert.doesNotMatch(navText, /\blog in\b|\bsign in\b|登录/i, 'login is repeated in the nav');
       const text = await page.locator('body').innerText();
-      assert.doesNotMatch(text, /\b(log in|sign in)\b|登录/i, 'a second login entry is present');
+      const entries = text.match(/\blog in\b|\bsign in\b|登录/gi) ?? [];
+      assert.equal(entries.length, 1, `login entries: ${entries.length}`);
+    });
+    await checkAsync('the overview chart is real or honestly empty', async () => {
+      assert.equal(await page.locator('.gi-home-panel--chart').count(), 1);
+      const chart = await page.locator('.gi-home-chart svg').count();
+      const empty = await page
+        .locator('.gi-home-panel--chart .gi-home-panel-empty')
+        .count();
+      assert.equal(chart + empty, 1, `chart ${chart}, empty ${empty}`);
+    });
+    await checkAsync('the playtime split shows recorded arcs or an empty state', async () => {
+      assert.equal(await page.locator('.gi-home-panel--dist').count(), 1);
+      const rows = await page.locator('.gi-home-dist-list li').count();
+      const empty = await page
+        .locator('.gi-home-panel--dist .gi-home-panel-empty')
+        .count();
+      assert.ok(rows > 0 || empty === 1, `rows ${rows}, empty ${empty}`);
     });
     await checkAsync('the entry point opens the full profile', async () => {
       const href = await page.locator('.gi-home-hero-cta').getAttribute('href');

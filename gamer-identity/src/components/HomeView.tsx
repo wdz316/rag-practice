@@ -8,11 +8,13 @@ import { PlanetMark } from './home/PlanetMark';
 type SearchParams = Promise<{ player?: string }>;
 
 /**
- * The GI landing page: one hero with the player's own record, three panels that
- * only show numbers the library can support, and one honest call to action.
+ * The GI landing page: the reference composition (nav, hero with the player's
+ * card, three panels, closing CTA) with only figures this library can support.
  *
- * There is no login: the public Steam importer needs no account, so the single
- * entry point opens the player profile instead of pretending to sign anyone in.
+ * There is no account system behind this page, so the single entry point opens
+ * the player's own archive. Panels never show invented global percentages or a
+ * year-by-year playtime series that Steam does not expose; the overview counts
+ * dated achievement unlocks instead, and the split uses recorded hours.
  */
 export async function HomeView({
   locale,
@@ -24,16 +26,13 @@ export async function HomeView({
   const params = await searchParams;
   const data = buildPageData(locale, params?.player);
   const { theme, player, signature, isLive, importedOn, playerParam } = data;
-  const { copy, arcs: arcCopy, arcColors, titles } = theme;
+  const { copy, arcs: arcCopy, arcColors } = theme;
   const tag = theme.locale;
   const homeHref = homePath(locale, playerParam);
   const profileHref = profilePath(locale, playerParam);
   const enHome = homePath('en', playerParam);
   const zhHome = homePath('zh', playerParam);
 
-  const title = titles[signature.identity.titleId] ?? titles.INSUFFICIENT;
-  const hasIdentity = signature.identity.kind !== 'none' && signature.arcs.length > 0;
-  const titleName = hasIdentity ? title.name : copy.posterNoTitle;
   const sourceLabel = isLive ? copy.liveBadge : copy.mockBadge;
   const importedLabel = importedOn ? formatDate(importedOn, tag) : null;
 
@@ -44,15 +43,7 @@ export async function HomeView({
 
   const composition = Object.values(signature.arcById)
     .filter((arc) => arc.hours > 0)
-    .sort((a, b) => b.hours - a.hours);
-  const maxArcHours = Math.max(1, ...composition.map((arc) => arc.hours));
-
-  const { recentActivity } = signature;
-  // Prefer the 30-day window, but never claim "nothing this year" when the
-  // one-year list still has dated sessions.
-  const recent = (
-    recentActivity.last30.length > 0 ? recentActivity.last30 : recentActivity.lastYear
-  ).slice(0, 3);
+    .sort((a, b) => b.hours - a.hours || a.id.localeCompare(b.id));
 
   const stats = [
     {
@@ -79,19 +70,45 @@ export async function HomeView({
       : []),
   ];
 
-  const heroTagline = hasIdentity
-    ? title.tagline
-    : player.libraryVisibility === 'private'
-      ? copy.privateLibrary
-      : fill(copy.posterNoArcLine, {
-          hours: formatNumber(Math.round(signature.analysis.totalHours), tag),
-        });
+  const timeline = signature.achievementTimeline;
+  const chartWidth = 360;
+  const chartHeight = 168;
+  const chartPad = { top: 14, right: 12, bottom: 26, left: 30 };
+  const plotWidth = chartWidth - chartPad.left - chartPad.right;
+  const plotHeight = chartHeight - chartPad.top - chartPad.bottom;
+  const pointX = (index: number) =>
+    chartPad.left +
+    (timeline.years.length > 1 ? (index / (timeline.years.length - 1)) * plotWidth : plotWidth / 2);
+  const pointY = (value: number) =>
+    chartPad.top + plotHeight - (timeline.max > 0 ? value / timeline.max : 0) * plotHeight;
+  const yTicks = [...new Set([0, Math.ceil(timeline.max / 2), timeline.max])];
+
+  const donutRadius = 52;
+  const donutCircumference = 2 * Math.PI * donutRadius;
+  let donutOffset = 0;
+  const donutSegments = composition.map((arc) => {
+    const length = arc.share * donutCircumference;
+    const segment = {
+      id: arc.id,
+      length,
+      offset: donutOffset,
+      color: arcColors[arc.id],
+      share: Math.round(arc.share * 100),
+      hours: arc.hours,
+    };
+    donutOffset += length;
+    return segment;
+  });
+  const unclassifiedShare =
+    signature.analysis.totalHours > 0
+      ? signature.analysis.unclassifiedHours / signature.analysis.totalHours
+      : 0;
 
   const nav = [
     { href: homeHref, label: copy.homeNavHome, current: true },
+    { href: `${profileHref}#games`, label: copy.homeNavPlanet },
     { href: profileHref, label: copy.homeNavProfile },
-    { href: `${profileHref}#arcs`, label: copy.homeNavArcs },
-    { href: `${profileHref}#vault`, label: copy.homeNavVault },
+    { href: '#panels', label: copy.homeNavAnnual },
   ];
 
   return (
@@ -124,7 +141,8 @@ export async function HomeView({
               <span className="gi-home-caret" aria-hidden="true" />
             </summary>
             <div className="gi-home-more-menu">
-              <a href={`${profileHref}#games`}>{copy.homeNavGames}</a>
+              <a href={`${profileHref}#arcs`}>{copy.homeNavArcs}</a>
+              <a href={`${profileHref}#vault`}>{copy.homeNavVault}</a>
               <a href={`${profileHref}#gi-archive`}>{copy.homeNavArchive}</a>
               <a href={`${profileHref}#share`}>{copy.homeNavShare}</a>
             </div>
@@ -199,10 +217,6 @@ export async function HomeView({
                     ))}
                   </ul>
                 ) : null}
-                <div className="gi-home-card-title">
-                  <b>{titleName}</b>
-                  <p>{heroTagline}</p>
-                </div>
               </div>
               <a
                 className="gi-home-card-arrow"
@@ -232,7 +246,7 @@ export async function HomeView({
           </div>
         </section>
 
-        <section className="gi-home-panels" aria-label={copy.homeNavProfile}>
+        <section className="gi-home-panels" id="panels" aria-label={copy.homePanelsLabel}>
           <article className="gi-home-panel gi-home-panel--rank">
             <header className="gi-home-panel-head">
               <span className="gi-home-panel-icon">
@@ -289,8 +303,102 @@ export async function HomeView({
                 <Icon name="layers" size={16} />
               </span>
               <div>
-                <span className="gi-home-panel-kicker">{copy.homeCompositionKicker}</span>
-                <h2>{copy.homeCompositionTitle}</h2>
+                <span className="gi-home-panel-kicker">{copy.homeChartKicker}</span>
+                <h2>{copy.homeChartTitle}</h2>
+              </div>
+              {timeline.available ? (
+                <a className="gi-home-panel-link" href={`${profileHref}#vault`}>
+                  {copy.homeSeeAll}
+                  <Icon name="chevron" size={13} />
+                </a>
+              ) : null}
+            </header>
+            <p className="gi-home-panel-note">{copy.homeChartNote}</p>
+
+            {timeline.available ? (
+              <div className="gi-home-chart">
+                <svg
+                  viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                  role="img"
+                  aria-label={`${copy.homeChartTitle}: ${timeline.startYear}–${timeline.endYear}`}
+                >
+                  {yTicks.map((tick) => (
+                    <g key={tick}>
+                      <line
+                        x1={chartPad.left}
+                        x2={chartWidth - chartPad.right}
+                        y1={pointY(tick)}
+                        y2={pointY(tick)}
+                        className="gi-home-chart-grid"
+                      />
+                      <text
+                        x={chartPad.left - 8}
+                        y={pointY(tick) + 3}
+                        textAnchor="end"
+                        className="gi-home-chart-tick"
+                      >
+                        {tick}
+                      </text>
+                    </g>
+                  ))}
+
+                  {timeline.years.map((year, index) => (
+                    <text
+                      key={year}
+                      x={pointX(index)}
+                      y={chartHeight - 6}
+                      textAnchor="middle"
+                      className="gi-home-chart-year"
+                    >
+                      {year}
+                    </text>
+                  ))}
+
+                  {timeline.series.map((series) => (
+                    <g key={series.id} style={{ ['--arc' as string]: arcColors[series.id] }}>
+                      <polyline
+                        className="gi-home-chart-line"
+                        points={series.counts
+                          .map((count, index) => `${pointX(index)},${pointY(count)}`)
+                          .join(' ')}
+                      />
+                      {series.counts.map((count, index) =>
+                        count > 0 ? (
+                          <circle
+                            key={`${series.id}-${timeline.years[index]}`}
+                            cx={pointX(index)}
+                            cy={pointY(count)}
+                            r={2.6}
+                            className="gi-home-chart-dot"
+                          />
+                        ) : null,
+                      )}
+                    </g>
+                  ))}
+                </svg>
+
+                <ul className="gi-home-chart-legend">
+                  {timeline.series.map((series) => (
+                    <li key={series.id} style={{ ['--arc' as string]: arcColors[series.id] }}>
+                      <i aria-hidden="true" />
+                      {arcCopy[series.id]?.name ?? series.id}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="gi-home-panel-empty">{copy.homeChartEmpty}</p>
+            )}
+          </article>
+
+          <article className="gi-home-panel gi-home-panel--dist">
+            <header className="gi-home-panel-head">
+              <span className="gi-home-panel-icon gi-home-panel-icon--pink">
+                <Icon name="globe" size={16} />
+              </span>
+              <div>
+                <span className="gi-home-panel-kicker">{copy.homeDistKicker}</span>
+                <h2>{copy.homeDistTitle}</h2>
               </div>
               {composition.length > 0 ? (
                 <a className="gi-home-panel-link" href={`${profileHref}#arcs`}>
@@ -299,94 +407,65 @@ export async function HomeView({
                 </a>
               ) : null}
             </header>
-            <p className="gi-home-panel-note">{copy.homeCompositionNote}</p>
+            <p className="gi-home-panel-note">{copy.homeDistNote}</p>
 
             {composition.length === 0 ? (
-              <p className="gi-home-panel-empty">{copy.homeCompositionEmpty}</p>
+              <p className="gi-home-panel-empty">{copy.homeDistEmpty}</p>
             ) : (
-              <ul className="gi-home-bars">
-                {composition.map((arc) => (
-                  <li key={arc.id} style={{ ['--arc' as string]: arcColors[arc.id] }}>
-                    <span className="gi-home-bar-name">
-                      <i aria-hidden="true" />
-                      {arcCopy[arc.id]?.name ?? arc.id}
-                    </span>
-                    <span className="gi-home-bar-track">
-                      <i style={{ width: `${(arc.hours / maxArcHours) * 100}%` }} />
-                    </span>
-                    <span className="gi-home-bar-value">
-                      {fill(copy.arcHours, { hours: formatNumber(Math.round(arc.hours), tag) })}
-                      <small>{Math.round(arc.share * 100)}%</small>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {signature.analysis.unclassifiedHours > 0 ? (
-              <p className="gi-home-panel-foot">
-                {fill(copy.homeCompositionUnclassified, {
-                  hours: formatPlaytime(signature.analysis.unclassifiedHours * 60, tag),
-                })}
-              </p>
-            ) : null}
-          </article>
-
-          <article className="gi-home-panel gi-home-panel--recent">
-            <header className="gi-home-panel-head">
-              <span className="gi-home-panel-icon gi-home-panel-icon--pink">
-                <Icon name="clock" size={16} />
-              </span>
-              <div>
-                <span className="gi-home-panel-kicker">{copy.homeRecentKicker}</span>
-                <h2>{copy.homeRecentTitle}</h2>
-              </div>
-              {recentActivity.available ? (
-                <a className="gi-home-panel-link" href={`${profileHref}#recent`}>
-                  {copy.homeSeeAll}
-                  <Icon name="chevron" size={13} />
-                </a>
-              ) : null}
-            </header>
-
-            {recentActivity.available ? (
-              <>
-                <div className="gi-home-recent-counts">
-                  <div>
-                    <b>{formatNumber(recentActivity.last30.length, tag)}</b>
-                    <span>{copy.homeRecent30}</span>
-                  </div>
-                  <div>
-                    <b>{formatNumber(recentActivity.lastYear.length, tag)}</b>
-                    <span>{copy.homeRecentYear}</span>
+              <div className="gi-home-dist">
+                <div className="gi-home-donut">
+                  <svg viewBox="0 0 140 140" aria-hidden="true">
+                    <circle
+                      cx="70"
+                      cy="70"
+                      r={donutRadius}
+                      className="gi-home-donut-track"
+                      strokeWidth="15"
+                    />
+                    <g transform="rotate(-90 70 70)">
+                      {donutSegments.map((segment) => (
+                        <circle
+                          key={segment.id}
+                          cx="70"
+                          cy="70"
+                          r={donutRadius}
+                          stroke={segment.color}
+                          strokeWidth="15"
+                          fill="none"
+                          strokeDasharray={`${segment.length} ${donutCircumference - segment.length}`}
+                          strokeDashoffset={-segment.offset}
+                          strokeLinecap="butt"
+                        />
+                      ))}
+                    </g>
+                  </svg>
+                  <div className="gi-home-donut-center">
+                    <b>{formatNumber(Math.round(signature.analysis.totalHours), tag)}</b>
+                    <span>{copy.homeDistCenter}</span>
                   </div>
                 </div>
 
-                {recent.length === 0 ? (
-                  <p className="gi-home-panel-empty">{copy.homeRecentEmpty}</p>
-                ) : (
-                  <ul className="gi-home-recent">
-                    {recent.map((entry) => (
-                      <li key={entry.appId}>
-                        <span className="gi-home-recent-cover">
-                          {entry.coverUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={entry.coverUrl} alt="" width={184} height={86} loading="lazy" />
-                          ) : (
-                            <span aria-hidden="true" />
-                          )}
-                        </span>
-                        <span className="gi-home-recent-main">
-                          <b>{entry.name}</b>
-                          <small>{formatDate(entry.lastPlayedAt, tag) ?? '—'}</small>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            ) : (
-              <p className="gi-home-panel-empty">{copy.recentEmpty}</p>
+                <ul className="gi-home-dist-list">
+                  {donutSegments.map((segment) => (
+                    <li key={segment.id} style={{ ['--arc' as string]: segment.color }}>
+                      <i aria-hidden="true" />
+                      <span>{arcCopy[segment.id]?.name ?? segment.id}</span>
+                      <b>{segment.share}%</b>
+                      <small>{formatPlaytime(segment.hours * 60, tag)}</small>
+                    </li>
+                  ))}
+                  {unclassifiedShare >= 0.005 ? (
+                    <li className="is-muted">
+                      <i aria-hidden="true" />
+                      <span>
+                        {fill(copy.homeDistUnclassified, {
+                          share: Math.round(unclassifiedShare * 100),
+                        })}
+                      </span>
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
             )}
           </article>
         </section>

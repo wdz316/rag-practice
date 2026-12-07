@@ -219,6 +219,24 @@ export const FLAGSHIP_PLAYER = {
     { appId: 1086940, gameName: "Baldur's Gate 3", title: 'Mind Flayer, Meet Gravity', unlockedAt: '2026-11-29T19:44:00Z' },
     { appId: 1145360, gameName: 'Hades', title: 'Champion of the Underworld', unlockedAt: '2026-11-15T17:52:00Z' },
     { appId: 753640, gameName: 'Outer Wilds', title: 'The End of the Universe', unlockedAt: '2026-11-09T20:31:00Z' },
+    // Older dated unlocks give the demo profile a real multi-year trend. They are
+    // mock records like the rest of this fixture, never shown as live data.
+    { appId: 427520, gameName: 'Factorio', title: 'Automating the Future', unlockedAt: '2021-06-12T19:20:00Z' },
+    { appId: 264710, gameName: 'Subnautica', title: 'Seamoth', unlockedAt: '2021-11-11T21:05:00Z' },
+    { appId: 289070, gameName: "Sid Meier's Civilization VI", title: 'One More Turn', unlockedAt: '2021-04-30T18:45:00Z' },
+    { appId: 1245620, gameName: 'ELDEN RING', title: 'Roundtable Hold', unlockedAt: '2022-03-05T22:10:00Z' },
+    { appId: 275850, gameName: 'No Man\u2019s Sky', title: 'The First Traveller', unlockedAt: '2022-08-23T20:15:00Z' },
+    { appId: 753640, gameName: 'Outer Wilds', title: 'Quantum Wanderer', unlockedAt: '2022-12-09T19:40:00Z' },
+    { appId: 646570, gameName: 'Slay the Spire', title: 'The Silent', unlockedAt: '2023-02-17T21:30:00Z' },
+    { appId: 1086940, gameName: "Baldur's Gate 3", title: 'Forbidden Knowledge', unlockedAt: '2023-09-14T20:05:00Z' },
+    { appId: 1145360, gameName: 'Hades', title: 'Escape Artist', unlockedAt: '2023-06-21T22:25:00Z' },
+    { appId: 427520, gameName: 'Factorio', title: 'Logistic Network', unlockedAt: '2024-03-08T20:50:00Z' },
+    { appId: 264710, gameName: 'Subnautica', title: 'Aurora Survivor', unlockedAt: '2024-01-20T19:10:00Z' },
+    { appId: 289070, gameName: "Sid Meier's Civilization VI", title: 'World Builder', unlockedAt: '2024-10-05T21:45:00Z' },
+    { appId: 779340, gameName: 'Total War: THREE KINGDOMS', title: 'Warlord', unlockedAt: '2024-07-27T20:30:00Z' },
+    { appId: 1245620, gameName: 'ELDEN RING', title: 'Godslayer', unlockedAt: '2025-07-19T22:00:00Z' },
+    { appId: 1086940, gameName: "Baldur's Gate 3", title: 'Absolute Power', unlockedAt: '2025-11-02T19:35:00Z' },
+    { appId: 548430, gameName: 'Deep Rock Galactic', title: 'Rock and Stone', unlockedAt: '2025-05-16T21:15:00Z' },
   ],
   badges: [
     { id: 'years_of_service', name: 'Years of Service', level: 12, note: 'Mock badge' },
@@ -323,6 +341,12 @@ export const MIXED_PLAYER = {
   ],
   achievements: [
     { appId: 2358720, gameName: '黑神话：悟空', title: '天命人', unlockedAt: '2026-11-28T13:10:00Z' },
+    { appId: 2358720, gameName: '黑神话：悟空', title: '觉醒', unlockedAt: '2024-08-20T15:20:00Z' },
+    { appId: 1113000, gameName: 'Persona 4 Golden', title: '真相追寻者', unlockedAt: '2021-12-18T14:40:00Z' },
+    { appId: 976730, gameName: 'Halo: The Master Chief Collection', title: '士官长', unlockedAt: '2022-05-05T19:30:00Z' },
+    { appId: 1668510, gameName: 'The Legend of Heroes: Trails into Reverie', title: '梦魇', unlockedAt: '2023-03-14T16:10:00Z' },
+    { appId: 1113000, gameName: 'Persona 4 Golden', title: '黄金结局', unlockedAt: '2024-02-11T13:30:00Z' },
+    { appId: 2358720, gameName: '黑神话：悟空', title: '天命所归', unlockedAt: '2025-09-02T17:45:00Z' },
   ],
   badges: [],
 };
