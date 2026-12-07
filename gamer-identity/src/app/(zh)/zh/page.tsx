@@ -1,16 +1,16 @@
-import { ProfileView } from '@/components/ProfileView';
-import { buildMetadata } from '@/lib/metadata';
+import { HomeView } from '@/components/HomeView';
+import { buildHomeMetadata } from '@/lib/metadata';
 
 type SearchParams = Promise<{ player?: string }>;
 
-/** Chinese route. A separate root layout gives it <html lang="zh-CN">. */
+/** Reads the gitignored live file per request; mock fixtures need no build. */
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  return buildMetadata('zh', params?.player);
+  return buildHomeMetadata('zh', params?.player);
 }
 
 export default function Page({ searchParams }: { searchParams: SearchParams }) {
-  return <ProfileView locale="zh" searchParams={searchParams} />;
+  return <HomeView locale="zh" searchParams={searchParams} />;
 }

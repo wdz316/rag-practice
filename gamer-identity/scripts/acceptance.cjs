@@ -81,13 +81,69 @@ async function main() {
     }
   });
 
+  const portals = [
+    { name: 'en portal', path: '/', lang: 'en', profile: '/player' },
+    { name: 'zh portal', path: '/zh', lang: 'zh-CN', profile: '/zh/player' },
+    { name: 'en portal live', path: '/?player=live', lang: 'en', profile: '/player?player=live' },
+    { name: 'zh portal live', path: '/zh?player=live', lang: 'zh-CN', profile: '/zh/player?player=live' },
+  ];
+
+  for (const item of portals) {
+    console.log(`\n[${item.name}] ${item.path}`);
+    const response = await fetch(`${BASE}${item.path}`);
+    const html = await response.text();
+    await checkAsync('page returns 200', async () => assert.equal(response.status, 200));
+    check('html lang is correct', () => assert.match(html, new RegExp(`<html lang="${item.lang}"`)));
+    check('OG title and description exist', () => {
+      assert.ok(meta(html, 'og:title'));
+      assert.ok(meta(html, 'og:description'));
+    });
+
+    const page = await context.newPage();
+    await page.goto(`${BASE}${item.path}`, { waitUntil: 'domcontentloaded' });
+    await checkAsync('portal shell is rendered', async () => {
+      assert.equal(await page.locator('.gi-home').count(), 1);
+      assert.equal(await page.locator('.gi-home-panels .gi-home-panel').count(), 3);
+      assert.equal(await page.locator('.gi-home-cta').count(), 1);
+    });
+    await checkAsync('there is exactly one entry point', async () => {
+      assert.equal(await page.locator('.gi-home-hero-cta').count(), 1);
+      const text = await page.locator('body').innerText();
+      assert.doesNotMatch(text, /\b(log in|sign in)\b|登录/i, 'a second login entry is present');
+    });
+    await checkAsync('the entry point opens the full profile', async () => {
+      const href = await page.locator('.gi-home-hero-cta').getAttribute('href');
+      assert.ok(href?.startsWith(item.profile.split('?')[0]), `href ${href}`);
+    });
+    await checkAsync('the portal credits its Earth image', async () => {
+      const text = await page.locator('body').innerText();
+      assert.match(text, /NASA/i);
+    });
+    await checkAsync('the portal shows no fabricated global statistics', async () => {
+      const text = await page.locator('body').innerText();
+      assert.doesNotMatch(text, /28\.4|39\.2|全球玩家分布|global player distribution/i);
+    });
+    await checkAsync('a ranked game shows when it was last played', async () => {
+      if ((await page.locator('.gi-home-rank li').count()) === 0) return;
+      const first = await page.locator('.gi-home-rank li').first().innerText();
+      assert.match(first, /\d{4}/, 'no last-played year in the top row');
+    });
+    await checkAsync('the language switch stays on the portal route', async () => {
+      const en = await page.locator('.gi-home-tools a[hrefLang="en"]').getAttribute('href');
+      const zh = await page.locator('.gi-home-tools a[hrefLang="zh-CN"]').getAttribute('href');
+      assert.ok(en?.startsWith('/') && !en.startsWith('/zh'), `EN href ${en}`);
+      assert.ok(zh?.startsWith('/zh'), `ZH href ${zh}`);
+    });
+    await page.close();
+  }
+
   const cases = [
-    { name: 'zh live', path: '/zh?player=live', lang: 'zh-CN', card: true, vault: true },
-    { name: 'en live', path: '/?player=live', lang: 'en', card: true, vault: true },
-    { name: 'zh flagship', path: '/zh?player=flagship', lang: 'zh-CN', card: true, vault: true },
-    { name: 'zh mixed', path: '/zh?player=mixed', lang: 'zh-CN', card: true, vault: true },
-    { name: 'zh sparse', path: '/zh?player=sparse', lang: 'zh-CN', card: false, vault: false },
-    { name: 'zh private', path: '/zh?player=private', lang: 'zh-CN', card: false, vault: false },
+    { name: 'zh live', path: '/zh/player?player=live', lang: 'zh-CN', card: true, vault: true },
+    { name: 'en live', path: '/player?player=live', lang: 'en', card: true, vault: true },
+    { name: 'zh flagship', path: '/zh/player?player=flagship', lang: 'zh-CN', card: true, vault: true },
+    { name: 'zh mixed', path: '/zh/player?player=mixed', lang: 'zh-CN', card: true, vault: true },
+    { name: 'zh sparse', path: '/zh/player?player=sparse', lang: 'zh-CN', card: false, vault: false },
+    { name: 'zh private', path: '/zh/player?player=private', lang: 'zh-CN', card: false, vault: false },
   ];
 
   for (const item of cases) {
@@ -200,7 +256,7 @@ async function main() {
         assert.ok(toast.length > 0, 'no status after copy'),
       );
 
-      if (item.path === '/zh?player=live') {
+      if (item.path === '/zh/player?player=live') {
         await page.locator('.gi-share-actions .gi-btn--ghost').nth(1).click();
         await page.waitForTimeout(300);
         const caption = await page.evaluate(() => navigator.clipboard.readText());

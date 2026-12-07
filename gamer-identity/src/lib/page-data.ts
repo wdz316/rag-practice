@@ -62,8 +62,17 @@ export function cardPath(size: CardSize, locale: Locale, playerParam: string): s
   return `/api/card/${size}?${query.toString()}`;
 }
 
-export function pagePath(locale: Locale, playerParam: string): string {
+/** The landing page. Keeps `?player=` so a fixture/live preview survives a language switch. */
+export function homePath(locale: Locale, playerParam?: string): string {
   const base = locale === 'zh' ? '/zh' : '/';
+  if (!playerParam || playerParam === DEFAULT_PLAYER_ID) return base;
+  const query = new URLSearchParams({ player: playerParam });
+  return `${base}?${query.toString()}`;
+}
+
+/** The full player profile, now a separate route from the landing page. */
+export function profilePath(locale: Locale, playerParam: string): string {
+  const base = locale === 'zh' ? '/zh/player' : '/player';
   if (!playerParam || playerParam === DEFAULT_PLAYER_ID) return base;
   const query = new URLSearchParams({ player: playerParam });
   return `${base}?${query.toString()}`;

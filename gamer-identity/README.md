@@ -1,13 +1,15 @@
 # Gamer Identity — Player Poster
 
-A runnable player-identity page generated from **public Steam records**: a
-poster with an explainable identity title, two or three game arcs, the games
-that carry them, a recently-played list and a downloadable share card.
+A runnable player-identity site generated from **public Steam records**: a GI
+portal landing page, then a poster with an explainable identity title, two or
+three game arcs, the games that carry them, a recently-played list and a
+downloadable share card.
 
-Two routes, same structure, native copy in each language:
+Four routes, native copy in each language:
 
-- English: `/`, `/?player=live`
-- Chinese: `/zh`, `/zh?player=live`
+- English: `/` (portal), `/player` (full profile)
+- Chinese: `/zh` (portal), `/zh/player` (full profile)
+- Add `?player=live` to either route to read the gitignored live import.
 
 > This replaces the earlier six-dimension "behavioural profile". There are no
 > personality scores, no 0–100 bars and no radar chart. An arc is a theme of
@@ -23,8 +25,8 @@ npm install
 npm run dev                 # http://localhost:3210
 
 npm run build && npm start  # production build on :3210
-npm run verify              # 50 rule checks, no build step
-npm run acceptance          # 67 browser checks against a running server
+npm run verify              # 59 rule checks, no build step
+npm run acceptance          # 133 browser checks against a running server
 npm run screenshots         # docs/screenshots (needs the server)
 npm run screenshots:live    # real account -> gitignored docs/live-screenshots
 ```
@@ -144,8 +146,9 @@ No radar, no score bars, no numbered micro-labels in the hero.
 
 ## Locales
 
-Language is a route (`/` and `/zh`), not a query parameter, so each route can
-send its own `<html lang>`. The switch keeps `?player=`.
+Language is a route (`/` + `/player` and `/zh` + `/zh/player`), not a query
+parameter, so each route can send its own `<html lang>`. The switch keeps
+`?player=` and stays on the same kind of page.
 
 - English copy lives in `src/themes/cyber-neon/theme.js`; Chinese in
   `src/themes/cyber-neon/locales/zh.js`.

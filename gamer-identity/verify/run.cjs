@@ -532,6 +532,19 @@ async function main() {
     assert.match(read('src/app/(zh)/layout.tsx'), /locale="zh"/);
     assert.match(read('src/app/(zh)/zh/page.tsx'), /locale="zh"/);
   });
+  check('the landing page is the portal and /player is the full profile', () => {
+    assert.match(read('src/app/(en)/page.tsx'), /HomeView/);
+    assert.match(read('src/app/(en)/player/page.tsx'), /ProfileView/);
+    assert.match(read('src/app/(zh)/zh/page.tsx'), /HomeView/);
+    assert.match(read('src/app/(zh)/zh/player/page.tsx'), /ProfileView/);
+    const home = read('src/components/HomeView.tsx');
+    assert.equal(
+      (home.match(/gi-home-hero-cta/g) ?? []).length,
+      1,
+      'the portal must keep exactly one entry point',
+    );
+    assert.ok(!/log in|sign in|登录/i.test(home), 'the portal has a second login entry');
+  });
 
   console.log('\n[7] Share cards and link previews');
   check('three card sizes match the brief', () => {

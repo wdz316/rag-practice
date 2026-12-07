@@ -11,7 +11,7 @@ import { Icon } from '@/components/ui/Icon';
 import { PlayerAvatar } from '@/components/identity/PlayerAvatar';
 import { fill, formatDate } from '@/domain/format';
 import { buildShareStats } from '@/domain/share';
-import { buildPageData, cardPath, pagePath } from '@/lib/page-data';
+import { buildPageData, cardPath, homePath, profilePath } from '@/lib/page-data';
 import type { Locale } from '@/types/player';
 
 type SearchParams = Promise<{ player?: string }>;
@@ -72,7 +72,7 @@ export async function ProfileView({
         <aside className="gi-rail" aria-label={copy.homeLabel}>
           <a
             className="gi-rail-logo"
-            href={pagePath(locale, playerParam)}
+            href={homePath(locale, playerParam)}
             aria-label={`${copy.brand} ${copy.homeLabel}`}
           >
             <BrandMark />
@@ -94,7 +94,7 @@ export async function ProfileView({
 
         <div className="gi-app">
           <header className="gi-appbar">
-            <a className="gi-appbar-brand" href={pagePath(locale, playerParam)}>
+            <a className="gi-appbar-brand" href={homePath(locale, playerParam)}>
               <span className="gi-appbar-brandtext">
                 <b>{copy.brand}</b>
                 <small>{copy.brandSub}</small>
@@ -104,7 +104,7 @@ export async function ProfileView({
             <div className="gi-appbar-right">
               <div className="gi-lang" role="group" aria-label={copy.languageLabel}>
                 <a
-                  href={pagePath('en', playerParam)}
+                  href={profilePath('en', playerParam)}
                   hrefLang="en"
                   className={locale === 'en' ? 'is-on' : undefined}
                   aria-current={locale === 'en' ? 'true' : undefined}
@@ -112,7 +112,7 @@ export async function ProfileView({
                   {copy.langEnglish}
                 </a>
                 <a
-                  href={pagePath('zh', playerParam)}
+                  href={profilePath('zh', playerParam)}
                   hrefLang="zh-CN"
                   className={locale === 'zh' ? 'is-on' : undefined}
                   aria-current={locale === 'zh' ? 'true' : undefined}
@@ -122,7 +122,7 @@ export async function ProfileView({
               </div>
               <a
                 className={`gi-chip ${isLive ? 'gi-chip--live' : 'gi-chip--mock'}`}
-                href={pagePath(otherLocale, playerParam)}
+                href={profilePath(otherLocale, playerParam)}
                 title={isLive ? copy.liveNote : copy.mockNote}
               >
                 <i className="gi-chip-dot" aria-hidden="true" />

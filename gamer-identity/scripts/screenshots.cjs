@@ -26,6 +26,7 @@ const SHARE = process.argv.includes('--share');
 const OUT = path.resolve(__dirname, '..', 'docs', LIVE ? 'live-screenshots' : 'screenshots');
 const TAG = ZH ? 'zh-' : '';
 const ROOT = ZH ? '/zh' : '/';
+const PROFILE_ROOT = ZH ? '/zh/player' : '/player';
 
 const STATES = LIVE
   ? [{ name: 'live', query: '?player=live' }]
@@ -79,7 +80,29 @@ async function main() {
   });
 
   for (const state of STATES) {
-    const url = `${BASE}${ROOT}${state.query}`;
+    // The portal is the landing page; the full poster lives one route deeper.
+    const portalUrl = `${BASE}${ROOT}${state.query}`;
+    const url = `${BASE}${PROFILE_ROOT}${state.query}`;
+
+    const hpage = await desktop.newPage();
+    await hpage.goto(portalUrl, { waitUntil: 'domcontentloaded' });
+    await settle(hpage);
+    await hpage.screenshot({ path: path.join(OUT, `${TAG}desktop-${state.name}-home.png`) });
+    await hpage.screenshot({
+      path: path.join(OUT, `${TAG}desktop-${state.name}-home-full.png`),
+      fullPage: true,
+    });
+    await hpage.close();
+
+    const hmpage = await mobile.newPage();
+    await hmpage.goto(portalUrl, { waitUntil: 'domcontentloaded' });
+    await settle(hmpage);
+    await hmpage.screenshot({ path: path.join(OUT, `${TAG}mobile-${state.name}-home.png`) });
+    await hmpage.screenshot({
+      path: path.join(OUT, `${TAG}mobile-${state.name}-home-full.png`),
+      fullPage: true,
+    });
+    await hmpage.close();
 
     const dpage = await desktop.newPage();
     await dpage.goto(url, { waitUntil: 'domcontentloaded' });
