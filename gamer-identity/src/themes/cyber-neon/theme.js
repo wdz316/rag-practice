@@ -196,7 +196,7 @@ export const cyberNeon = {
     homeCtaTitle: 'Create your GI identity',
     homeCtaBody: 'A player profile and share card built from public Steam records. No account needed.',
     homeCtaButton: 'Create now',
-    homeEarthCredit: 'Earth: NASA / Apollo 17, Blue Marble.',
+    homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble.',
     homeMetaTitle: 'GI — Gaming Identity',
     homeMetaDescription:
       '{name} · {title}. Game arcs, representative games and a shareable player card built from public Steam records.',

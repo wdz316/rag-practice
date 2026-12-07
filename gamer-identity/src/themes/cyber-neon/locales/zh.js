@@ -159,7 +159,7 @@ export const zh = {
     homeCtaTitle: '创建你的 GI 身份',
     homeCtaBody: '用公开 Steam 记录生成玩家档案与分享卡。',
     homeCtaButton: '立即创建',
-    homeEarthCredit: '地球影像：NASA / Apollo 17，Blue Marble。',
+    homeEarthCredit: '夜间地球：NASA Earth Observatory，Black Marble。',
     homeMetaTitle: 'GI — 游戏身份',
     homeMetaDescription:
       '{name} · {title}。用公开 Steam 记录生成游戏轨迹、代表游戏与可分享的玩家卡。',

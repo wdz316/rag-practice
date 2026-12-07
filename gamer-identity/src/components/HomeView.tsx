@@ -1,6 +1,6 @@
 import { PlayerAvatar } from '@/components/identity/PlayerAvatar';
 import { Icon } from '@/components/ui/Icon';
-import { fill, formatDate, formatNumber, formatPlaytime } from '@/domain/format';
+import { fill, formatDate, formatDateCompact, formatNumber, formatPlaytime } from '@/domain/format';
 import { buildPageData, homePath, profilePath } from '@/lib/page-data';
 import type { Locale } from '@/types/player';
 import { PlanetMark } from './home/PlanetMark';
@@ -45,6 +45,9 @@ export async function HomeView({
     .filter((arc) => arc.hours > 0)
     .sort((a, b) => b.hours - a.hours || a.id.localeCompare(b.id));
 
+  const identityCopy =
+    theme.titles[signature.identity.titleId] ?? theme.titles.INSUFFICIENT;
+
   const stats = [
     {
       key: 'hours',
@@ -81,7 +84,11 @@ export async function HomeView({
     (timeline.years.length > 1 ? (index / (timeline.years.length - 1)) * plotWidth : plotWidth / 2);
   const pointY = (value: number) =>
     chartPad.top + plotHeight - (timeline.max > 0 ? value / timeline.max : 0) * plotHeight;
-  const yTicks = [...new Set([0, Math.ceil(timeline.max / 2), timeline.max])];
+  // Grid lines at 0, a round midpoint and the real maximum — never invented.
+  const midTick = Math.max(1, Math.round(timeline.max / 10) * 5);
+  const yTicks = [...new Set([0, midTick, timeline.max])].filter(
+    (tick) => tick >= 0 && tick <= timeline.max,
+  );
 
   const donutRadius = 52;
   const donutCircumference = 2 * Math.PI * donutRadius;
@@ -132,6 +139,7 @@ export async function HomeView({
               className={item.current ? 'is-on' : undefined}
               aria-current={item.current ? 'page' : undefined}
             >
+              {item.current ? <Icon name="home" size={14} /> : null}
               {item.label}
             </a>
           ))}
@@ -183,11 +191,11 @@ export async function HomeView({
         <section className="gi-home-hero" aria-labelledby="gi-home-title">
           <div className="gi-home-copy">
             <p className="gi-home-kicker">
-              <span aria-hidden="true" />
               {copy.homeWelcome}
             </p>
             <h1 className="gi-home-title" id="gi-home-title">
               <span>{copy.homeTitleLine1}</span>
+              {locale === 'zh' ? null : ' '}
               <span className="gi-home-title-accent">{copy.homeTitleLine2}</span>
             </h1>
             <p className="gi-home-sub">{copy.homeSubtitle}</p>
@@ -218,6 +226,10 @@ export async function HomeView({
                   </ul>
                 ) : null}
               </div>
+              <div className="gi-home-card-bio">
+                <b>{identityCopy.name}</b>
+                <p>{identityCopy.tagline}</p>
+              </div>
               <a
                 className="gi-home-card-arrow"
                 href={profileHref}
@@ -228,7 +240,7 @@ export async function HomeView({
             </article>
 
             <a className="gi-home-hero-cta" href={profileHref}>
-              <Icon name="spark" size={18} />
+              <Icon name="rocket" size={18} />
               <span>{copy.homeHeroCta}</span>
               <Icon name="chevron" size={18} />
             </a>
@@ -253,7 +265,6 @@ export async function HomeView({
                 <Icon name="gamepad" size={16} />
               </span>
               <div>
-                <span className="gi-home-panel-kicker">{copy.homeRankingKicker}</span>
                 <h2>{copy.homeRankingTitle}</h2>
               </div>
               {ranking.length > 0 ? (
@@ -271,23 +282,25 @@ export async function HomeView({
               <ol className="gi-home-rank">
                 {ranking.map((game, index) => (
                   <li key={game.appId}>
-                    <span className="gi-home-rank-no">{index + 1}</span>
                     <span className="gi-home-rank-cover">
                       {game.coverUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={game.coverUrl} alt="" width={184} height={86} loading="lazy" />
+                        <img src={game.coverUrl} alt="" width={184} height={184} loading="lazy" />
                       ) : (
                         <span aria-hidden="true" />
                       )}
+                      <span className="gi-home-rank-no">{index + 1}</span>
                     </span>
                     <span className="gi-home-rank-main">
                       <b>{game.name}</b>
                       <small>{formatPlaytime(game.playtimeMinutes, tag)}</small>
                       {game.lastPlayedAt ? (
-                        <small>
-                          {fill(copy.recentLastPlayed, {
+                        <small
+                          title={fill(copy.recentLastPlayed, {
                             date: formatDate(game.lastPlayedAt, tag) ?? '',
                           })}
+                        >
+                          {formatDateCompact(game.lastPlayedAt)}
                         </small>
                       ) : null}
                     </span>
@@ -303,7 +316,6 @@ export async function HomeView({
                 <Icon name="layers" size={16} />
               </span>
               <div>
-                <span className="gi-home-panel-kicker">{copy.homeChartKicker}</span>
                 <h2>{copy.homeChartTitle}</h2>
               </div>
               {timeline.available ? (
@@ -397,7 +409,6 @@ export async function HomeView({
                 <Icon name="globe" size={16} />
               </span>
               <div>
-                <span className="gi-home-panel-kicker">{copy.homeDistKicker}</span>
                 <h2>{copy.homeDistTitle}</h2>
               </div>
               {composition.length > 0 ? (
@@ -472,6 +483,9 @@ export async function HomeView({
 
         <section className="gi-home-cta" aria-labelledby="gi-home-cta-title">
           <span className="gi-home-cta-orb" aria-hidden="true" />
+          <span className="gi-home-cta-gem" aria-hidden="true">
+            <Icon name="gem" size={24} />
+          </span>
           <div className="gi-home-cta-copy">
             <h2 id="gi-home-cta-title">{copy.homeCtaTitle}</h2>
             <p>{copy.homeCtaBody}</p>

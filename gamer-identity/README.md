@@ -25,7 +25,7 @@ npm install
 npm run dev                 # http://localhost:3210
 
 npm run build && npm start  # production build on :3210
-npm run verify              # 63 rule checks, no build step
+npm run verify              # 64 rule checks, no build step
 npm run acceptance          # 141 browser checks against a running server
 npm run screenshots         # docs/screenshots (needs the server)
 npm run screenshots:live    # real account -> gitignored docs/live-screenshots

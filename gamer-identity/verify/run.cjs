@@ -78,7 +78,7 @@ async function main() {
   const { buildSignature } = await import('../src/domain/signature.js');
   const { deriveStats } = await import('../src/domain/stats.js');
   const { getTheme, LOCALES, resolveLocale } = await import('../src/themes/registry.js');
-  const { fill, formatDate, formatNumber } = await import('../src/domain/format.js');
+  const { fill, formatDate, formatDateCompact, formatNumber } = await import('../src/domain/format.js');
   const { parseSteamInput } = await import('../scripts/lib/steam-input.mjs');
   const { buildShareStats } = await import('../src/domain/share.js');
 
@@ -554,6 +554,12 @@ async function main() {
   check('dates format per locale, same value', () => {
     assert.equal(formatDate('2025-11-27', 'zh'), '2025年11月27日');
     assert.equal(formatDate('2025-11-27', 'en'), '27 Nov 2025');
+  });
+  check('the dense date is the same day in UTC, and rejects junk', () => {
+    assert.equal(formatDateCompact('2025-11-27T23:30:00Z'), '2025.11.27');
+    assert.equal(formatDateCompact('2026-01-05'), '2026.01.05');
+    assert.equal(formatDateCompact(null), null);
+    assert.equal(formatDateCompact('not-a-date'), null);
   });
   check('fill leaves an unknown placeholder visible instead of printing undefined', () => {
     assert.equal(fill('{a} / {b}', { a: 'x' }), 'x / {b}');
