@@ -592,6 +592,34 @@ async function main() {
     );
     assert.ok(!/log in|sign in|登录/i.test(home), 'the portal has a second login entry');
   });
+  check('the portal nav carries one archive CTA, a crown and the real night-Earth asset', () => {
+    const home = read('src/components/HomeView.tsx');
+    assert.equal(
+      (home.match(/gi-home-nav-cta/g) ?? []).length,
+      1,
+      'the nav must carry exactly one primary archive button',
+    );
+    assert.ok(home.includes('gi-home-card-crown'), 'the player card lost its crown mark');
+    assert.ok(home.includes('gi-home-donut-seg'), 'the arc ring lost its glowing segments');
+    for (const locale of LOCALES) {
+      const { copy } = getTheme('cyber-neon', locale);
+      assert.ok(
+        !/log in|sign in|登录/i.test(copy.homeHeroCta),
+        `${locale} hero CTA still promises a login that does not exist`,
+      );
+      assert.ok(copy.homeNavCta.trim().length > 0, `${locale} missing nav archive CTA copy`);
+    }
+    const aurora = read('src/app/aurora.css');
+    assert.ok(aurora.includes("url('/earth-night-americas.webp')"), 'planet layer lost its asset');
+    assert.ok(
+      aurora.includes('clamp(560px, 64vw, 1080px)'),
+      'planet size drifted from the reference bleed',
+    );
+    assert.ok(
+      fs.existsSync(path.join(ROOT, 'public', 'earth-night-americas.webp')),
+      'public/earth-night-americas.webp is missing',
+    );
+  });
 
   console.log('\n[7] Share cards and link previews');
   check('three card sizes match the brief', () => {

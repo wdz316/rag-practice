@@ -184,6 +184,10 @@ export async function HomeView({
             <i className="gi-chip-dot" aria-hidden="true" />
             {sourceLabel}
           </a>
+          <a className="gi-home-nav-cta" href={profileHref}>
+            {copy.homeNavCta}
+            <Icon name="chevron" size={15} />
+          </a>
         </div>
       </header>
 
@@ -212,6 +216,9 @@ export async function HomeView({
               <div className="gi-home-card-body">
                 <div className="gi-home-card-head">
                   <h2>{player.personaName}</h2>
+                  <span className="gi-home-card-crown" aria-hidden="true">
+                    <Icon name="crown" size={16} />
+                  </span>
                   <span className="gi-home-card-chip">{sourceLabel}</span>
                 </div>
                 {signature.analysis.analysedGames > 0 ? (
@@ -437,6 +444,8 @@ export async function HomeView({
                       {donutSegments.map((segment) => (
                         <circle
                           key={segment.id}
+                          className="gi-home-donut-seg"
+                          style={{ ['--arc' as string]: segment.color }}
                           cx="70"
                           cy="70"
                           r={donutRadius}

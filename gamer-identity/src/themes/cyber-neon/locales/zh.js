@@ -140,7 +140,8 @@ export const zh = {
     homeSubtitle: '每一段游戏经历，都值得被记录。',
     homeLevel: 'Lv.{n}',
     homeProfileCta: '打开玩家档案',
-    homeHeroCta: '登录，开启你的 GI 之旅',
+    homeNavCta: '开启我的档案',
+    homeHeroCta: '开启我的档案，开始你的 GI 之旅',
     homeRankingKicker: '热门排行',
     homeRankingTitle: '热门游戏排行',
     homeRankingNote: '按本库记录的累计时长排序。',
@@ -159,7 +160,7 @@ export const zh = {
     homeCtaTitle: '创建你的 GI 身份',
     homeCtaBody: '用公开 Steam 记录生成玩家档案与分享卡。',
     homeCtaButton: '立即创建',
-    homeEarthCredit: '夜间地球：NASA Earth Observatory，Black Marble。',
+    homeEarthCredit: '夜间地球：NASA Earth Observatory，Black Marble（美洲）。',
     homeMetaTitle: 'GI — 游戏身份',
     homeMetaDescription:
       '{name} · {title}。用公开 Steam 记录生成游戏轨迹、代表游戏与可分享的玩家卡。',

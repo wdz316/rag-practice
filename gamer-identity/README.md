@@ -112,9 +112,18 @@ the page; the gate re-computes them from the same file.
 Nav, hero with the player's own card, three panels and a closing CTA. The panels
 are: most-played games with last-played dates; dated achievement unlocks per
 year (the only real time series the public profile exposes); and the recorded
-hours split across arcs. The split replaces the reference's invented "global
+hours split across arcs as a glowing ring. The split replaces the reference's invented "global
 player distribution", and the chart replaces a per-year playtime series Steam
 does not provide.
+
+The hero planet is **NASA Earth Observatory, Black Marble: Americas** (Suomi
+NPP VIIRS city-lights composite, April–October 2012, mapped over Blue Marble
+imagery) — via Wikimedia Commons
+([File:Black Marble Americas.jpg](https://commons.wikimedia.org/wiki/File:Black_Marble_Americas.jpg)),
+**public domain (PD-USGov)**: a work of the US federal government, created
+solely by NASA, not protected by copyright. The copy in
+`public/earth-night-americas.webp` is a resized derivative, counter-rotated so
+the terminator limb arcs across the top; the footer credit names the source.
 
 ### Profile (`/player`, `/zh/player`)
 

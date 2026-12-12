@@ -177,7 +177,8 @@ export const cyberNeon = {
     homeSubtitle: 'Every game you played is worth recording.',
     homeLevel: 'Lv.{n}',
     homeProfileCta: 'Open the player profile',
-    homeHeroCta: 'Log in and start your GI journey',
+    homeNavCta: 'Open my profile',
+    homeHeroCta: 'Open my profile and start your GI journey',
     homeRankingKicker: 'MOST PLAYED',
     homeRankingTitle: 'Most played games',
     homeRankingNote: 'Ordered by recorded hours in this library.',
@@ -196,7 +197,7 @@ export const cyberNeon = {
     homeCtaTitle: 'Create your GI identity',
     homeCtaBody: 'A player profile and share card built from public Steam records. No account needed.',
     homeCtaButton: 'Create now',
-    homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble.',
+    homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble (Americas).',
     homeMetaTitle: 'GI — Gaming Identity',
     homeMetaDescription:
       '{name} · {title}. Game arcs, representative games and a shareable player card built from public Steam records.',

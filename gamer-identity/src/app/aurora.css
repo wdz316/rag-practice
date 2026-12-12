@@ -2698,6 +2698,41 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   flex: none;
 }
 
+/* Primary nav action, sized like the reference's filled account pill — but it
+   opens the player's own archive; there is no account behind this page. */
+.gi-home-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #7c3aed, #9333ea 52%, #c026d3);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 12px 30px -12px rgba(168, 85, 247, 0.95);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.gi-home-nav-cta:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 16px 38px -12px rgba(192, 38, 211, 0.95);
+}
+
+.gi-home-nav-cta:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 2px;
+}
+
 .gi-home-card .gi-orb-level {
   left: -2px;
   bottom: -7px;
@@ -2723,7 +2758,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 .gi-home-copy {
   position: relative;
   z-index: 2;
-  max-width: 600px;
+  max-width: 620px;
 }
 
 .gi-home-kicker {
@@ -2734,9 +2769,9 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   margin: 0 0 16px;
   color: var(--ink-dim);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.44em;
+  letter-spacing: 0.3em;
   text-transform: uppercase;
 }
 
@@ -2752,11 +2787,13 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-home-title {
-  margin: 0 0 15px;
+  margin: 0 0 16px;
   font-family: var(--font-display);
-  font-size: clamp(30px, 3.9vw, 58px);
-  line-height: 1.04;
-  letter-spacing: var(--tracking-display);
+  font-size: clamp(34px, 4.4vw, 64px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  color: #fff;
 }
 
 .gi-home-title span {
@@ -2765,11 +2802,11 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-home-title-accent {
-  background: linear-gradient(96deg, #ffffff 12%, #e5d9ff 44%, #b9a4ff 72%, #e9b8ff 100%);
+  background: linear-gradient(96deg, #ffffff 4%, #a78bfa 58%, #c084fc 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 8px 34px rgba(140, 120, 255, 0.28));
+  filter: drop-shadow(0 6px 26px rgba(164, 130, 255, 0.38));
 }
 
 .gi-home-sub {
@@ -2785,39 +2822,58 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-home-sub::before,
 .gi-home-sub::after {
-  content: '——';
-  color: rgba(167, 139, 250, 0.5);
-  font-family: var(--font-mono);
-  font-size: 0.85em;
-  letter-spacing: -0.12em;
+  content: '';
+  flex: none;
+  width: 30px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.65));
+}
+
+.gi-home-sub::after {
+  background: linear-gradient(90deg, rgba(167, 139, 250, 0.65), transparent);
 }
 
 /* player card */
 
+/* Three readable segments: avatar | name + stats | identity + arrow. */
 .gi-home-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.92fr) auto;
+  grid-template-areas: 'avatar body bio arrow';
   align-items: center;
-  gap: 12px 18px;
-  max-width: 640px;
-  padding: 13px 16px;
-  border: 1px solid rgba(167, 139, 250, 0.24);
-  border-radius: 20px;
+  gap: 14px 20px;
+  max-width: 660px;
+  padding: 16px 20px;
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  border-radius: 22px;
   background:
-    linear-gradient(135deg, rgba(167, 139, 250, 0.16), rgba(12, 10, 24, 0.86) 44%, rgba(10, 8, 20, 0.92));
+    linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(10, 10, 24, 0.72) 46%, rgba(8, 8, 18, 0.82));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 28px 70px -40px rgba(124, 58, 237, 0.8);
-  backdrop-filter: blur(16px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 30px 80px -36px rgba(124, 58, 237, 0.95),
+    0 0 44px -18px rgba(56, 189, 248, 0.45);
+  backdrop-filter: blur(18px);
 }
 
 .gi-home-card .gi-orb {
+  grid-area: avatar;
   margin: 0;
+  align-self: center;
 }
 
 .gi-home-card-body {
+  grid-area: body;
   min-width: 0;
   padding-right: 4px;
+}
+
+.gi-home-card-crown {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: #fbbf24;
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.65));
 }
 
 .gi-home-card-head {
@@ -2849,13 +2905,12 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   text-transform: uppercase;
 }
 
-/* Reference card: value on the first line, label underneath. */
+/* Reference card: three equal columns, value on the first line, label below. */
 .gi-home-card-stats {
   display: grid;
-  grid-auto-flow: column;
-  justify-content: start;
-  gap: 0 clamp(14px, 1.8vw, 26px);
-  margin: 8px 0 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(12px, 1.6vw, 24px);
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -2866,6 +2921,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   align-items: center;
   justify-content: start;
   gap: 1px 6px;
+  min-width: 0;
   color: var(--ink-faint);
   font-size: 10px;
 }
@@ -2884,16 +2940,35 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-home-card-stats span {
   grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink-faint);
   font-size: 9.5px;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* English labels ("achievements") need the narrower size to stay one line
+   inside the three equal columns. */
+html[lang='en'] .gi-home-card-stats {
+  gap: 0 10px;
+}
+
+html[lang='en'] .gi-home-card-stats b {
+  font-size: 13.5px;
+}
+
+html[lang='en'] .gi-home-card-stats span {
+  font-size: 7.5px;
+  letter-spacing: -0.03em;
 }
 
 /* The identity line the domain already computed, in the card's third column. */
 .gi-home-card-bio {
+  grid-area: bio;
   min-width: 0;
-  padding-left: 16px;
-  border-left: 1px solid rgba(167, 139, 250, 0.2);
+  padding-left: 18px;
+  border-left: 1px solid rgba(167, 139, 250, 0.24);
 }
 
 .gi-home-card-bio b {
@@ -2917,21 +2992,25 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-home-card-arrow {
+  grid-area: arrow;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid rgba(167, 139, 250, 0.34);
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 1px solid rgba(167, 139, 250, 0.4);
   border-radius: 50%;
+  background: rgba(167, 139, 250, 0.1);
   color: var(--accent);
   text-decoration: none;
-  transition: transform 160ms ease, background 160ms ease, color 160ms ease;
+  transition: transform 160ms ease, background 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
 .gi-home-card-arrow:hover {
-  transform: translateX(2px);
-  background: var(--accent);
-  color: var(--accent-ink);
+  transform: translateX(3px);
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  color: #fff;
+  box-shadow: 0 10px 26px -10px rgba(124, 58, 237, 0.95);
 }
 
 .gi-home-hero-cta {
@@ -2966,12 +3045,30 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-home-art {
   position: absolute;
-  top: clamp(4px, 1.4vw, 22px);
-  right: clamp(-40px, 2vw, 40px);
+  top: clamp(-26px, -1.2vw, -8px);
+  right: -10vw;
   z-index: 1;
-  width: clamp(420px, 58vw, 820px);
+  width: clamp(560px, 64vw, 1080px);
   aspect-ratio: 1;
   pointer-events: none;
+}
+
+/* Sparse stars immediately behind the planet — low density, no grid. */
+.gi-home-art::before {
+  content: '';
+  position: absolute;
+  inset: -12% -6% auto;
+  height: 72%;
+  background-image:
+    radial-gradient(1.3px 1.3px at 12% 22%, rgba(255, 255, 255, 0.8), transparent 60%),
+    radial-gradient(1px 1px at 30% 8%, rgba(190, 220, 255, 0.65), transparent 60%),
+    radial-gradient(1.6px 1.6px at 46% 30%, rgba(255, 255, 255, 0.75), transparent 60%),
+    radial-gradient(1px 1px at 63% 14%, rgba(200, 210, 255, 0.55), transparent 60%),
+    radial-gradient(1.2px 1.2px at 78% 38%, rgba(255, 255, 255, 0.6), transparent 60%),
+    radial-gradient(1px 1px at 88% 10%, rgba(180, 225, 255, 0.6), transparent 60%),
+    radial-gradient(1.4px 1.4px at 22% 48%, rgba(210, 200, 255, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 54% 52%, rgba(255, 255, 255, 0.45), transparent 60%);
+  opacity: 0.85;
 }
 
 .gi-home-globe {
@@ -2982,14 +3079,16 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   isolation: isolate;
 }
 
+/* Outer atmosphere: a wide cyan bloom (40-80px of blur) hugging the limb. */
 .gi-home-globe-atmo {
   position: absolute;
-  inset: -6%;
+  inset: -7%;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 74% 30%, rgba(56, 189, 248, 0.55), transparent 52%),
-    radial-gradient(circle at 34% 70%, rgba(37, 99, 235, 0.34), transparent 58%);
-  filter: blur(26px);
+    radial-gradient(circle at 62% 18%, rgba(56, 189, 248, 0.6), transparent 54%),
+    radial-gradient(circle at 30% 62%, rgba(37, 99, 235, 0.38), transparent 60%),
+    radial-gradient(circle at 78% 70%, rgba(34, 211, 238, 0.3), transparent 58%);
+  filter: blur(48px);
 }
 
 .gi-home-globe-sphere {
@@ -2998,34 +3097,43 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   overflow: hidden;
   border-radius: 50%;
   background-color: #02040c;
-  background-image: url('/earth-night.webp');
+  /* NASA Black Marble (Americas) disc, baked counter-clockwise so the bright
+     terminator limb arcs across the top, as in the reference. The baked file
+     is already cropped to the disc, so cover fills the circle edge to edge. */
+  background-image: url('/earth-night-americas.webp');
   background-repeat: no-repeat;
   background-size: cover;
   background-position: 50% 50%;
   box-shadow:
-    inset -22px -18px 60px rgba(1, 3, 12, 0.55),
-    inset 18px 14px 60px rgba(80, 160, 255, 0.12);
-  filter: saturate(1.16) brightness(1.24) contrast(1.04);
+    inset -26px -20px 70px rgba(1, 3, 12, 0.5),
+    inset 20px 16px 70px rgba(80, 170, 255, 0.16);
+  filter: saturate(1.28) brightness(1.55) contrast(1.05);
 }
 
-/* Rim light: the reference planet is outlined in cyan. */
+/* Terminator shading: day-side glow across the northern limb, deepening shadow
+   toward the lower-left, over the night photograph. */
 .gi-home-globe-shade {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 74% 30%, rgba(120, 200, 255, 0.1), transparent 40%);
+  background:
+    linear-gradient(168deg, rgba(147, 224, 255, 0.34) 0%, rgba(56, 189, 248, 0.12) 26%, transparent 46%),
+    radial-gradient(circle at 66% 14%, rgba(150, 220, 255, 0.22), transparent 46%),
+    linear-gradient(38deg, transparent 58%, rgba(2, 6, 20, 0.42) 100%);
   mix-blend-mode: screen;
 }
 
+/* Inner rim: 1px cyan-white edge plus layered bloom, the reference outline. */
 .gi-home-globe-rim {
   position: absolute;
-  inset: -0.8%;
+  inset: 0;
   border-radius: 50%;
-  border: 1px solid rgba(120, 200, 255, 0.26);
+  border: 1px solid rgba(178, 240, 255, 0.85);
   box-shadow:
-    0 0 30px rgba(56, 189, 248, 0.34),
-    0 0 120px rgba(56, 189, 248, 0.2),
-    inset 0 0 46px rgba(56, 189, 248, 0.16);
+    0 0 42px rgba(56, 189, 248, 0.5),
+    0 0 130px rgba(56, 189, 248, 0.3),
+    inset 0 0 58px rgba(56, 189, 248, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 /* Orbits are gone: the reference has a clean planet with no drawn rings. */
@@ -3327,11 +3435,26 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   margin-top: 2px;
 }
 
+/* The honest stand-in for a world map: glowing arc segments around one real
+   total — a star ring of recorded hours, never invented geography. */
 .gi-home-donut {
   position: relative;
-  width: clamp(108px, 10vw, 130px);
-  margin: 0 auto 10px;
+  width: clamp(122px, 11vw, 150px);
+  margin: 0 auto 12px;
   aspect-ratio: 1;
+}
+
+.gi-home-donut::before {
+  content: '';
+  position: absolute;
+  inset: -9%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.18), transparent 68%);
+  filter: blur(6px);
+}
+
+.gi-home-donut-seg {
+  filter: drop-shadow(0 0 5px var(--arc));
 }
 
 .gi-home-donut svg {
@@ -3355,15 +3478,18 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-home-donut-center b {
-  font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: clamp(19px, 1.6vw, 23px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow: 0 0 18px rgba(167, 139, 250, 0.55);
 }
 
 .gi-home-donut-center span {
-  color: var(--ink-faint);
-  font-size: 8px;
-  letter-spacing: 0.08em;
+  color: var(--ink-dim);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
 }
 
 .gi-home-dist-list {
@@ -3488,10 +3614,12 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   background:
     radial-gradient(circle at 36% 30%, rgba(196, 210, 255, 0.4), transparent 58%),
     rgba(40, 30, 90, 0.7);
-  color: #d8c9ff;
+  color: #e6dcff;
   box-shadow:
-    0 0 0 6px rgba(120, 100, 255, 0.1),
-    0 0 34px rgba(120, 130, 255, 0.55);
+    0 0 0 6px rgba(120, 100, 255, 0.12),
+    0 0 44px rgba(140, 150, 255, 0.75),
+    0 0 90px rgba(124, 58, 237, 0.4),
+    inset 0 0 18px rgba(190, 200, 255, 0.35);
 }
 
 .gi-home-cta-copy {
@@ -3597,8 +3725,6 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 @media (max-width: 1080px) {
   .gi-home-hero {
-    display: flex;
-    flex-direction: column;
     padding-top: 6px;
   }
 
@@ -3606,14 +3732,23 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
     max-width: none;
   }
 
-  /* The planet becomes a contained hero image instead of a bleeding one. */
+  /* The planet retreats behind the copy instead of pushing it down: faded,
+     bleeding off the top-right, never covering the title or the player card. */
   .gi-home-art {
-    position: relative;
-    top: auto;
-    right: auto;
-    order: -1;
-    width: min(62vw, 380px);
-    margin: 0 auto 8px;
+    top: -64px;
+    right: -24vw;
+    width: min(80vw, 560px);
+    opacity: 0.55;
+    z-index: 0;
+  }
+
+  /* Behind body copy the hard 1px rim reads as a stray line — soften it. */
+  .gi-home-globe-rim {
+    border-color: rgba(150, 225, 255, 0.38);
+    box-shadow:
+      0 0 34px rgba(56, 189, 248, 0.3),
+      0 0 90px rgba(56, 189, 248, 0.18),
+      inset 0 0 40px rgba(56, 189, 248, 0.12);
   }
 
   .gi-home-globe {
@@ -3724,25 +3859,57 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-home-art {
-    width: min(74vw, 300px);
-  }
-
-  .gi-home-globe {
-    width: 100%;
+    top: -32px;
+    right: -42vw;
+    width: 122vw;
+    opacity: 0.5;
   }
 
   .gi-home-title {
-    font-size: clamp(26px, 7.6vw, 34px);
+    font-size: clamp(27px, 7.8vw, 36px);
   }
 
+  /* Three segments collapse to two rows: avatar+name+stats, then the identity
+     line full-width — the title stays visible instead of being hidden. */
   .gi-home-card {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 12px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'avatar body arrow'
+      'avatar bio bio';
+    gap: 10px 14px;
+    padding: 14px;
   }
 
-  .gi-home-card-bio,
+  .gi-home-card-bio {
+    padding-left: 0;
+    border-left: none;
+  }
+
   .gi-home-card-arrow {
+    display: grid;
+  }
+
+  .gi-home-card-stats {
+    gap: 0 10px;
+  }
+
+  html[lang='en'] .gi-home-card-stats li svg {
     display: none;
+  }
+
+  .gi-home-card-stats b {
+    font-size: 13px;
+  }
+
+  .gi-home-tools {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+
+  .gi-home-nav-cta {
+    height: 38px;
+    padding: 0 16px;
+    font-size: 12.5px;
   }
 
   .gi-home-hero-cta {
@@ -3784,13 +3951,22 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 @media (prefers-reduced-motion: reduce) {
   .gi-home-hero-cta,
   .gi-home-cta-btn,
-  .gi-home-card-arrow {
+  .gi-home-card-arrow,
+  .gi-home-nav-cta {
     transition: none;
   }
 
   .gi-home-hero-cta:hover,
   .gi-home-cta-btn:hover,
-  .gi-home-card-arrow:hover {
+  .gi-home-card-arrow:hover,
+  .gi-home-nav-cta:hover {
     transform: none;
+  }
+
+  /* The planet is a still photograph layer: no motion at any setting. */
+  .gi-home-globe,
+  .gi-home-globe-sphere,
+  .gi-home-globe-atmo {
+    animation: none;
   }
 }
