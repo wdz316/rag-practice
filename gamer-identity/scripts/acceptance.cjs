@@ -101,18 +101,20 @@ async function main() {
 
     const page = await context.newPage();
     await page.goto(`${BASE}${item.path}`, { waitUntil: 'domcontentloaded' });
-    await checkAsync('portal shell is rendered', async () => {
+    await checkAsync('portal shell is rendered with no second entry point', async () => {
       assert.equal(await page.locator('.gi-home').count(), 1);
       assert.equal(await page.locator('.gi-home-panels .gi-home-panel').count(), 3);
-      assert.equal(await page.locator('.gi-home-cta').count(), 1);
+      assert.equal(await page.locator('.gi-home-cta').count(), 0);
+      assert.equal(await page.locator('.gi-home-nav-cta').count(), 0);
+      assert.equal(await page.locator('.gi-home-card-arrow').count(), 0);
     });
-    await checkAsync('there is exactly one entry point, in the middle column', async () => {
+    await checkAsync('there is exactly one entry point: the hero archive pill', async () => {
       assert.equal(await page.locator('.gi-home-hero-cta').count(), 1);
       const navText = await page.locator('.gi-home-nav').innerText();
       assert.doesNotMatch(navText, /\blog in\b|\bsign in\b|登录/i, 'login is repeated in the nav');
       const text = await page.locator('body').innerText();
       const entries = text.match(/\blog in\b|\bsign in\b|登录/gi) ?? [];
-      assert.equal(entries.length, 1, `login entries: ${entries.length}`);
+      assert.equal(entries.length, 0, `login entries: ${entries.length}`);
     });
     await checkAsync('the overview chart is real or honestly empty', async () => {
       assert.equal(await page.locator('.gi-home-panel--chart').count(), 1);

@@ -109,7 +109,8 @@ the page; the gate re-computes them from the same file.
 
 ### Portal (`/`, `/zh`)
 
-Nav, hero with the player's own card, three panels and a closing CTA. The panels
+Nav, hero with the player's own card (and the page's single entry pill under
+it), then three panels. The panels
 are: most-played games with last-played dates; dated achievement unlocks per
 year (the only real time series the public profile exposes); and the recorded
 hours split across arcs as a glowing ring. The split replaces the reference's invented "global

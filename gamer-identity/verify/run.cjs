@@ -592,13 +592,17 @@ async function main() {
     );
     assert.ok(!/log in|sign in|登录/i.test(home), 'the portal has a second login entry');
   });
-  check('the portal nav carries one archive CTA, a crown and the real night-Earth asset', () => {
+  check('the portal has exactly one entry CTA, a crown and the real night-Earth asset', () => {
     const home = read('src/components/HomeView.tsx');
+    // Design decision: only the hero pill under the player card is an entry
+    // point. No nav button, no bottom banner, no card arrow competing with it.
     assert.equal(
       (home.match(/gi-home-nav-cta/g) ?? []).length,
-      1,
-      'the nav must carry exactly one primary archive button',
+      0,
+      'the nav carries a second primary button again',
     );
+    assert.ok(!home.includes('gi-home-card-arrow'), 'the player card arrow came back');
+    assert.ok(!/"gi-home-cta"/.test(home), 'the bottom CTA banner came back');
     assert.ok(home.includes('gi-home-card-crown'), 'the player card lost its crown mark');
     assert.ok(home.includes('gi-home-donut-seg'), 'the arc ring lost its glowing segments');
     for (const locale of LOCALES) {
@@ -607,7 +611,11 @@ async function main() {
         !/log in|sign in|登录/i.test(copy.homeHeroCta),
         `${locale} hero CTA still promises a login that does not exist`,
       );
-      assert.ok(copy.homeNavCta.trim().length > 0, `${locale} missing nav archive CTA copy`);
+      assert.ok(copy.homeHeroCta.trim().length > 0, `${locale} missing hero archive CTA copy`);
+      assert.ok(
+        !('homeCtaTitle' in copy) && !('homeNavCta' in copy),
+        `${locale} still carries copy for a removed entry point`,
+      );
     }
     const aurora = read('src/app/aurora.css');
     assert.ok(aurora.includes("url('/earth-night-americas.webp')"), 'planet layer lost its asset');

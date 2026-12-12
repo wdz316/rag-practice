@@ -2698,41 +2698,6 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   flex: none;
 }
 
-/* Primary nav action, sized like the reference's filled account pill — but it
-   opens the player's own archive; there is no account behind this page. */
-.gi-home-nav-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: linear-gradient(100deg, #7c3aed, #9333ea 52%, #c026d3);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  text-decoration: none;
-  white-space: nowrap;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 12px 30px -12px rgba(168, 85, 247, 0.95);
-  transition: transform 160ms ease, box-shadow 160ms ease;
-}
-
-.gi-home-nav-cta:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 16px 38px -12px rgba(192, 38, 211, 0.95);
-}
-
-.gi-home-nav-cta:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.85);
-  outline-offset: 2px;
-}
-
 .gi-home-card .gi-orb-level {
   left: -2px;
   bottom: -7px;
@@ -2835,11 +2800,12 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 /* player card */
 
-/* Three readable segments: avatar | name + stats | identity + arrow. */
+/* Three readable segments: avatar | name + stats | identity. The card itself
+   is not a link; the pill below it is the page's only entry point. */
 .gi-home-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.92fr) auto;
-  grid-template-areas: 'avatar body bio arrow';
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.92fr);
+  grid-template-areas: 'avatar body bio';
   align-items: center;
   gap: 14px 20px;
   max-width: 660px;
@@ -2989,28 +2955,6 @@ html[lang='en'] .gi-home-card-stats span {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
-}
-
-.gi-home-card-arrow {
-  grid-area: arrow;
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  flex: none;
-  border: 1px solid rgba(167, 139, 250, 0.4);
-  border-radius: 50%;
-  background: rgba(167, 139, 250, 0.1);
-  color: var(--accent);
-  text-decoration: none;
-  transition: transform 160ms ease, background 160ms ease, color 160ms ease, box-shadow 160ms ease;
-}
-
-.gi-home-card-arrow:hover {
-  transform: translateX(3px);
-  background: linear-gradient(135deg, #a78bfa, #7c3aed);
-  color: #fff;
-  box-shadow: 0 10px 26px -10px rgba(124, 58, 237, 0.95);
 }
 
 .gi-home-hero-cta {
@@ -3551,124 +3495,6 @@ html[lang='en'] .gi-home-card-stats span {
   box-shadow: none;
 }
 
-/* ------------------------------------------------------------------ cta */
-
-.gi-home-cta {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  margin-bottom: clamp(26px, 4vw, 46px);
-  padding: clamp(20px, 2.6vw, 32px) clamp(20px, 3vw, 38px);
-  overflow: hidden;
-  border: 1px solid rgba(96, 130, 255, 0.3);
-  border-radius: 22px;
-  background:
-    radial-gradient(52% 170% at 6% 58%, rgba(124, 58, 237, 0.62), transparent 62%),
-    radial-gradient(48% 160% at 44% 24%, rgba(59, 130, 246, 0.5), transparent 66%),
-    radial-gradient(64% 180% at 94% 76%, rgba(56, 189, 248, 0.3), transparent 62%),
-    linear-gradient(100deg, #180f42, #0c1440 46%, #071026);
-  box-shadow:
-    inset 0 1px 0 rgba(160, 190, 255, 0.18),
-    0 30px 80px -50px rgba(56, 120, 255, 0.7);
-}
-
-/* Faint stars inside the band, matching the reference's nebula strip. */
-.gi-home-cta::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(1.2px 1.2px at 22% 26%, rgba(255, 255, 255, 0.6), transparent 60%),
-    radial-gradient(1px 1px at 38% 68%, rgba(190, 210, 255, 0.5), transparent 60%),
-    radial-gradient(1.4px 1.4px at 62% 18%, rgba(255, 255, 255, 0.55), transparent 60%),
-    radial-gradient(1px 1px at 78% 58%, rgba(180, 220, 255, 0.45), transparent 60%),
-    radial-gradient(1.2px 1.2px at 88% 32%, rgba(255, 255, 255, 0.4), transparent 60%);
-  background-size: 260px 160px;
-  pointer-events: none;
-}
-
-.gi-home-cta-orb {
-  position: absolute;
-  right: 8%;
-  width: 340px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 40%, rgba(120, 160, 255, 0.4), rgba(56, 100, 255, 0.16) 46%, transparent 70%);
-  filter: blur(10px);
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-/* The reference puts a crystal in a glowing halo at the left of the band. */
-.gi-home-cta-gem {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 58px;
-  flex: none;
-  border: 1px solid rgba(167, 190, 255, 0.5);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 36% 30%, rgba(196, 210, 255, 0.4), transparent 58%),
-    rgba(40, 30, 90, 0.7);
-  color: #e6dcff;
-  box-shadow:
-    0 0 0 6px rgba(120, 100, 255, 0.12),
-    0 0 44px rgba(140, 150, 255, 0.75),
-    0 0 90px rgba(124, 58, 237, 0.4),
-    inset 0 0 18px rgba(190, 200, 255, 0.35);
-}
-
-.gi-home-cta-copy {
-  position: relative;
-  min-width: 0;
-}
-
-.gi-home-cta-copy h2 {
-  margin: 0 0 6px;
-  font-family: var(--font-display);
-  font-size: clamp(21px, 2.4vw, 30px);
-  letter-spacing: -0.01em;
-}
-
-.gi-home-cta-copy p {
-  max-width: 62ch;
-  margin: 0;
-  color: rgba(208, 216, 245, 0.72);
-  font-size: 12.5px;
-}
-
-.gi-home-cta-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex: none;
-  margin-left: auto;
-  padding: 13px 26px;
-  border-radius: 999px;
-  background: linear-gradient(100deg, #7c3aed, #6366f1 52%, #a855f7);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 14px 34px -14px rgba(124, 58, 237, 0.9);
-  transition: transform 160ms ease, box-shadow 160ms ease;
-}
-
-.gi-home-cta-btn:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 18px 40px -14px rgba(139, 92, 246, 0.95);
-}
-
 /* --------------------------------------------------------------- footer */
 
 .gi-home-footer {
@@ -3820,20 +3646,6 @@ html[lang='en'] .gi-home-card-stats span {
     max-width: none;
   }
 
-  .gi-home-cta {
-    flex-wrap: wrap;
-    gap: 14px 18px;
-  }
-
-  .gi-home-cta-orb {
-    right: -10%;
-    opacity: 0.45;
-  }
-
-  .gi-home-cta-btn {
-    width: 100%;
-    justify-content: center;
-  }
 }
 
 @media (max-width: 560px) {
@@ -3872,10 +3684,10 @@ html[lang='en'] .gi-home-card-stats span {
   /* Three segments collapse to two rows: avatar+name+stats, then the identity
      line full-width — the title stays visible instead of being hidden. */
   .gi-home-card {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
-      'avatar body arrow'
-      'avatar bio bio';
+      'avatar body'
+      'avatar bio';
     gap: 10px 14px;
     padding: 14px;
   }
@@ -3883,10 +3695,6 @@ html[lang='en'] .gi-home-card-stats span {
   .gi-home-card-bio {
     padding-left: 0;
     border-left: none;
-  }
-
-  .gi-home-card-arrow {
-    display: grid;
   }
 
   .gi-home-card-stats {
@@ -3904,12 +3712,6 @@ html[lang='en'] .gi-home-card-stats span {
   .gi-home-tools {
     margin-left: 0;
     flex-wrap: wrap;
-  }
-
-  .gi-home-nav-cta {
-    height: 38px;
-    padding: 0 16px;
-    font-size: 12.5px;
   }
 
   .gi-home-hero-cta {
@@ -3949,17 +3751,11 @@ html[lang='en'] .gi-home-card-stats span {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gi-home-hero-cta,
-  .gi-home-cta-btn,
-  .gi-home-card-arrow,
-  .gi-home-nav-cta {
+  .gi-home-hero-cta {
     transition: none;
   }
 
-  .gi-home-hero-cta:hover,
-  .gi-home-cta-btn:hover,
-  .gi-home-card-arrow:hover,
-  .gi-home-nav-cta:hover {
+  .gi-home-hero-cta:hover {
     transform: none;
   }
 

@@ -9,7 +9,8 @@ type SearchParams = Promise<{ player?: string }>;
 
 /**
  * The GI landing page: the reference composition (nav, hero with the player's
- * card, three panels, closing CTA) with only figures this library can support.
+ * card, three panels) with only figures this library can support. The hero
+ * pill under the card is the page's single entry point, by design decision.
  *
  * There is no account system behind this page, so the single entry point opens
  * the player's own archive. Panels never show invented global percentages or a
@@ -184,10 +185,6 @@ export async function HomeView({
             <i className="gi-chip-dot" aria-hidden="true" />
             {sourceLabel}
           </a>
-          <a className="gi-home-nav-cta" href={profileHref}>
-            {copy.homeNavCta}
-            <Icon name="chevron" size={15} />
-          </a>
         </div>
       </header>
 
@@ -237,13 +234,6 @@ export async function HomeView({
                 <b>{identityCopy.name}</b>
                 <p>{identityCopy.tagline}</p>
               </div>
-              <a
-                className="gi-home-card-arrow"
-                href={profileHref}
-                aria-label={copy.homeProfileCta}
-              >
-                <Icon name="chevron" size={20} />
-              </a>
             </article>
 
             <a className="gi-home-hero-cta" href={profileHref}>
@@ -490,20 +480,6 @@ export async function HomeView({
           </article>
         </section>
 
-        <section className="gi-home-cta" aria-labelledby="gi-home-cta-title">
-          <span className="gi-home-cta-orb" aria-hidden="true" />
-          <span className="gi-home-cta-gem" aria-hidden="true">
-            <Icon name="gem" size={24} />
-          </span>
-          <div className="gi-home-cta-copy">
-            <h2 id="gi-home-cta-title">{copy.homeCtaTitle}</h2>
-            <p>{copy.homeCtaBody}</p>
-          </div>
-          <a className="gi-home-cta-btn" href={profileHref}>
-            {copy.homeCtaButton}
-            <Icon name="chevron" size={16} />
-          </a>
-        </section>
       </main>
 
       <footer className="gi-home-footer">
