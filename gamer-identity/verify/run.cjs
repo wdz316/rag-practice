@@ -625,15 +625,20 @@ async function main() {
       }
     }
     const aurora = read('src/app/aurora.css');
-    assert.ok(aurora.includes("url('/earth-night-americas.webp')"), 'planet layer lost its asset');
+    // The static Americas disc survives only as the no-WebGL fallback; the
+    // live planet is the WebGL equirectangular texture.
+    assert.ok(aurora.includes("url('/earth-night-americas.webp')"), 'fallback planet layer lost its asset');
     assert.ok(
-      aurora.includes('clamp(560px, 64vw, 1080px)'),
+      aurora.includes('clamp(500px, 52vw, 700px)'),
       'planet size drifted from the reference bleed',
     );
     assert.ok(
       fs.existsSync(path.join(ROOT, 'public', 'earth-night-americas.webp')),
       'public/earth-night-americas.webp is missing',
     );
+    const equirect = path.join(ROOT, 'public', 'earth-night-equirect.webp');
+    assert.ok(fs.existsSync(equirect), 'public/earth-night-equirect.webp is missing');
+    assert.ok(fs.statSync(equirect).size <= 800 * 1024, 'equirect texture exceeds the 800KB budget');
   });
   check('demo globe heat is labelled, self-consistent and portal-only', () => {
     assert.equal(DEMO_GLOBAL.demo, true, 'demo data lost its demo flag');
@@ -665,13 +670,16 @@ async function main() {
     assert.ok(heat.includes('gi-home-heat-demo'), 'heat panel lost its demo label');
     const aurora = read('src/app/aurora.css');
     assert.ok(aurora.includes('.gi-home-heat-demo'), 'demo label lost its distinct styling');
-    // Orthographic hotspots: the projection constants and region anchors are
-    // parsed from GlobalHeat itself and recomputed here (mirrors
-    // projectRegion — keep the two in sync). North/South America must land
-    // on their landmasses in disc percentages; Europe rides the limb and
-    // Asia/Oceania are on the far side of the Americas-centred baked disc,
-    // so only disc containment is asserted for them.
+    // True 3D globe: the shader inverts the same orthographic projection the
+    // JS hotspots use, around a moving view centre (default facing Asia).
+    // Constants and anchors are parsed from GlobalHeat itself and recomputed
+    // here (mirrors projectRegion — keep the two in sync). At the default
+    // centre Asia/Oceania sit near the middle, Europe rides the limb, and
+    // the Americas are on the far side (z <= 0): their buttons must be the
+    // hidden ones. Centring any region on itself must project it to the
+    // disc centre — that is what the click-to-region rotation lands on.
     assert.ok(!heat.includes('const SPOTS'), 'schematic hero-relative spots are back');
+    assert.ok(!heat.includes('GLOBE_ROLL_DEG'), 'baked-disc roll hack is back');
     const num = (name) => {
       const match = heat.match(new RegExp(`${name} = (-?[\\d.]+)`));
       assert.ok(match, `${name} constant missing from GlobalHeat`);
@@ -679,40 +687,54 @@ async function main() {
     };
     const lat0 = num('GLOBE_LAT0');
     const lon0 = num('GLOBE_LON0');
-    const rollDeg = num('GLOBE_ROLL_DEG');
-    const radius = num('GLOBE_RADIUS_PCT');
+    const radius = num('GLOBE_DISC_RADIUS_PCT');
+    assert.equal(lon0, 105, 'default view centre must face Asia (lon0)');
+    assert.equal(lat0, 20, 'default view centre must face Asia (lat0)');
     const geoOf = (id) => {
       const match = heat.match(new RegExp(`'?${id}'?: \\{ lat: (-?[\\d.]+), lon: (-?[\\d.]+) \\}`));
       assert.ok(match, `${id} geographic anchor missing`);
       return { lat: Number(match[1]), lon: Number(match[2]) };
     };
-    const project = (lat, lon) => {
+    const project = (lat, lon, cLat = lat0, cLon = lon0) => {
       const toRad = Math.PI / 180;
       const phi = lat * toRad;
-      const phi0 = lat0 * toRad;
-      const dLon = (lon - lon0) * toRad;
+      const phi0 = cLat * toRad;
+      const dLon = (lon - cLon) * toRad;
       const x = Math.cos(phi) * Math.sin(dLon);
-      const y = -(Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(dLon));
-      const roll = rollDeg * toRad;
-      const xr = x * Math.cos(roll) - y * Math.sin(roll);
-      const yr = x * Math.sin(roll) + y * Math.cos(roll);
-      return { x: 50 + radius * xr, y: 50 + radius * yr };
+      const yUp = Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(dLon);
+      const z = Math.sin(phi0) * Math.sin(phi) + Math.cos(phi0) * Math.cos(phi) * Math.cos(dLon);
+      return { x: 50 + radius * x, y: 50 - radius * yUp, z, visible: z > 0 };
     };
     for (const id of ['north-america', 'europe', 'asia', 'south-america', 'oceania']) {
       const { lat, lon } = geoOf(id);
-      const p = project(lat, lon);
-      assert.ok(p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 100, `${id} projects outside the sphere box`);
-      assert.ok(Math.hypot(p.x - 50, p.y - 50) <= 47, `${id} projects outside the disc`);
+      const own = project(lat, lon, lat, lon);
+      assert.ok(Math.abs(own.x - 50) < 0.001 && Math.abs(own.y - 50) < 0.001, `${id} does not centre on itself`);
+      assert.ok(own.visible, `${id} is invisible at its own centre`);
+      const atDefault = project(lat, lon);
+      if (atDefault.visible) {
+        assert.ok(atDefault.x >= 0 && atDefault.x <= 100 && atDefault.y >= 0 && atDefault.y <= 100, `${id} projects outside the sphere box`);
+        assert.ok(Math.hypot(atDefault.x - 50, atDefault.y - 50) <= radius + 0.001, `${id} projects outside the disc`);
+      }
     }
-    const na = project(...Object.values(geoOf('north-america')));
-    assert.ok(na.x >= 28 && na.x <= 42 && na.y >= 28 && na.y <= 44, `north-america off its landmass (${na.x},${na.y})`);
-    const sa = project(...Object.values(geoOf('south-america')));
-    assert.ok(sa.x >= 63 && sa.x <= 78 && sa.y >= 54 && sa.y <= 68, `south-america off its landmass (${sa.x},${sa.y})`);
+    assert.ok(project(...Object.values(geoOf('asia'))).visible, 'asia must be front-facing by default');
+    assert.ok(!project(...Object.values(geoOf('north-america'))).visible, 'north-america must be far-side by default');
+    assert.ok(!project(...Object.values(geoOf('south-america'))).visible, 'south-america must be far-side by default');
+    assert.ok(heat.includes("getContext('webgl2'"), 'globe lost its WebGL2 path');
+    assert.ok(heat.includes("getContext('webgl'"), 'globe lost its WebGL1 fallback path');
+    assert.ok(heat.includes('/earth-night-equirect.webp'), 'globe lost its equirect texture');
+    assert.ok(heat.includes('is-fallback'), 'globe lost its no-WebGL chip-row fallback');
+    assert.ok(heat.includes('visibilitychange'), 'globe does not stop its RAF when the page hides');
     // The hotspot layer must mirror the globe box so percentages track it.
     assert.ok(
-      (aurora.match(/clamp\(560px, 64vw, 1080px\)/g) ?? []).length >= 2,
+      (aurora.match(/clamp\(500px, 52vw, 700px\)/g) ?? []).length >= 2,
       'hotspot layer no longer mirrors the globe geometry',
     );
+    // First-screen regression guards: nav scrim and the one-line title rule.
+    assert.ok(
+      aurora.includes('linear-gradient(180deg, rgba(4, 6, 18, 0.9), transparent)'),
+      'nav scrim gradient is gone',
+    );
+    assert.ok(aurora.includes('@media (min-width: 1141px)'), 'one-line title breakpoint is gone');
     assert.ok(aurora.includes('font-variant-numeric: tabular-nums'), 'portal numbers lost tabular figures');
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);

@@ -255,18 +255,9 @@ export async function HomeView({
             </a>
           </div>
 
+          {/* The WebGL globe + its hotspot buttons (HeatHotspots renders both
+              layers; on small screens the buttons become the chip row). */}
           <HeatHotspots regions={heatRegions} />
-
-          <div className="gi-home-art" aria-hidden="true">
-            <div className="gi-home-globe">
-              <div className="gi-home-globe-atmo" />
-              <div className="gi-home-globe-sphere" />
-              <div className="gi-home-globe-shade" />
-              <div className="gi-home-globe-rim" />
-            </div>
-            <span className="gi-home-orbit gi-home-orbit--a" />
-            <span className="gi-home-orbit gi-home-orbit--b" />
-          </div>
         </section>
 
         <section className="gi-home-panels" id="panels" aria-label={copy.homePanelsLabel}>

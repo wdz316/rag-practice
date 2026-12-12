@@ -25,8 +25,8 @@ npm install
 npm run dev                 # http://localhost:3210
 
 npm run build && npm start  # production build on :3210
-npm run verify              # 64 rule checks, no build step
-npm run acceptance          # 141 browser checks against a running server
+npm run verify              # 66 rule checks, no build step
+npm run acceptance          # 145 browser checks against a running server
 npm run screenshots         # docs/screenshots (needs the server)
 npm run screenshots:live    # real account -> gitignored docs/live-screenshots
 ```
@@ -118,21 +118,31 @@ player distribution", and the chart replaces a per-year playtime series Steam
 does not provide. Below the panels, five clickable hotspots on the hero planet
 switch a demo-only regional heat panel (`src/data/demo-global.js`, amber
 "Demo data" tag — never on the profile pages, never mixed into real figures).
-The hotspots sit at orthographic projections of approximate continental
-anchors, fitted to the baked disc (centre, counter-rotation roll and radius
-are constants in `src/components/home/GlobalHeat.tsx`); North/South America
-land on their continents, while Europe rides the limb and Asia/Oceania —
-far-side points on an Americas-centred disc — necessarily project inside it.
-a closing section then introduces the core features in words, with no button.
+The hotspots are positioned by the same orthographic projection the globe
+shader uses (centre-facing test `z > 0` in `src/components/home/GlobalHeat.tsx`),
+so a dot is only rendered while its region faces the viewer, and always sits
+on that region's landmass. Clicking a hotspot (or pressing Enter on it) rotates
+the globe to that region; dragging rotates freely and releases into a slow
+spin.
 
-The hero planet is **NASA Earth Observatory, Black Marble: Americas** (Suomi
-NPP VIIRS city-lights composite, April–October 2012, mapped over Blue Marble
-imagery) — via Wikimedia Commons
-([File:Black Marble Americas.jpg](https://commons.wikimedia.org/wiki/File:Black_Marble_Americas.jpg)),
-**public domain (PD-USGov)**: a work of the US federal government, created
-solely by NASA, not protected by copyright. The copy in
-`public/earth-night-americas.webp` is a resized derivative, counter-rotated so
-the terminator limb arcs across the top; the footer credit names the source.
+The hero planet is a true 3D orthographic globe (hand-written WebGL fragment
+shader over `<canvas>`, no three.js) textured with **NASA Earth Observatory,
+Black Marble** (Suomi NPP VIIRS 2016 city-lights composite, 1km), obtained as
+the Wikimedia Commons mirror
+([File:BlackMarble20161km.jpg](https://commons.wikimedia.org/wiki/File:BlackMarble20161km.jpg))
+of the NASA original — **public domain (PD-USGov)**: a work of the US federal
+government, created solely by NASA, not protected by copyright.
+`public/earth-night-equirect.webp` is that equirectangular image resized to
+3600×1800 (~249KB, webp) for the shader. The NASA Earth Observatory direct
+download timed out from the build environment, hence the Commons mirror of
+the same NASA file; the footer credit names the source. When WebGL is
+unavailable the globe falls back to the older static Americas disc
+(`public/earth-night-americas.webp`, likewise NASA Black Marble, public
+domain) plus a labelled chip row, so every region stays reachable.
+
+First-screen contract (1440×900 and 1280×800): the title is one line, the
+disc top stays below the nav strip (which carries a dark gradient scrim),
+and all three panel heads are inside the first screen.
 
 ### Profile (`/player`, `/zh/player`)
 
@@ -239,7 +249,7 @@ falls back to the default fixture and keeps the MOCK label.
 
 ## Verification
 
-`node verify/run.cjs` — **50 checks**:
+`node verify/run.cjs` — **66 checks**:
 
 1. Arc attribution adds up, no double counting, exact ties split.
 2. Identity titles come from the pair/single table; near-ties become
@@ -252,7 +262,7 @@ falls back to the default fixture and keeps the MOCK label.
    clipboard fallback, no fake success, OG/Twitter metadata.
 8. Steam URL parsing and the non-public refusal.
 
-`node scripts/acceptance.cjs` — **67 browser checks** against a running server:
+`node scripts/acceptance.cjs` — **145 browser checks** against a running server:
 six routes (live/master/private/sparse/mixed, EN/中文), `<html lang>`, OG/Twitter
 tags, highlight image present/absent, share dialog, preview load, clipboard
 fallback, card dimensions and the `409`/`400` paths.

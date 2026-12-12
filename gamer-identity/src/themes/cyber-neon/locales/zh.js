@@ -167,7 +167,7 @@ export const zh = {
     homeHeatGlobal: '全球',
     homeHeatShareLabel: '玩家占比',
     homeHeatTopGames: '该地区热门游戏',
-    homeEarthCredit: '夜间地球：NASA Earth Observatory，Black Marble（美洲）。',
+    homeEarthCredit: '夜间地球：NASA Earth Observatory，Black Marble。',
     homeMetaTitle: 'GI — 游戏身份',
     homeMetaDescription:
       '{name} · {title}。用公开 Steam 记录生成游戏轨迹、代表游戏与可分享的玩家卡。',

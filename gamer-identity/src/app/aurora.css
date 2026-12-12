@@ -2927,6 +2927,16 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   z-index: 4;
 }
 
+/* Dark gradient scrim under the nav strip (extends below it) so nav links
+   and the mock/live chip keep >= 4.5:1 contrast over the planet limb. */
+.gi-home > header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -56px;
+  background: linear-gradient(180deg, rgba(4, 6, 18, 0.9), transparent);
+  pointer-events: none;
+}
+
 /* ------------------------------------------------------------------ nav */
 
 .gi-home-nav {
@@ -3092,7 +3102,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-home-hero {
   position: relative;
-  padding: 24px 0 32px;
+  padding: 16px 0 20px;
 }
 
 /* One-shot first-screen entrance: kicker → title → sub → card → CTA, each a
@@ -3136,7 +3146,9 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 .gi-home-copy {
   position: relative;
   z-index: 2;
-  max-width: 640px;
+  /* Wider than the 640px player card below it: the one-line title needs the
+     room (9 zh glyphs at the capped size), the card keeps its own cap. */
+  max-width: 780px;
 }
 
 .gi-home-kicker {
@@ -3144,7 +3156,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   color: var(--ink-dim);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -3165,13 +3177,26 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-home-title {
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   font-family: var(--font-display);
-  font-size: clamp(44px, 5.15vw, 74px);
+  /* Sized so the 9 zh glyphs + letter-spacing fit the copy column on one
+     line at >= 1140px (at 1440px this yields ~70px -> ~620px wide). */
+  font-size: clamp(46px, 4.9vw, 72px);
   font-weight: 800;
   line-height: 1.06;
   letter-spacing: -0.02em;
   color: #fff;
+}
+
+/* The English string is 26 glyphs; it gets its own smaller one-line size. */
+html[lang='en'] .gi-home-title {
+  font-size: clamp(30px, 2.8vw, 43px);
+}
+
+@media (min-width: 1141px) {
+  .gi-home-title {
+    white-space: nowrap;
+  }
 }
 
 .gi-home-title span {
@@ -3190,7 +3215,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 .gi-home-sub {
   position: relative;
   max-width: 100%;
-  margin: 0 0 24px;
+  margin: 0 0 18px;
   color: var(--ink-dim);
   font-size: clamp(14px, 1.15vw, 16px);
   line-height: 1.6;
@@ -3208,7 +3233,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   align-items: center;
   gap: 16px 24px;
   max-width: 640px;
-  padding: 24px;
+  padding: 20px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 20px;
@@ -3386,8 +3411,8 @@ html[lang='en'] .gi-home-card-stats span {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 16px;
-  padding: 14px 16px;
+  margin-top: 14px;
+  padding: 12px 16px;
   border-radius: 999px;
   background: linear-gradient(100deg, #6d28d9, #a855f7 46%, #ec4899 100%);
   color: #fff;
@@ -3412,13 +3437,13 @@ html[lang='en'] .gi-home-card-stats span {
 
 .gi-home-art {
   position: absolute;
-  /* Lifted so the whole projected disc band (North America through South
-     America) sits in the hero instead of bleeding behind the panels. The
-     hotspot layer below mirrors this exact box. */
-  top: clamp(-155px, -10.5vw, -95px);
+  /* The disc top stays below the nav strip (the hero box starts under the
+     nav, so a small positive top clears it) and the disc bleeds right and
+     down behind the panels. The hotspot layer below mirrors this box. */
+  top: 12px;
   right: -10vw;
   z-index: 1;
-  width: clamp(560px, 64vw, 1080px);
+  width: clamp(500px, 52vw, 700px);
   aspect-ratio: 1;
   pointer-events: none;
 }
@@ -3441,12 +3466,100 @@ html[lang='en'] .gi-home-card-stats span {
   opacity: 0.85;
 }
 
+/* The disc box is 92% of the art box, centred: the WebGL canvas overflows
+   it by 4.35% on each side so its atmosphere glow band has room to fade,
+   while the shader disc (92% of the canvas) lands exactly on this box. */
 .gi-home-globe {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
+  position: absolute;
+  inset: 4%;
   border-radius: 50%;
   isolation: isolate;
+}
+
+.gi-home-globe-canvas {
+  position: absolute;
+  inset: -4.35%;
+  /* A canvas is a replaced element: inset alone leaves it at its intrinsic
+     300x150, so the box size must be stated (108.7% = 100% / 0.92). */
+  width: 108.7%;
+  height: 108.7%;
+  display: block;
+}
+
+/* Once WebGL is live the shader owns the disc; the baked static sphere and
+   its CSS terminator shade step aside (they stay as the fallback). */
+.gi-home-art.is-live .gi-home-globe-sphere,
+.gi-home-art.is-live .gi-home-globe-shade {
+  display: none;
+}
+
+@media (min-width: 1081px) {
+  .gi-home-art {
+    pointer-events: auto;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+
+  .gi-home-art.is-dragging {
+    cursor: grabbing;
+  }
+
+  /* Far-side hotspots are not rendered (and leave the tab order with it). */
+  .gi-home-heat-dot.is-far {
+    display: none;
+  }
+
+  /* WebGL fallback on desktop: static disc plus a labelled chip row in the
+     hero flow, so every region stays reachable without the canvas. */
+  .gi-home-hotspots.is-fallback {
+    position: relative;
+    inset: auto;
+    width: auto;
+    aspect-ratio: auto;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px 0 8px;
+    pointer-events: auto;
+  }
+
+  .gi-home-hotspots.is-fallback .gi-home-heat-dot {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    transform: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: 44px;
+    padding: 0 14px 0 12px;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 999px;
+    background: rgba(8, 12, 28, 0.72);
+  }
+
+  .gi-home-hotspots.is-fallback .gi-home-heat-dot.is-on {
+    border-color: rgba(251, 191, 36, 0.85);
+  }
+
+  .gi-home-hotspots.is-fallback .gi-home-heat-dot.is-on::after {
+    display: none;
+  }
+
+  .gi-home-hotspots.is-fallback .gi-home-heat-dot-label {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 12.5px;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
 
 /* Outer atmosphere: a wide cyan bloom (40-80px of blur) hugging the limb. */
@@ -3518,10 +3631,10 @@ html[lang='en'] .gi-home-card-stats span {
    the disc bleeds behind, while the sphere itself stays underneath them. */
 .gi-home-hotspots {
   position: absolute;
-  top: clamp(-155px, -10.5vw, -95px);
+  top: 12px;
   right: -10vw;
   z-index: 3;
-  width: clamp(560px, 64vw, 1080px);
+  width: clamp(500px, 52vw, 700px);
   aspect-ratio: 1;
   pointer-events: none;
 }
@@ -3625,7 +3738,7 @@ html[lang='en'] .gi-home-card-stats span {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 24px;
+  padding: 20px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 20px;
@@ -3717,10 +3830,10 @@ html[lang='en'] .gi-home-card-stats span {
 
 /* One provenance line, kept because it says what the numbers actually are. */
 .gi-home-panel-note {
-  margin: 8px 0 16px;
+  margin: 6px 0 12px;
   color: rgba(255, 255, 255, 0.6);
   font-size: 12.5px;
-  line-height: 1.7;
+  line-height: 1.55;
 }
 
 .gi-home-panel-empty {
@@ -3735,7 +3848,9 @@ html[lang='en'] .gi-home-card-stats span {
 
 .gi-home-rank {
   display: grid;
-  flex: 1;
+  /* No flex stretch: the tallest panel sets the row height, the covers keep
+     their own fixed portrait ratio instead of being pulled tall. */
+  flex: none;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
@@ -3755,13 +3870,13 @@ html[lang='en'] .gi-home-card-stats span {
   transform: translateY(-2px);
 }
 
-/* The five covers stretch to the panel's full height instead of leaving an
-   empty floor under them; the name block keeps its own height. */
+/* Fixed portrait ratio for the five covers (the panel row is as tall as its
+   tallest panel; covers are not stretched to fill it). */
 .gi-home-rank-cover {
   position: relative;
   display: block;
-  flex: 1;
-  min-height: 0;
+  flex: none;
+  aspect-ratio: 1 / 2;
   width: 100%;
   overflow: hidden;
   border-radius: 8px;
@@ -3845,7 +3960,7 @@ html[lang='en'] .gi-home-card-stats span {
 
 .gi-home-chart svg {
   width: 100%;
-  height: auto;
+  height: 132px;
   overflow: visible;
 }
 
@@ -3915,7 +4030,7 @@ html[lang='en'] .gi-home-card-stats span {
    total — a star ring of recorded hours, never invented geography. */
 .gi-home-donut {
   position: relative;
-  width: clamp(112px, 10vw, 128px);
+  width: clamp(96px, 9vw, 112px);
   margin: 0 auto 8px;
   aspect-ratio: 1;
 }
@@ -4094,7 +4209,7 @@ html[lang='en'] .gi-home-card-stats span {
   /* The planet retreats behind the copy instead of pushing it down: faded,
      bleeding off the top-right, never covering the title or the player card. */
   .gi-home-art {
-    top: -64px;
+    top: 16px;
     right: -24vw;
     width: min(80vw, 560px);
     opacity: 0.55;
@@ -4108,10 +4223,6 @@ html[lang='en'] .gi-home-card-stats span {
       0 0 34px rgba(56, 189, 248, 0.3),
       0 0 90px rgba(56, 189, 248, 0.18),
       inset 0 0 40px rgba(56, 189, 248, 0.12);
-  }
-
-  .gi-home-globe {
-    width: 100%;
   }
 
   /* On small screens the planet is a faded backdrop, so the hotspots become
@@ -4164,6 +4275,11 @@ html[lang='en'] .gi-home-card-stats span {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+
+  /* The chip row always shows all five regions, far side or not. */
+  .gi-home-heat-dot.is-far {
+    display: inline-flex;
   }
 
   .gi-home-cta {
@@ -4267,7 +4383,7 @@ html[lang='en'] .gi-home-card-stats span {
   }
 
   .gi-home-art {
-    top: -32px;
+    top: 12px;
     right: -42vw;
     width: 122vw;
     opacity: 0.5;

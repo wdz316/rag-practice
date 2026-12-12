@@ -204,7 +204,7 @@ export const cyberNeon = {
     homeHeatGlobal: 'Global',
     homeHeatShareLabel: 'player share',
     homeHeatTopGames: 'Top games',
-    homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble (Americas).',
+    homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble.',
     homeMetaTitle: 'GI — Gaming Identity',
     homeMetaDescription:
       '{name} · {title}. Game arcs, representative games and a shareable player card built from public Steam records.',
