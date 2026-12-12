@@ -1,8 +1,10 @@
 import { PlayerAvatar } from '@/components/identity/PlayerAvatar';
 import { Icon } from '@/components/ui/Icon';
+import { DEMO_GLOBAL } from '@/data/demo-global';
 import { fill, formatDate, formatDateCompact, formatNumber, formatPlaytime } from '@/domain/format';
 import { buildPageData, homePath, profilePath } from '@/lib/page-data';
 import type { Locale } from '@/types/player';
+import { HeatHotspots, HeatPanel } from './home/GlobalHeat';
 import { PlanetMark } from './home/PlanetMark';
 
 type SearchParams = Promise<{ player?: string }>;
@@ -111,6 +113,16 @@ export async function HomeView({
     signature.analysis.totalHours > 0
       ? signature.analysis.unclassifiedHours / signature.analysis.totalHours
       : 0;
+
+  // Demo-only regional heat for the clickable globe. Names are resolved to
+  // this locale here; the figures themselves stay in the demo-labelled panel
+  // below and never touch this player's real arcs above.
+  const heatRegions = DEMO_GLOBAL.regions.map((region) => ({
+    id: region.id,
+    name: locale === 'zh' ? region.nameZh : region.nameEn,
+    share: region.share,
+    games: region.games,
+  }));
 
   const nav = [
     { href: homeHref, label: copy.homeNavHome, current: true },
@@ -242,6 +254,8 @@ export async function HomeView({
               <Icon name="chevron" size={18} />
             </a>
           </div>
+
+          <HeatHotspots regions={heatRegions} />
 
           <div className="gi-home-art" aria-hidden="true">
             <div className="gi-home-globe">
@@ -480,6 +494,42 @@ export async function HomeView({
           </article>
         </section>
 
+        <HeatPanel
+          regions={heatRegions}
+          labels={{
+            title: copy.homeHeatTitle,
+            demo: copy.homeHeatDemo,
+            note: copy.homeHeatNote,
+            global: copy.homeHeatGlobal,
+            shareLabel: copy.homeHeatShareLabel,
+            topGames: copy.homeHeatTopGames,
+          }}
+        />
+
+        <section className="gi-home-cta" aria-labelledby="gi-home-cta-title">
+          <span className="gi-home-cta-orb" aria-hidden="true" />
+          <span className="gi-home-cta-gem" aria-hidden="true">
+            <Icon name="gem" size={24} />
+          </span>
+          <div className="gi-home-cta-copy">
+            <h2 id="gi-home-cta-title">{copy.homeCtaTitle}</h2>
+            <p>{copy.homeCtaBody}</p>
+            <ul className="gi-home-feature-list">
+              <li>
+                <Icon name="gamepad" size={15} />
+                {copy.homeFeature1}
+              </li>
+              <li>
+                <Icon name="layers" size={15} />
+                {copy.homeFeature2}
+              </li>
+              <li>
+                <Icon name="share" size={15} />
+                {copy.homeFeature3}
+              </li>
+            </ul>
+          </div>
+        </section>
       </main>
 
       <footer className="gi-home-footer">

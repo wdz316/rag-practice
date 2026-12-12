@@ -115,7 +115,10 @@ are: most-played games with last-played dates; dated achievement unlocks per
 year (the only real time series the public profile exposes); and the recorded
 hours split across arcs as a glowing ring. The split replaces the reference's invented "global
 player distribution", and the chart replaces a per-year playtime series Steam
-does not provide.
+does not provide. Below the panels, five clickable hotspots on the hero planet
+switch a demo-only regional heat panel (`src/data/demo-global.js`, amber
+"Demo data" tag — never on the profile pages, never mixed into real figures);
+a closing section then introduces the core features in words, with no button.
 
 The hero planet is **NASA Earth Observatory, Black Marble: Americas** (Suomi
 NPP VIIRS city-lights composite, April–October 2012, mapped over Blue Marble

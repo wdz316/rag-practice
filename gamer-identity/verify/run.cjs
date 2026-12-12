@@ -62,6 +62,7 @@ function placeholders(text) {
 
 async function main() {
   const { MOCK_PLAYERS } = await import('../src/data/mock-player.js');
+  const { DEMO_GLOBAL } = await import('../src/data/demo-global.js');
   const {
     ARC_IDS,
     ARC_TAG_WEIGHTS,
@@ -595,14 +596,17 @@ async function main() {
   check('the portal has exactly one entry CTA, a crown and the real night-Earth asset', () => {
     const home = read('src/components/HomeView.tsx');
     // Design decision: only the hero pill under the player card is an entry
-    // point. No nav button, no bottom banner, no card arrow competing with it.
+    // point. The bottom section stays as a feature introduction, but it must
+    // carry no button. No nav button, no card arrow competing with the pill.
     assert.equal(
       (home.match(/gi-home-nav-cta/g) ?? []).length,
       0,
       'the nav carries a second primary button again',
     );
     assert.ok(!home.includes('gi-home-card-arrow'), 'the player card arrow came back');
-    assert.ok(!/"gi-home-cta"/.test(home), 'the bottom CTA banner came back');
+    assert.ok(!home.includes('gi-home-cta-btn'), 'the feature section grew its button back');
+    assert.ok(/"gi-home-cta"/.test(home), 'the feature introduction section is gone');
+    assert.ok(home.includes('gi-home-feature-list'), 'the feature points are gone');
     assert.ok(home.includes('gi-home-card-crown'), 'the player card lost its crown mark');
     assert.ok(home.includes('gi-home-donut-seg'), 'the arc ring lost its glowing segments');
     for (const locale of LOCALES) {
@@ -613,9 +617,12 @@ async function main() {
       );
       assert.ok(copy.homeHeroCta.trim().length > 0, `${locale} missing hero archive CTA copy`);
       assert.ok(
-        !('homeCtaTitle' in copy) && !('homeNavCta' in copy),
+        !('homeCtaButton' in copy) && !('homeNavCta' in copy),
         `${locale} still carries copy for a removed entry point`,
       );
+      for (const key of ['homeCtaTitle', 'homeCtaBody', 'homeFeature1', 'homeFeature2', 'homeFeature3']) {
+        assert.ok(copy[key] && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
+      }
     }
     const aurora = read('src/app/aurora.css');
     assert.ok(aurora.includes("url('/earth-night-americas.webp')"), 'planet layer lost its asset');
@@ -627,6 +634,74 @@ async function main() {
       fs.existsSync(path.join(ROOT, 'public', 'earth-night-americas.webp')),
       'public/earth-night-americas.webp is missing',
     );
+  });
+  check('demo globe heat is labelled, self-consistent and portal-only', () => {
+    assert.equal(DEMO_GLOBAL.demo, true, 'demo data lost its demo flag');
+    assert.deepEqual(
+      DEMO_GLOBAL.regions.map((region) => region.id).sort(),
+      ['asia', 'europe', 'north-america', 'oceania', 'south-america'],
+      'demo regions drifted from the five hotspots',
+    );
+    assert.equal(
+      DEMO_GLOBAL.regions.reduce((sum, region) => sum + region.share, 0),
+      100,
+      'demo region shares must sum to 100',
+    );
+    for (const region of DEMO_GLOBAL.regions) {
+      assert.ok(region.nameZh.trim() && region.nameEn.trim(), `${region.id} needs both names`);
+      assert.ok(region.games.length >= 3 && region.games.length <= 5, `${region.id} needs 3-5 games`);
+      assert.equal(
+        region.games.reduce((sum, entry) => sum + entry.share, 0),
+        100,
+        `${region.id} game shares must sum to 100`,
+      );
+      for (const entry of region.games) {
+        assert.ok(entry.share > 0 && entry.name.trim(), `${region.id} has a broken game entry`);
+      }
+    }
+    const home = read('src/components/HomeView.tsx');
+    assert.ok(home.includes('HeatHotspots') && home.includes('HeatPanel'), 'portal lost the heat module');
+    const heat = read('src/components/home/GlobalHeat.tsx');
+    assert.ok(heat.includes('gi-home-heat-demo'), 'heat panel lost its demo label');
+    const aurora = read('src/app/aurora.css');
+    assert.ok(aurora.includes('.gi-home-heat-demo'), 'demo label lost its distinct styling');
+    for (const locale of LOCALES) {
+      const { copy } = getTheme('cyber-neon', locale);
+      assert.ok(copy.homeHeatDemo.trim().length > 0, `${locale} missing demo label copy`);
+      assert.ok(copy.homeHeatNote.trim().length > 0, `${locale} missing demo note copy`);
+    }
+    // Portal-only: the demo module and its data may be referenced from the
+    // portal and its own files, nowhere else in src.
+    const allowed = new Set([
+      'src/components/HomeView.tsx',
+      'src/components/home/GlobalHeat.tsx',
+      'src/data/demo-global.js',
+    ]);
+    for (const file of walk('src')) {
+      const posix = file.split(path.sep).join('/');
+      const text = read(file);
+      if (text.includes('demo-global') || text.includes('DEMO_GLOBAL')) {
+        assert.ok(allowed.has(posix), `${file} pulls demo heat data outside the portal`);
+      }
+      if (
+        posix.startsWith('src/components/') &&
+        posix !== 'src/components/home/GlobalHeat.tsx' &&
+        posix !== 'src/components/HomeView.tsx'
+      ) {
+        assert.ok(!text.includes('gi-home-heat'), `${file} renders demo heat UI`);
+      }
+    }
+    // Nothing may claim certification, a global rank or beating other players.
+    const { copy: enCopy } = getTheme('cyber-neon', 'en');
+    const { copy: zhCopy } = getTheme('cyber-neon', 'zh');
+    const heatCopyText = [
+      enCopy.homeHeatTitle, enCopy.homeHeatDemo, enCopy.homeHeatNote,
+      zhCopy.homeHeatTitle, zhCopy.homeHeatDemo, zhCopy.homeHeatNote,
+      read('src/data/demo-global.js'), heat,
+    ].join('\n');
+    for (const banned of ['Steam 认证', 'Steam认证', '全球排名', '超过', 'global player distribution', 'certified by Steam']) {
+      assert.ok(!heatCopyText.includes(banned), `heat module still says ${banned}`);
+    }
   });
 
   console.log('\n[7] Share cards and link previews');

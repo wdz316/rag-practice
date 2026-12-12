@@ -104,7 +104,9 @@ async function main() {
     await checkAsync('portal shell is rendered with no second entry point', async () => {
       assert.equal(await page.locator('.gi-home').count(), 1);
       assert.equal(await page.locator('.gi-home-panels .gi-home-panel').count(), 3);
-      assert.equal(await page.locator('.gi-home-cta').count(), 0);
+      // The bottom section stays as a feature introduction, without a button.
+      assert.equal(await page.locator('.gi-home-cta').count(), 1);
+      assert.equal(await page.locator('.gi-home-cta-btn').count(), 0);
       assert.equal(await page.locator('.gi-home-nav-cta').count(), 0);
       assert.equal(await page.locator('.gi-home-card-arrow').count(), 0);
     });
@@ -143,6 +145,20 @@ async function main() {
     await checkAsync('the portal shows no fabricated global statistics', async () => {
       const text = await page.locator('body').innerText();
       assert.doesNotMatch(text, /28\.4|39\.2|全球玩家分布|global player distribution/i);
+    });
+    await checkAsync('the demo globe heat selects a region and resets', async () => {
+      assert.equal(await page.locator('.gi-home-heat-dot').count(), 5);
+      assert.ok(await page.locator('.gi-home-heat-demo').isVisible(), 'demo label must be visible');
+      const asia = page
+        .locator('.gi-home-heat-dot[aria-label="Asia"], .gi-home-heat-dot[aria-label="亚洲"]')
+        .first();
+      await asia.click();
+      assert.equal(await page.locator('.gi-home-heat-games li').count(), 5);
+      const heading = await page.locator('.gi-home-heat-region h3').innerText();
+      assert.match(heading, /Asia|亚洲/);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.gi-home-heat-region').count(), 0);
+      assert.equal(await page.locator('.gi-home-heat-region-row').count(), 5);
     });
     await checkAsync('a ranked game shows when it was last played', async () => {
       if ((await page.locator('.gi-home-rank li').count()) === 0) return;

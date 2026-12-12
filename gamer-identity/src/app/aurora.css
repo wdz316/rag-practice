@@ -2019,6 +2019,372 @@ html[lang='zh-CN'] .gi-share-trigger {
   border-color: rgba(167, 139, 250, 0.1);
 }
 
+/* Demo regional heat panel: frosted card like the panels, but the demo tag
+   is amber and dashed so it can never be mistaken for a real-data chip. */
+
+.gi-home-heat-panel {
+  position: relative;
+  z-index: 2;
+  margin-bottom: clamp(18px, 2.4vw, 28px);
+  padding: clamp(16px, 1.8vw, 24px);
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 22px;
+  background: linear-gradient(168deg, rgba(14, 24, 48, 0.88), rgba(7, 9, 18, 0.94));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 44px -22px rgba(56, 189, 248, 0.5);
+  backdrop-filter: blur(10px);
+}
+
+.gi-home-heat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gi-home-heat-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 1.4vw, 19px);
+  letter-spacing: -0.01em;
+}
+
+.gi-home-heat-demo {
+  margin-left: auto;
+  padding: 4px 11px;
+  border: 1px dashed rgba(251, 191, 36, 0.8);
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  color: #fcd34d;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.gi-home-heat-body {
+  margin-top: 14px;
+}
+
+.gi-home-heat-regions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gi-home-heat-region-row {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.gi-home-heat-region-row:hover,
+.gi-home-heat-region-row:focus-visible {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.08);
+  outline: none;
+}
+
+.gi-home-heat-region-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gi-home-heat-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gi-home-heat-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #a78bfa);
+}
+
+.gi-home-heat-region-row b {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.gi-home-heat-region-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+}
+
+.gi-home-heat-region-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2vw, 28px);
+  letter-spacing: -0.01em;
+}
+
+.gi-home-heat-share {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0;
+}
+
+.gi-home-heat-share b {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.2vw, 32px);
+  line-height: 1;
+  color: #7dd3fc;
+  text-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+}
+
+.gi-home-heat-share span {
+  color: var(--ink-dim);
+  font-size: 11px;
+}
+
+.gi-home-heat-global {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.08);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.gi-home-heat-global:hover,
+.gi-home-heat-global:focus-visible {
+  border-color: rgba(167, 139, 250, 0.85);
+  background: rgba(167, 139, 250, 0.18);
+  outline: none;
+}
+
+.gi-home-heat-top {
+  margin: 16px 0 8px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.gi-home-heat-games {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gi-home-heat-games li {
+  display: grid;
+  grid-template-columns: 22px 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.gi-home-heat-rank {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-dim);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.gi-home-heat-games li:first-child .gi-home-heat-rank {
+  background: linear-gradient(140deg, #fbbf24, #f97316);
+  color: #2a1400;
+}
+
+.gi-home-heat-cover {
+  display: block;
+  width: 76px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #15112a;
+}
+
+.gi-home-heat-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gi-home-heat-cover span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: linear-gradient(135deg, #1e293b, #312e81);
+  color: #c4b5fd;
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+
+.gi-home-heat-game-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gi-home-heat-games b {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.gi-home-heat-note {
+  margin: 12px 0 0;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+}
+
+/* ------------------------------------------------------------------ cta */
+
+.gi-home-cta {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: clamp(26px, 4vw, 46px);
+  padding: clamp(20px, 2.6vw, 32px) clamp(20px, 3vw, 38px);
+  overflow: hidden;
+  border: 1px solid rgba(96, 130, 255, 0.3);
+  border-radius: 22px;
+  background:
+    radial-gradient(52% 170% at 6% 58%, rgba(124, 58, 237, 0.62), transparent 62%),
+    radial-gradient(48% 160% at 44% 24%, rgba(59, 130, 246, 0.5), transparent 66%),
+    radial-gradient(64% 180% at 94% 76%, rgba(56, 189, 248, 0.3), transparent 62%),
+    linear-gradient(100deg, #180f42, #0c1440 46%, #071026);
+  box-shadow:
+    inset 0 1px 0 rgba(160, 190, 255, 0.18),
+    0 30px 80px -50px rgba(56, 120, 255, 0.7);
+}
+
+/* Faint stars inside the band, matching the reference's nebula strip. */
+.gi-home-cta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 22% 26%, rgba(255, 255, 255, 0.6), transparent 60%),
+    radial-gradient(1px 1px at 38% 68%, rgba(190, 210, 255, 0.5), transparent 60%),
+    radial-gradient(1.4px 1.4px at 62% 18%, rgba(255, 255, 255, 0.55), transparent 60%),
+    radial-gradient(1px 1px at 78% 58%, rgba(180, 220, 255, 0.45), transparent 60%),
+    radial-gradient(1.2px 1.2px at 88% 32%, rgba(255, 255, 255, 0.4), transparent 60%);
+  background-size: 260px 160px;
+  pointer-events: none;
+}
+
+.gi-home-cta-orb {
+  position: absolute;
+  right: 8%;
+  width: 340px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, rgba(120, 160, 255, 0.4), rgba(56, 100, 255, 0.16) 46%, transparent 70%);
+  filter: blur(10px);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* The reference puts a crystal in a glowing halo at the left of the band. */
+.gi-home-cta-gem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  flex: none;
+  border: 1px solid rgba(167, 190, 255, 0.5);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 30%, rgba(196, 210, 255, 0.4), transparent 58%),
+    rgba(40, 30, 90, 0.7);
+  color: #e6dcff;
+  box-shadow:
+    0 0 0 6px rgba(120, 100, 255, 0.12),
+    0 0 44px rgba(140, 150, 255, 0.75),
+    0 0 90px rgba(124, 58, 237, 0.4),
+    inset 0 0 18px rgba(190, 200, 255, 0.35);
+}
+
+.gi-home-cta-copy {
+  position: relative;
+  min-width: 0;
+}
+
+.gi-home-cta-copy h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(21px, 2.4vw, 30px);
+  letter-spacing: -0.01em;
+}
+
+.gi-home-cta-copy p {
+  max-width: 62ch;
+  margin: 0;
+  color: rgba(208, 216, 245, 0.72);
+  font-size: 12.5px;
+}
+
+/* Feature points under the intro line — text chips, never buttons. */
+.gi-home-feature-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gi-home-feature-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border: 1px solid rgba(167, 190, 255, 0.32);
+  border-radius: 999px;
+  background: rgba(10, 14, 36, 0.55);
+  color: rgba(224, 231, 255, 0.92);
+  font-size: 12.5px;
+}
+
+.gi-home-feature-list svg {
+  flex: none;
+  color: #a5b4fc;
+}
+
 /* --------------------------------------------------------------- footer */
 
 .gi-footer {
@@ -3085,6 +3451,97 @@ html[lang='en'] .gi-home-card-stats span {
   display: none;
 }
 
+/* Clickable demo hotspots on the planet: real buttons over the hero, labels
+   on hover/focus/selection. Positions are hero-relative percentages. */
+.gi-home-hotspots {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.gi-home-heat-dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+  font: inherit;
+}
+
+.gi-home-heat-dot-core {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background: #7dd3fc;
+  box-shadow:
+    0 0 12px rgba(56, 189, 248, 0.95),
+    0 0 26px rgba(56, 189, 248, 0.5);
+  animation: gi-heat-pulse 2.8s ease-in-out infinite;
+}
+
+@keyframes gi-heat-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+.gi-home-heat-dot-label {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 15px);
+  padding: 3px 9px;
+  border: 1px solid rgba(125, 211, 252, 0.5);
+  border-radius: 999px;
+  background: rgba(6, 10, 24, 0.85);
+  color: #e0f2fe;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%) translateY(2px);
+  transition: opacity 160ms ease, transform 160ms ease;
+  pointer-events: none;
+}
+
+.gi-home-heat-dot:hover .gi-home-heat-dot-label,
+.gi-home-heat-dot:focus-visible .gi-home-heat-dot-label,
+.gi-home-heat-dot.is-on .gi-home-heat-dot-label {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.gi-home-heat-dot.is-on::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(251, 191, 36, 0.8);
+  border-radius: 50%;
+}
+
+.gi-home-heat-dot.is-on .gi-home-heat-dot-core {
+  background: #fbbf24;
+  box-shadow:
+    0 0 0 5px rgba(251, 191, 36, 0.25),
+    0 0 18px rgba(251, 191, 36, 0.9);
+}
+
+.gi-home-heat-dot:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 /* --------------------------------------------------------------- panels */
 
 .gi-home-panels {
@@ -3581,6 +4038,60 @@ html[lang='en'] .gi-home-card-stats span {
     width: 100%;
   }
 
+  /* On small screens the planet is a faded backdrop, so the hotspots become
+     a labelled row in the hero flow instead of dots on the disc. */
+  .gi-home-hotspots {
+    position: relative;
+    inset: auto;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 12px;
+    padding: 16px 0 2px;
+    pointer-events: auto;
+  }
+
+  .gi-home-heat-dot {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    transform: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: 44px;
+    padding: 0 14px 0 12px;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 999px;
+    background: rgba(8, 12, 28, 0.72);
+  }
+
+  .gi-home-heat-dot.is-on {
+    border-color: rgba(251, 191, 36, 0.85);
+  }
+
+  .gi-home-heat-dot.is-on::after {
+    display: none;
+  }
+
+  .gi-home-heat-dot-label {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 12.5px;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .gi-home-cta {
+    flex-wrap: wrap;
+  }
+
   .gi-home-title {
     font-size: clamp(32px, 6vw, 52px);
   }
@@ -3745,6 +4256,25 @@ html[lang='en'] .gi-home-card-stats span {
     margin: 0 auto 10px;
   }
 
+  .gi-home-heat-regions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gi-home-heat-games li {
+    grid-template-columns: 22px 64px minmax(0, 1fr) auto;
+    gap: 9px;
+  }
+
+  .gi-home-heat-cover {
+    width: 64px;
+    height: 32px;
+  }
+
+  .gi-home-cta-gem {
+    width: 48px;
+    height: 48px;
+  }
+
   .gi-home-footer {
     flex-direction: column;
   }
@@ -3762,7 +4292,8 @@ html[lang='en'] .gi-home-card-stats span {
   /* The planet is a still photograph layer: no motion at any setting. */
   .gi-home-globe,
   .gi-home-globe-sphere,
-  .gi-home-globe-atmo {
+  .gi-home-globe-atmo,
+  .gi-home-heat-dot-core {
     animation: none;
   }
 }
