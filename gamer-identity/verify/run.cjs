@@ -557,8 +557,8 @@ async function main() {
     assert.equal(formatDate('2025-11-27', 'en'), '27 Nov 2025');
   });
   check('the dense date is the same day in UTC, and rejects junk', () => {
-    assert.equal(formatDateCompact('2025-11-27T23:30:00Z'), '2025.11.27');
-    assert.equal(formatDateCompact('2026-01-05'), '2026.01.05');
+    assert.equal(formatDateCompact('2025-11-27T23:30:00Z'), '11.27');
+    assert.equal(formatDateCompact('2026-01-05'), '01.05');
     assert.equal(formatDateCompact(null), null);
     assert.equal(formatDateCompact('not-a-date'), null);
   });
@@ -629,7 +629,7 @@ async function main() {
     // live planet is the WebGL equirectangular texture.
     assert.ok(aurora.includes("url('/earth-night-americas.webp')"), 'fallback planet layer lost its asset');
     assert.ok(
-      aurora.includes('clamp(500px, 52vw, 700px)'),
+      aurora.includes('clamp(500px, 52vw, 740px)'),
       'planet size drifted from the reference bleed',
     );
     assert.ok(
@@ -724,10 +724,38 @@ async function main() {
     assert.ok(heat.includes('/earth-night-equirect.webp'), 'globe lost its equirect texture');
     assert.ok(heat.includes('is-fallback'), 'globe lost its no-WebGL chip-row fallback');
     assert.ok(heat.includes('visibilitychange'), 'globe does not stop its RAF when the page hides');
+    assert.ok(heat.includes('webglcontextlost'), 'globe does not degrade when its WebGL context is lost');
+    // Round 6 polish: no black square, no square halo, centre clear of panels.
+    assert.ok(
+      (heat.match(/premultipliedAlpha: false/g) ?? []).length >= 3,
+      'WebGL contexts must composite unpremultiplied (alpha surround stays transparent)',
+    );
+    assert.match(
+      heat,
+      /if \(r2 > 1\.0\) \{[\s\S]{0,200}gl_FragColor = vec4\(0\.0\)/,
+      'shader must output alpha 0 outside the disc',
+    );
+    assert.match(
+      aurora,
+      /\.gi-home-globe-canvas \{[^}]*border-radius: 50%/,
+      'canvas lost its circular clip fallback',
+    );
+    assert.ok(
+      aurora.includes('mask-image: radial-gradient(circle closest-side'),
+      'atmosphere layer lost its circular mask (square halo returns)',
+    );
+    // Selection rotates the region's own geo point onto the disc centre:
+    // the animation target is the region anchor itself, not an offset.
+    assert.ok(heat.includes('REGION_GEO[selection]'), 'selection target no longer comes from the region anchor');
+    assert.ok(heat.includes('toLon: target.lon') && heat.includes('toLat: target.lat'), 'rotation target must be the region lat/lon');
     // The hotspot layer must mirror the globe box so percentages track it.
     assert.ok(
-      (aurora.match(/clamp\(500px, 52vw, 700px\)/g) ?? []).length >= 2,
+      (aurora.match(/clamp\(500px, 52vw, 740px\)/g) ?? []).length >= 2,
       'hotspot layer no longer mirrors the globe geometry',
+    );
+    assert.ok(
+      (aurora.match(/top: -32px/g) ?? []).length >= 2,
+      'globe/hotspot boxes no longer share the raised centre offset',
     );
     // First-screen regression guards: nav scrim and the one-line title rule.
     assert.ok(

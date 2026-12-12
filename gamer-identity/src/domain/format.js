@@ -60,16 +60,16 @@ export function formatPercent(part, total) {
 }
 
 /**
- * Dense date for narrow cards: "2026.11.28". The long, locale-native form is
- * still what the profile and tooltips use; this one only exists because five
- * ranked covers cannot fit "2026年11月28日".
+ * Dense date for narrow cards: "11.28". Five ranked covers in a row cannot
+ * fit the year (it truncated to "2026.11.2…"), so the year lives only in
+ * the hover title / long locale form; the day itself is the same UTC day.
  */
 export function formatDateCompact(iso) {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
   const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getUTCFullYear()}.${pad(date.getUTCMonth() + 1)}.${pad(date.getUTCDate())}`;
+  return `${pad(date.getUTCMonth() + 1)}.${pad(date.getUTCDate())}`;
 }
 
 const DATE_FORMATS = {

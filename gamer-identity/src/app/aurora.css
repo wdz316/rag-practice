@@ -3437,13 +3437,16 @@ html[lang='en'] .gi-home-card-stats span {
 
 .gi-home-art {
   position: absolute;
-  /* The disc top stays below the nav strip (the hero box starts under the
-     nav, so a small positive top clears it) and the disc bleeds right and
-     down behind the panels. The hotspot layer below mirrors this box. */
-  top: 12px;
+  /* The hero box starts at the nav's bottom edge; with the disc's 4% inset
+     the apex only grazes the nav strip's empty gutter beside the tools.
+     Pulling the box up keeps the disc centre clear of the panel tops: a
+     selected region lands on the centre, and its label (centre + ~42px)
+     must not touch the panel edge below. The hotspot layer below mirrors
+     this box exactly. */
+  top: -32px;
   right: -10vw;
   z-index: 1;
-  width: clamp(500px, 52vw, 700px);
+  width: clamp(500px, 52vw, 740px);
   aspect-ratio: 1;
   pointer-events: none;
 }
@@ -3480,10 +3483,14 @@ html[lang='en'] .gi-home-card-stats span {
   position: absolute;
   inset: -4.35%;
   /* A canvas is a replaced element: inset alone leaves it at its intrinsic
-     300x150, so the box size must be stated (108.7% = 100% / 0.92). */
+     300x150, so the box size must be stated (108.7% = 100% / 0.92). The
+     50% radius clips the canvas painting to a circle as a hard fallback:
+     even if a compositor mishandles the transparent surround, the square
+     canvas box can never show its corners. */
   width: 108.7%;
   height: 108.7%;
   display: block;
+  border-radius: 50%;
 }
 
 /* Once WebGL is live the shader owns the disc; the baked static sphere and
@@ -3562,15 +3569,19 @@ html[lang='en'] .gi-home-card-stats span {
   }
 }
 
-/* Outer atmosphere: a wide cyan bloom (40-80px of blur) hugging the limb. */
+/* Outer atmosphere: a wide cyan bloom (40-80px of blur) hugging the limb.
+   The mask fades the layer to nothing before the box edges, in a circle:
+   without it the blur's filter region clips the bloom into a square halo. */
 .gi-home-globe-atmo {
   position: absolute;
-  inset: -7%;
+  inset: -14%;
   border-radius: 50%;
   background:
     radial-gradient(circle at 62% 18%, rgba(56, 189, 248, 0.6), transparent 54%),
     radial-gradient(circle at 30% 62%, rgba(37, 99, 235, 0.38), transparent 60%),
     radial-gradient(circle at 78% 70%, rgba(34, 211, 238, 0.3), transparent 58%);
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 70%, transparent 97%);
+  mask-image: radial-gradient(circle closest-side, #000 70%, transparent 97%);
   filter: blur(48px);
 }
 
@@ -3631,10 +3642,10 @@ html[lang='en'] .gi-home-card-stats span {
    the disc bleeds behind, while the sphere itself stays underneath them. */
 .gi-home-hotspots {
   position: absolute;
-  top: 12px;
+  top: -32px;
   right: -10vw;
   z-index: 3;
-  width: clamp(500px, 52vw, 700px);
+  width: clamp(500px, 52vw, 740px);
   aspect-ratio: 1;
   pointer-events: none;
 }

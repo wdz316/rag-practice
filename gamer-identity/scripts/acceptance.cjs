@@ -162,8 +162,12 @@ async function main() {
     });
     await checkAsync('a ranked game shows when it was last played', async () => {
       if ((await page.locator('.gi-home-rank li').count()) === 0) return;
-      const first = await page.locator('.gi-home-rank li').first().innerText();
-      assert.match(first, /\d{4}/, 'no last-played year in the top row');
+      const first = page.locator('.gi-home-rank li').first();
+      // Visible text is the short month.day form; the full date (with year)
+      // is carried by the hover title so nothing is lost, just shortened.
+      assert.match(await first.innerText(), /\d{2}\.\d{2}/, 'no short last-played date in the top row');
+      const title = await first.locator('small[title]').getAttribute('title');
+      assert.match(title ?? '', /\d{4}/, 'full last-played date missing from the hover title');
     });
     await checkAsync('the language switch stays on the portal route', async () => {
       const en = await page.locator('.gi-home-tools a[hrefLang="en"]').getAttribute('href');

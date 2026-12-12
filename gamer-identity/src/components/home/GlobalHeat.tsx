@@ -94,7 +94,10 @@ export function CardSpotlight({
  *   z = sin(lat0)·sin(lat) + cos(lat0)·cos(lat)·cos(lon−lon0)   (visible ⇔ z > 0)
  *
  * Screen percentages use the disc radius inside the art box (the WebGL
- * disc is 92% of the art box, so 46%). `lon0/lat0` is the view centre and
+ * disc is 92% of the art box, so 46%). Outside the disc the shader outputs
+ * alpha 0 — the canvas surround is fully transparent, never a black
+ * square; the atmosphere glow is CSS (rim + masked atmo layer).
+ * `lon0/lat0` is the view centre and
  * moves with drag, auto-rotation and the click-to-region animation; the
  * default centre (105°, 20°) faces Asia. Region coordinates stay
  * approximate continental anchors on land, deliberately not named cities.
@@ -152,8 +155,9 @@ void main() {
   float r2 = dot(p, p);
   float rim = sqrt(r2);
   if (r2 > 1.0) {
-    float alpha = (1.0 - smoothstep(1.0, 1.087, rim)) * 0.5;
-    gl_FragColor = vec4(vec3(0.30, 0.65, 1.0), alpha);
+    // Outside the disc the canvas is fully transparent — no square halo.
+    // The atmosphere lives in the CSS rim/atmo layers, clipped circularly.
+    gl_FragColor = vec4(0.0);
     return;
   }
   float sx = p.x;
@@ -179,7 +183,9 @@ void main() {
   col *= 0.72 + 0.28 * sz;
   float fres = pow(1.0 - sz, 2.2);
   col += vec3(0.30, 0.68, 1.0) * fres * 0.38;
-  gl_FragColor = vec4(col, 1.0);
+  // One pixel of alpha antialiasing at the limb; still exactly 0 outside.
+  float aa = 1.0 - smoothstep(0.99, 1.0, rim);
+  gl_FragColor = vec4(col, aa);
 }
 `;
 
@@ -259,10 +265,13 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
 
     let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null;
     try {
+      // alpha + unpremultiplied: the drawing buffer composites as-is, so
+      // the transparent surround stays transparent instead of painting a
+      // black square around the disc.
       gl =
-        (canvas.getContext('webgl2', { alpha: true, antialias: true }) as WebGL2RenderingContext | null) ??
-        (canvas.getContext('webgl', { alpha: true, antialias: true }) as WebGLRenderingContext | null) ??
-        (canvas.getContext('experimental-webgl', { alpha: true, antialias: true }) as WebGLRenderingContext | null);
+        (canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: true }) as WebGL2RenderingContext | null) ??
+        (canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: true }) as WebGLRenderingContext | null) ??
+        (canvas.getContext('experimental-webgl', { alpha: true, premultipliedAlpha: false, antialias: true }) as WebGLRenderingContext | null);
     } catch {
       gl = null;
     }
@@ -372,6 +381,15 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
     };
     const onVisibility = () => (document.hidden ? stop() : start());
     document.addEventListener('visibilitychange', onVisibility);
+    // A lost WebGL context (GPU reset, too many live contexts) would leave
+    // a cleared, empty disc. Degrade to the static fallback instead:
+    // stop drawing and let the baked sphere + chip row take over.
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      stop();
+      setMode('fallback');
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
     const observer = new IntersectionObserver(
       (entries) => {
         inView = entries[0]?.isIntersecting ?? true;
@@ -416,6 +434,7 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
     return () => {
       stop();
       document.removeEventListener('visibilitychange', onVisibility);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       observer.disconnect();
       resizeObserver.disconnect();
     };
