@@ -117,7 +117,12 @@ hours split across arcs as a glowing ring. The split replaces the reference's in
 player distribution", and the chart replaces a per-year playtime series Steam
 does not provide. Below the panels, five clickable hotspots on the hero planet
 switch a demo-only regional heat panel (`src/data/demo-global.js`, amber
-"Demo data" tag — never on the profile pages, never mixed into real figures);
+"Demo data" tag — never on the profile pages, never mixed into real figures).
+The hotspots sit at orthographic projections of approximate continental
+anchors, fitted to the baked disc (centre, counter-rotation roll and radius
+are constants in `src/components/home/GlobalHeat.tsx`); North/South America
+land on their continents, while Europe rides the limb and Asia/Oceania —
+far-side points on an Americas-centred disc — necessarily project inside it.
 a closing section then introduces the core features in words, with no button.
 
 The hero planet is **NASA Earth Observatory, Black Marble: Americas** (Suomi

@@ -4,7 +4,7 @@ import { DEMO_GLOBAL } from '@/data/demo-global';
 import { fill, formatDate, formatDateCompact, formatNumber, formatPlaytime } from '@/domain/format';
 import { buildPageData, homePath, profilePath } from '@/lib/page-data';
 import type { Locale } from '@/types/player';
-import { HeatHotspots, HeatPanel } from './home/GlobalHeat';
+import { CardSpotlight, HeatHotspots, HeatPanel } from './home/GlobalHeat';
 import { PlanetMark } from './home/PlanetMark';
 
 type SearchParams = Promise<{ player?: string }>;
@@ -213,7 +213,7 @@ export async function HomeView({
             </h1>
             <p className="gi-home-sub">{copy.homeSubtitle}</p>
 
-            <article className="gi-home-card">
+            <CardSpotlight className="gi-home-card">
               <PlayerAvatar
                 name={player.personaName}
                 avatarUrl={player.avatarUrl}
@@ -246,7 +246,7 @@ export async function HomeView({
                 <b>{identityCopy.name}</b>
                 <p>{identityCopy.tagline}</p>
               </div>
-            </article>
+            </CardSpotlight>
 
             <a className="gi-home-hero-cta" href={profileHref}>
               <Icon name="rocket" size={18} />

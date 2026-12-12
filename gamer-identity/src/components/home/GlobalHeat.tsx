@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/Icon';
 
 export type HeatGame = { name: string; share: number; coverUrl: string | null };
@@ -51,17 +51,86 @@ function useHeatSelection() {
 }
 
 /**
- * Hotspot positions are percentages of the hero box, tuned to where the
- * bleeding planet's disc sits at reference width; the baked disc is a demo
- * globe, so the markers track the visible limb rather than exact geography.
+ * Player-card cursor spotlight: tracks --mx/--my on the card while the
+ * pointer moves over it; the glow itself is pure CSS and only paints on
+ * hover-capable devices (see .gi-home-card in aurora.css). Touch never
+ * fires pointermove at the card, so phones simply never see it.
  */
-const SPOTS: Record<string, { x: number; y: number }> = {
-  'north-america': { x: 59, y: 66 },
-  europe: { x: 87, y: 39 },
-  asia: { x: 47, y: 47 },
-  'south-america': { x: 75, y: 80 },
-  oceania: { x: 94, y: 74 },
+export function CardSpotlight({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement | null>(null);
+  return (
+    <article
+      ref={ref}
+      className={className}
+      onPointerMove={(event) => {
+        const el = ref.current;
+        if (!el || event.pointerType !== 'mouse') return;
+        const rect = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${(((event.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+        el.style.setProperty('--my', `${(((event.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`);
+      }}
+    >
+      {children}
+    </article>
+  );
+}
+
+/**
+ * Orthographic projection of the demo regions onto the baked night-Earth
+ * disc, in percentages of the sphere container (never pixels), so the dots
+ * track the globe through every resize:
+ *
+ *   x = R·cos(lat)·sin(lon−lon0)
+ *   y = −R·(cos(lat0)·sin(lat) − sin(lat0)·cos(lat)·cos(lon−lon0))
+ *
+ * The constants are fitted to the baked `earth-night-americas.webp` itself,
+ * landmark by landmark (US/Mexico/South-America lights). That file is a
+ * counter-rotated derivative (see README), so the projected point is also
+ * rolled around the disc centre by GLOBE_ROLL_DEG to match its baked tilt.
+ * R is smaller than the disc radius (49.4%) so all five dots stay inside
+ * the first-screen band of the bleeding disc; the fit therefore places the
+ * two front-facing regions (North/South America) on their landmasses at a
+ * slightly compressed scale. Europe sits on the limb and Asia/Oceania are
+ * on the far side of an Americas-centred disc (angular distances ≈138° /
+ * ≈143° from the disc centre) — no orthographic centre can show all five
+ * regions at once, so those two dots necessarily land inside the disc
+ * rather than on their home continents. Region coordinates are approximate
+ * continental anchors, deliberately not named cities.
+ */
+export const GLOBE_LAT0 = 10.5;
+export const GLOBE_LON0 = -81.5;
+export const GLOBE_ROLL_DEG = -23;
+export const GLOBE_RADIUS_PCT = 40;
+
+const REGION_GEO: Record<string, { lat: number; lon: number }> = {
+  'north-america': { lat: 39, lon: -98 },
+  europe: { lat: 50, lon: 10 },
+  asia: { lat: 31, lon: 105 },
+  'south-america': { lat: -15, lon: -60 },
+  oceania: { lat: -25, lon: 134 },
 };
+
+export function projectRegion(lat: number, lon: number): { x: number; y: number } {
+  const toRad = Math.PI / 180;
+  const phi = lat * toRad;
+  const phi0 = GLOBE_LAT0 * toRad;
+  const dLon = (lon - GLOBE_LON0) * toRad;
+  const x = Math.cos(phi) * Math.sin(dLon);
+  const y = -(Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(dLon));
+  const roll = GLOBE_ROLL_DEG * toRad;
+  const xr = x * Math.cos(roll) - y * Math.sin(roll);
+  const yr = x * Math.sin(roll) + y * Math.cos(roll);
+  return {
+    x: 50 + GLOBE_RADIUS_PCT * xr,
+    y: 50 + GLOBE_RADIUS_PCT * yr,
+  };
+}
 
 export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
   const selection = useHeatSelection();
@@ -77,7 +146,8 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
   return (
     <div className="gi-home-hotspots">
       {regions.map((region) => {
-        const spot = SPOTS[region.id] ?? { x: 50, y: 50 };
+        const geo = REGION_GEO[region.id];
+        const spot = geo ? projectRegion(geo.lat, geo.lon) : { x: 50, y: 50 };
         const isOn = selection === region.id;
         return (
           <button
