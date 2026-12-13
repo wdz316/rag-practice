@@ -257,7 +257,7 @@ export async function HomeView({
 
           {/* The WebGL globe + its hotspot buttons (HeatHotspots renders both
               layers; on small screens the buttons become the chip row). */}
-          <HeatHotspots regions={heatRegions} />
+          <HeatHotspots regions={heatRegions} hint={copy.homeGlobeHint} />
         </section>
 
         <section className="gi-home-panels" id="panels" aria-label={copy.homePanelsLabel}>

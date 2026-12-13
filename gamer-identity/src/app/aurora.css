@@ -3448,7 +3448,57 @@ html[lang='en'] .gi-home-card-stats span {
   z-index: 1;
   width: clamp(500px, 52vw, 740px);
   aspect-ratio: 1;
+  /* Free-spin surface: grabs anywhere on the disc box, on every viewport.
+     touch-action stays scoped to this box alone, so page scrolling from
+     anywhere else is untouched. On small screens the copy and panels sit
+     above this layer, so drags there still reach them first. */
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gi-home-art.is-dragging {
+  cursor: grabbing;
+}
+
+.gi-home-art:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.9);
+  outline-offset: 6px;
+  border-radius: 50%;
+}
+
+/* Drag affordance under the disc centre: shown while the globe is hovered,
+   focused or being dragged; always shown where there is no hover. */
+.gi-home-hint {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(4, 8, 18, 0.55);
+  color: rgba(224, 242, 254, 0.88);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.gi-home-art:hover .gi-home-hint,
+.gi-home-art:focus-within .gi-home-hint,
+.gi-home-art.is-dragging .gi-home-hint {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .gi-home-hint {
+    opacity: 1;
+  }
 }
 
 /* Sparse stars immediately behind the planet — low density, no grid. */
@@ -3501,16 +3551,6 @@ html[lang='en'] .gi-home-card-stats span {
 }
 
 @media (min-width: 1081px) {
-  .gi-home-art {
-    pointer-events: auto;
-    touch-action: pan-y;
-    cursor: grab;
-  }
-
-  .gi-home-art.is-dragging {
-    cursor: grabbing;
-  }
-
   /* Far-side hotspots are not rendered (and leave the tab order with it). */
   .gi-home-heat-dot.is-far {
     display: none;
@@ -4227,6 +4267,14 @@ html[lang='en'] .gi-home-card-stats span {
     z-index: 0;
   }
 
+  /* No hover on small screens: the drag hint sits at the foot of the disc
+     and stays visible. */
+  .gi-home-hint {
+    top: auto;
+    bottom: 5%;
+    opacity: 1;
+  }
+
   /* Behind body copy the hard 1px rim reads as a stray line — soften it. */
   .gi-home-globe-rim {
     border-color: rgba(150, 225, 255, 0.38);
@@ -4516,5 +4564,9 @@ html[lang='en'] .gi-home-card-stats span {
   .gi-home-globe-atmo,
   .gi-home-heat-dot-core {
     animation: none;
+  }
+
+  .gi-home-hint {
+    transition: none;
   }
 }

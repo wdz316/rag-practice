@@ -204,6 +204,7 @@ export const cyberNeon = {
     homeHeatGlobal: 'Global',
     homeHeatShareLabel: 'player share',
     homeHeatTopGames: 'Top games',
+    homeGlobeHint: 'Drag to rotate · tap a region for data',
     homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble.',
     homeMetaTitle: 'GI — Gaming Identity',
     homeMetaDescription:

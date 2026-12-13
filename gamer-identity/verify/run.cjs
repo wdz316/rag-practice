@@ -725,6 +725,22 @@ async function main() {
     assert.ok(heat.includes('is-fallback'), 'globe lost its no-WebGL chip-row fallback');
     assert.ok(heat.includes('visibilitychange'), 'globe does not stop its RAF when the page hides');
     assert.ok(heat.includes('webglcontextlost'), 'globe does not degrade when its WebGL context is lost');
+    // Round 7 free-spin: no self-rotation drift, inertia glide from the
+    // release velocity, ±85° vertical clamp, keyboard steps, drag hint.
+    assert.ok(!heat.includes('spinning'), 'auto-rotation drift is back');
+    assert.ok(heat.includes('*= 0.94'), 'inertia decay (0.94/frame) is gone');
+    assert.ok(heat.includes('Math.abs(velocity.current.lon) < 2'), 'inertia stop threshold is gone');
+    assert.ok(heat.includes('Math.max(-85, Math.min(85, lat))'), 'vertical clamp must stop at ±85°');
+    assert.ok(!heat.includes('Math.min(70'), 'old ±70° vertical clamp is back');
+    assert.ok(heat.includes('tabIndex='), 'globe lost keyboard focusability');
+    assert.ok(
+      heat.includes("case 'ArrowRight':") && heat.includes("case 'Home':"),
+      'globe keyboard controls (arrows/Home) are gone',
+    );
+    assert.ok(heat.includes('gi-home-hint'), 'drag hint is gone');
+    assert.match(aurora, /\.gi-home-art \{[^}]*touch-action: none/, 'globe lost touch-action: none');
+    assert.match(aurora, /\.gi-home-art \{[^}]*cursor: grab/, 'globe lost its grab cursor');
+    assert.ok(aurora.includes('.gi-home-art:focus-visible'), 'globe lost its visible focus ring');
     // Round 6 polish: no black square, no square halo, centre clear of panels.
     assert.ok(
       (heat.match(/premultipliedAlpha: false/g) ?? []).length >= 3,
@@ -768,6 +784,7 @@ async function main() {
       const { copy } = getTheme('cyber-neon', locale);
       assert.ok(copy.homeHeatDemo.trim().length > 0, `${locale} missing demo label copy`);
       assert.ok(copy.homeHeatNote.trim().length > 0, `${locale} missing demo note copy`);
+      assert.ok(copy.homeGlobeHint.trim().length > 0, `${locale} missing globe drag hint copy`);
     }
     // Portal-only: the demo module and its data may be referenced from the
     // portal and its own files, nowhere else in src.

@@ -98,8 +98,10 @@ export function CardSpotlight({
  * alpha 0 — the canvas surround is fully transparent, never a black
  * square; the atmosphere glow is CSS (rim + masked atmo layer).
  * `lon0/lat0` is the view centre and
- * moves with drag, auto-rotation and the click-to-region animation; the
- * default centre (105°, 20°) faces Asia. Region coordinates stay
+ * moves only with free drag (plus its inertia glide), keyboard steps and
+ * the click-to-region animation — it never drifts back on its own, so any
+ * orientation the user leaves the globe at is where it stays. The default
+ * centre (105°, 20°) faces Asia. Region coordinates stay
  * approximate continental anchors on land, deliberately not named cities.
  */
 export const GLOBE_LAT0 = 20;
@@ -193,9 +195,20 @@ function wrapLon(lon: number) {
   return ((((lon + 540) % 360) + 360) % 360) - 180;
 }
 
+/** Vertical travel stops 5° short of the poles so the disc never flips. */
+function clampLat(lat: number) {
+  return Math.max(-85, Math.min(85, lat));
+}
+
 type GlobeMode = 'pending' | 'live' | 'fallback';
 
-export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
+export function HeatHotspots({
+  regions,
+  hint = '拖动旋转 · 点地区查看数据',
+}: {
+  regions: HeatRegion[];
+  hint?: string;
+}) {
   const selection = useHeatSelection();
   const [mode, setMode] = useState<GlobeMode>('pending');
   const artRef = useRef<HTMLDivElement | null>(null);
@@ -203,18 +216,31 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
   const dotRefs = useRef(new Map<string, HTMLButtonElement>());
   const orientation = useRef({ lon: GLOBE_LON0, lat: GLOBE_LAT0 });
   const animation = useRef<{ fromLon: number; fromLat: number; toLon: number; toLat: number; start: number } | null>(null);
-  const drag = useRef<{ id: number; x: number; y: number; lon: number; lat: number } | null>(null);
-  const hoverRef = useRef(false);
-  const selectionRef = useRef(selection);
+  const drag = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    startLon: number;
+    startLat: number;
+    moved: boolean;
+    samples: { t: number; lon: number; lat: number }[];
+  } | null>(null);
+  // Inertia glide after a flick release, in degrees per second. Zero at
+  // rest; the globe holds whatever orientation it was left at.
+  const velocity = useRef({ lon: 0, lat: 0 });
+  // Set by the WebGL effect: schedules one RAF frame on demand. Null in
+  // fallback mode, where the globe is a static disc.
+  const wakeRef = useRef<(() => void) | null>(null);
   const prevSelection = useRef(selection);
   const reducedMotion = useRef(false);
-  // Auto-rotation starts after a drag ends (and pauses on hover/focus or
-  // while a region is selected). Before any drag the globe rests facing
-  // Asia, so the hotspots are stable click targets from first paint.
-  const spinning = useRef(false);
 
   const positionDots = () => {
     const { lon, lat } = orientation.current;
+    const artEl = artRef.current;
+    if (artEl) {
+      artEl.dataset.lon = lon.toFixed(2);
+      artEl.dataset.lat = lat.toFixed(2);
+    }
     for (const region of regions) {
       const el = dotRefs.current.get(region.id);
       const geo = REGION_GEO[region.id];
@@ -226,18 +252,13 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
     }
   };
 
-  useEffect(() => {
-    selectionRef.current = selection;
-    if (selection === prevSelection.current) return;
-    prevSelection.current = selection;
-    const target =
-      selection === GLOBAL
-        ? { lon: GLOBE_LON0, lat: GLOBE_LAT0 }
-        : REGION_GEO[selection];
-    if (!target) return;
+  const startAnimation = (target: { lon: number; lat: number }) => {
+    velocity.current = { lon: 0, lat: 0 };
     if (reducedMotion.current) {
-      orientation.current = { lon: target.lon, lat: target.lat };
+      orientation.current = { lon: wrapLon(target.lon), lat: clampLat(target.lat) };
       animation.current = null;
+      positionDots();
+      wakeRef.current?.();
       return;
     }
     animation.current = {
@@ -247,6 +268,22 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
       toLat: target.lat,
       start: performance.now(),
     };
+    wakeRef.current?.();
+  };
+
+  useEffect(() => {
+    if (selection === prevSelection.current) return;
+    prevSelection.current = selection;
+    const target =
+      selection === GLOBAL
+        ? { lon: GLOBE_LON0, lat: GLOBE_LAT0 }
+        : REGION_GEO[selection];
+    if (!target) return;
+    // Turning to a region animates once, then unlocks: the user can drag
+    // away freely afterwards and the panel keeps the selection.
+    startAnimation(target);
+    // startAnimation reads only refs; the selection change is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection]);
 
   useEffect(() => {
@@ -315,19 +352,6 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
     ctx.enable(ctx.BLEND);
     ctx.blendFunc(ctx.SRC_ALPHA, ctx.ONE_MINUS_SRC_ALPHA);
 
-    const resize = () => {
-      const cssSize = Math.min(900, canvas.clientWidth || 1);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.round(cssSize * dpr);
-      const h = Math.round((Math.min(900, canvas.clientHeight || cssSize) * dpr));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      ctx.viewport(0, 0, canvas.width, canvas.height);
-    };
-    resize();
-
     let rafId: number | null = null;
     let lastTime = 0;
     let inView = true;
@@ -342,8 +366,19 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
       ctx.drawArrays(ctx.TRIANGLE_STRIP, 0, 4);
     };
 
+    // The RAF loop runs only while something is moving — a drag, an
+    // inertia glide or a click-to-region animation. At rest the last
+    // drawn frame simply stays on screen; nothing pulls the view centre
+    // back toward a resting orientation. wake() (published on wakeRef)
+    // schedules a single frame on demand for steps and jumps.
+    const isMoving = () =>
+      animation.current !== null ||
+      drag.current !== null ||
+      velocity.current.lon !== 0 ||
+      velocity.current.lat !== 0;
+
     const frame = (now: number) => {
-      rafId = requestAnimationFrame(frame);
+      rafId = null;
       const dt = lastTime ? Math.min(now - lastTime, 100) : 16;
       lastTime = now;
       const anim = animation.current;
@@ -357,29 +392,55 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
         };
         if (t >= 1) animation.current = null;
       } else if (
-        spinning.current &&
         !drag.current &&
-        !hoverRef.current &&
-        selectionRef.current === GLOBAL &&
-        !reducedMotion.current
+        !reducedMotion.current &&
+        (velocity.current.lon !== 0 || velocity.current.lat !== 0)
       ) {
-        orientation.current.lon = wrapLon(orientation.current.lon + (dt / 1000) * 2.2);
+        const dtSec = dt / 1000;
+        orientation.current.lon = wrapLon(orientation.current.lon + velocity.current.lon * dtSec);
+        const nextLat = orientation.current.lat + velocity.current.lat * dtSec;
+        const clampedLat = clampLat(nextLat);
+        orientation.current.lat = clampedLat;
+        if (clampedLat !== nextLat) velocity.current.lat = 0;
+        velocity.current.lon *= 0.94;
+        velocity.current.lat *= 0.94;
+        if (Math.abs(velocity.current.lon) < 2) velocity.current.lon = 0;
+        if (Math.abs(velocity.current.lat) < 2) velocity.current.lat = 0;
       }
       if (texReady) draw();
       positionDots();
+      if (isMoving() && !document.hidden && inView) {
+        rafId = requestAnimationFrame(frame);
+      }
     };
 
-    const start = () => {
-      if (rafId === null && !document.hidden && inView) {
+    const wake = () => {
+      if (rafId === null && texReady && !document.hidden && inView) {
         lastTime = 0;
         rafId = requestAnimationFrame(frame);
       }
     };
+    wakeRef.current = wake;
     const stop = () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = null;
+      lastTime = 0;
     };
-    const onVisibility = () => (document.hidden ? stop() : start());
+    const onVisibility = () => (document.hidden ? stop() : wake());
+
+    const resize = () => {
+      const cssSize = Math.min(900, canvas.clientWidth || 1);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(cssSize * dpr);
+      const h = Math.round((Math.min(900, canvas.clientHeight || cssSize) * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.viewport(0, 0, canvas.width, canvas.height);
+      wake();
+    };
+    resize();
     document.addEventListener('visibilitychange', onVisibility);
     // A lost WebGL context (GPU reset, too many live contexts) would leave
     // a cleared, empty disc. Degrade to the static fallback instead:
@@ -393,7 +454,7 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
     const observer = new IntersectionObserver(
       (entries) => {
         inView = entries[0]?.isIntersecting ?? true;
-        if (inView) start();
+        if (inView) wake();
         else stop();
       },
       { threshold: 0 },
@@ -426,13 +487,14 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
       ctx.uniform1i(uTex, 0);
       texReady = true;
       setMode('live');
-      start();
+      wake();
     };
     img.onerror = () => setMode('fallback');
     img.src = '/earth-night-equirect.webp';
 
     return () => {
       stop();
+      if (wakeRef.current === wake) wakeRef.current = null;
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       observer.disconnect();
@@ -444,36 +506,108 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (mode !== 'live' || event.button !== 0) return;
+    // A press that starts on a region dot belongs to the dot's own click
+    // logic, never to a globe drag.
+    if ((event.target as HTMLElement).closest('.gi-home-heat-dot')) return;
     animation.current = null;
+    velocity.current = { lon: 0, lat: 0 };
     drag.current = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      lon: orientation.current.lon,
-      lat: orientation.current.lat,
+      startLon: orientation.current.lon,
+      startLat: orientation.current.lat,
+      moved: false,
+      samples: [
+        { t: performance.now(), lon: orientation.current.lon, lat: orientation.current.lat },
+      ],
     };
     event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.classList.add('is-dragging');
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const current = drag.current;
     if (!current || current.id !== event.pointerId) return;
+    const dx = event.clientX - current.x;
+    const dy = event.clientY - current.y;
+    // Under 4px of travel this is a click, not a drag: the view does not
+    // move and no inertia is earned.
+    if (!current.moved) {
+      if (Math.hypot(dx, dy) < 4) return;
+      current.moved = true;
+      event.currentTarget.classList.add('is-dragging');
+    }
+    // One disc diameter of travel turns the view ~180°, linear — the
+    // surface stays glued to the pointer with no easing curve.
     const rect = event.currentTarget.getBoundingClientRect();
     const degPerPx = 180 / (rect.width * 0.92);
-    const lat = Math.max(-70, Math.min(70, current.lat + (event.clientY - current.y) * degPerPx));
-    orientation.current = {
-      lon: wrapLon(current.lon - (event.clientX - current.x) * degPerPx),
-      lat,
-    };
+    const lon = wrapLon(current.startLon - dx * degPerPx);
+    const lat = clampLat(current.startLat + dy * degPerPx);
+    orientation.current = { lon, lat };
+    const now = performance.now();
+    current.samples.push({ t: now, lon, lat });
+    while (current.samples.length > 2 && now - current.samples[0].t > 100) {
+      current.samples.shift();
+    }
+    wakeRef.current?.();
   };
 
-  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (drag.current?.id === event.pointerId) {
-      drag.current = null;
-      spinning.current = true;
-    }
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>, applyInertia: boolean) => {
+    const current = drag.current;
     event.currentTarget.classList.remove('is-dragging');
+    if (!current || current.id !== event.pointerId) return;
+    drag.current = null;
+    velocity.current = { lon: 0, lat: 0 };
+    if (!applyInertia || !current.moved || reducedMotion.current) return;
+    // Glide on from the average angular velocity over the last 100ms.
+    // A pointer held still before release (last sample long past) earns
+    // no glide, so the globe stops exactly where it was let go.
+    const now = performance.now();
+    const samples = current.samples.filter((sample) => now - sample.t <= 100);
+    if (samples.length < 2) return;
+    const first = samples[0];
+    const last = samples[samples.length - 1];
+    const dtSec = (last.t - first.t) / 1000;
+    if (dtSec < 0.03 || now - last.t > 80) return;
+    const clampVelocity = (value: number) => Math.max(-900, Math.min(900, value));
+    velocity.current = {
+      lon: clampVelocity(wrapLon(last.lon - first.lon) / dtSec),
+      lat: clampVelocity((last.lat - first.lat) / dtSec),
+    };
+    wakeRef.current?.();
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (mode !== 'live') return;
+    const step = event.shiftKey ? 15 : 5;
+    let lon = orientation.current.lon;
+    let lat = orientation.current.lat;
+    switch (event.key) {
+      case 'ArrowRight':
+        lon -= step;
+        break;
+      case 'ArrowLeft':
+        lon += step;
+        break;
+      case 'ArrowDown':
+        lat = clampLat(lat + step);
+        break;
+      case 'ArrowUp':
+        lat = clampLat(lat - step);
+        break;
+      case 'Home':
+        event.preventDefault();
+        startAnimation({ lon: GLOBE_LON0, lat: GLOBE_LAT0 });
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+    animation.current = null;
+    velocity.current = { lon: 0, lat: 0 };
+    orientation.current = { lon: wrapLon(lon), lat };
+    positionDots();
+    wakeRef.current?.();
   };
 
   positionDots();
@@ -483,25 +617,25 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
       <div
         ref={artRef}
         className={`gi-home-art${mode === 'live' ? ' is-live' : ''}`}
-        aria-hidden="true"
+        tabIndex={mode === 'live' ? 0 : -1}
+        aria-label={hint}
+        title={mode === 'live' ? hint : undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onPointerEnter={() => {
-          hoverRef.current = true;
-        }}
-        onPointerLeave={() => {
-          hoverRef.current = false;
-        }}
+        onPointerUp={(event) => endDrag(event, true)}
+        onPointerCancel={(event) => endDrag(event, false)}
+        onKeyDown={onKeyDown}
       >
         <div className="gi-home-globe">
           <div className="gi-home-globe-atmo" />
           <div className="gi-home-globe-sphere" />
-          <canvas ref={canvasRef} className="gi-home-globe-canvas" />
+          <canvas ref={canvasRef} className="gi-home-globe-canvas" aria-hidden="true" />
           <div className="gi-home-globe-shade" />
           <div className="gi-home-globe-rim" />
         </div>
+        <span className="gi-home-hint" aria-hidden="true">
+          {hint}
+        </span>
         <span className="gi-home-orbit gi-home-orbit--a" />
         <span className="gi-home-orbit gi-home-orbit--b" />
       </div>
@@ -525,18 +659,6 @@ export function HeatHotspots({ regions }: { regions: HeatRegion[] }) {
               aria-label={region.name}
               aria-pressed={isOn}
               onClick={() => toggleSelected(region.id)}
-              onPointerEnter={() => {
-                hoverRef.current = true;
-              }}
-              onPointerLeave={() => {
-                hoverRef.current = false;
-              }}
-              onFocus={() => {
-                hoverRef.current = true;
-              }}
-              onBlur={() => {
-                hoverRef.current = false;
-              }}
             >
               <span className="gi-home-heat-dot-core" aria-hidden="true" />
               <span className="gi-home-heat-dot-label" aria-hidden="true">
