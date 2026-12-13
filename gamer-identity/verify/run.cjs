@@ -587,17 +587,23 @@ async function main() {
     assert.match(read('src/app/(zh)/zh/player/page.tsx'), /ProfileView/);
     const home = read('src/components/HomeView.tsx');
     assert.equal(
-      (home.match(/gi-home-hero-cta/g) ?? []).length,
+      (home.match(/gi-m7-cta/g) ?? []).length,
       1,
-      'the portal must keep exactly one entry point',
+      'the M7 portal must keep exactly one entry point (first-screen CTA)',
     );
     assert.ok(!/log in|sign in|登录/i.test(home), 'the portal has a second login entry');
   });
-  check('the portal has exactly one graphite entry CTA, the feature band and the real night-Earth asset', () => {
+  check('the M7 portal has exactly one entry CTA, three sections, and GlobalHeat styles retained', () => {
     const home = read('src/components/HomeView.tsx');
-    // Design decision: only the hero pill under the player card is an entry
-    // point. The bottom section stays as a feature introduction, but it must
-    // carry no button. No nav button, no card arrow competing with the pill.
+    // M7 design decision: the first-screen CTA is the page's only conversion
+    // entry. Screens two and three carry no button or link-style CTA. No nav
+    // button, no card arrow competing with it. GlobalHeat (globe/heat demo)
+    // is preserved as a file but the portal no longer imports it.
+    assert.equal(
+      (home.match(/gi-m7-cta/g) ?? []).length,
+      1,
+      'the M7 portal must keep exactly one entry CTA',
+    );
     assert.equal(
       (home.match(/gi-home-nav-cta/g) ?? []).length,
       0,
@@ -605,10 +611,13 @@ async function main() {
     );
     assert.ok(!home.includes('gi-home-card-arrow'), 'the player card arrow came back');
     assert.ok(!home.includes('gi-home-cta-btn'), 'the feature section grew its button back');
-    assert.ok(/"gi-home-cta"/.test(home), 'the feature introduction section is gone');
-    assert.ok(home.includes('gi-home-feature-list'), 'the feature points are gone');
-    assert.ok(home.includes('gi-home-demo-pill'), 'the heat card lost its demo pill');
-    assert.ok(home.includes('gi-home-bars'), 'the arc composition bars are gone');
+    assert.ok(/"gi-m7-s2"/.test(home), 'the M7 data section (screen 2) is gone');
+    assert.ok(/"gi-m7-s3"/.test(home), 'the M7 capabilities/vision section (screen 3) is gone');
+    assert.ok(home.includes('homeDemoData'), 'the portal lost its labelled demo-data module');
+    assert.ok(home.includes('gi-m7-card-demo'), 'the example cards lost their demo tag');
+    assert.ok(!home.includes('HeatHotspots') && !home.includes('HeatHud'),
+      'GlobalHeat must stay unreferenced by the M7 portal until its fate is decided');
+    assert.ok(fs.existsSync(path.join(ROOT, 'src/components/home/GlobalHeat.tsx')), 'GlobalHeat.tsx was deleted');
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);
       assert.ok(
@@ -620,8 +629,8 @@ async function main() {
         !('homeCtaButton' in copy) && !('homeNavCta' in copy),
         `${locale} still carries copy for a removed entry point`,
       );
-      for (const key of ['homeCtaTitle', 'homeCtaBody', 'homeFeature1', 'homeFeature2', 'homeFeature3']) {
-        assert.ok(copy[key] && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
+      for (const key of ['m7Cta', 'm7TitleHi', 'm7GateB', 'm7GateOk', 'm7Vision1', 'm7FootLeft']) {
+        assert.ok(copy[key] && copy[key].trim().length > 0, `${locale} missing M7 ${key} copy`);
       }
     }
     const aurora = read('src/app/aurora.css');
@@ -665,7 +674,9 @@ async function main() {
       }
     }
     const home = read('src/components/HomeView.tsx');
-    assert.ok(home.includes('HeatHotspots') && home.includes('HeatHud'), 'portal lost the heat module');
+    // M7: GlobalHeat is preserved in full but has no portal entry until the
+    // owner decides its fate; HomeView must not import it again by accident.
+    assert.ok(!home.includes('HeatHotspots') && !home.includes('HeatHud'), 'M7 portal still references the parked GlobalHeat module');
     const heat = read('src/components/home/GlobalHeat.tsx');
     assert.ok(heat.includes('gi-home-demo-pill'), 'HUD card lost its demo label');
     const aurora = read('src/app/aurora.css');
@@ -773,15 +784,18 @@ async function main() {
       (aurora.match(/top: -64px/g) ?? []).length >= 2,
       'globe/hotspot boxes no longer share the raised centre offset',
     );
-    // First-screen regression guards: nav scrim and the big-number scale.
-    assert.ok(
-      aurora.includes('linear-gradient(180deg, rgba(8, 9, 10, 0.9), transparent)'),
-      'nav scrim gradient is gone',
+    // M7 first-screen regression guards: hero anchor and the H1 scale.
+    // (The old graphite nav-scrim/big-number guards died with that layout;
+    // their CSS is retained below for the parked GlobalHeat, unreferenced.)
+    assert.match(
+      aurora,
+      /\.gi-m7-hero \{[^}]*bottom: 78px/,
+      'M7 hero lost its left-bottom anchor',
     );
     assert.match(
       aurora,
-      /\.gi-home-big \{[^}]*font-size: clamp\(60px, 6\.7vw, 96px\)/,
-      'hero big number lost its graphite scale',
+      /\.gi-m7-title \{[^}]*font-size: 44px/,
+      'M7 H1 lost its 44px scale',
     );
     assert.ok(aurora.includes('font-variant-numeric: tabular-nums'), 'portal numbers lost tabular figures');
     for (const locale of LOCALES) {
@@ -790,13 +804,13 @@ async function main() {
       assert.ok(copy.homeHeatNote.trim().length > 0, `${locale} missing demo note copy`);
       assert.ok(copy.homeGlobeHint.trim().length > 0, `${locale} missing globe drag hint copy`);
     }
-    // Round 8 graphite HUD: first-screen anchors (hero height, floating
-    // HUD, bottom card row in-flow at the foot) and the colour ban. The
-    // ban scopes to portal (.gi-home*) rules plus the two portal
-    // components; the player poster keeps its own theme elsewhere.
-    assert.match(aurora, /\.gi-home-hero \{[^}]*min-height:/, 'hero lost its first-screen height anchor');
-    assert.match(aurora, /\.gi-home-cardrow \{[^}]*position: absolute/, 'bottom cards left the first screen');
-    assert.match(aurora, /\.gi-home-hud \{[^}]*position: absolute/, 'HUD card is no longer floating over the globe');
+    // M7 first-screen anchors (100vh stage, floating frame) and the colour
+    // ban. The ban scopes to the retained (.gi-home*) globe rules, the new
+    // .gi-m7* rules and the portal components; the player poster keeps its
+    // own theme elsewhere. M7 may use only the moss-green palette.
+    assert.match(aurora, /\.gi-m7-s1 \{[^}]*height: 100vh/, 'M7 first screen lost its 100vh anchor');
+    assert.match(aurora, /\.gi-m7-frame \{[^}]*position: absolute/, 'M7 frame is no longer floating over the wall');
+    assert.ok(aurora.includes('#8fc79b'), 'M7 moss accent token is gone');
     assert.ok(heat.includes('gi-home-hud'), 'HUD card component is gone');
     assert.ok(heat.includes('is-anchor'), 'HUD anchor tick is gone');
     assert.ok(aurora.includes('#8fd3ff'), 'ice accent token is gone');
@@ -812,6 +826,17 @@ async function main() {
       assert.ok(!homeViewText.includes(banned), `legacy colour ${banned} is back in HomeView`);
       assert.ok(!heatText.includes(banned), `legacy colour ${banned} is back in GlobalHeat`);
     }
+    const m7Rules = aurora
+      .split('}')
+      .filter((chunk) => chunk.includes('.gi-m7'))
+      .join('}')
+      .toLowerCase();
+    const wallText = read('src/components/home/CoverWall.tsx').toLowerCase();
+    for (const banned of ['#a855f7', '#8b5cf6', '#8fd3ff', 'purple', 'violet', 'magenta', '#fbbf24']) {
+      assert.ok(!m7Rules.includes(banned), `non-moss colour ${banned} is back in M7 styles`);
+      assert.ok(!homeViewText.includes(banned), `non-moss colour ${banned} is back in HomeView`);
+      assert.ok(!wallText.includes(banned), `non-moss colour ${banned} is back in CoverWall`);
+    }
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);
       for (const key of [
@@ -822,17 +847,26 @@ async function main() {
       }
     }
     // Portal-only: the demo module and its data may be referenced from the
-    // portal and its own files, nowhere else in src.
+    // portal and its own files, nowhere else in src. The M7 home demo data
+    // (HOME_DEMO_*) is likewise portal-only and must never reach /player.
     const allowed = new Set([
       'src/components/HomeView.tsx',
       'src/components/home/GlobalHeat.tsx',
       'src/data/demo-global.js',
+    ]);
+    const demoAllowed = new Set([
+      'src/components/HomeView.tsx',
+      'src/components/home/CoverWall.tsx',
+      'src/components/home/homeDemoData.ts',
     ]);
     for (const file of walk('src')) {
       const posix = file.split(path.sep).join('/');
       const text = read(file);
       if (text.includes('demo-global') || text.includes('DEMO_GLOBAL')) {
         assert.ok(allowed.has(posix), `${file} pulls demo heat data outside the portal`);
+      }
+      if (text.includes('HOME_DEMO_') || text.includes('homeDemoData')) {
+        assert.ok(demoAllowed.has(posix), `${file} pulls M7 home demo data outside the portal`);
       }
       if (
         posix.startsWith('src/components/') &&
@@ -853,6 +887,26 @@ async function main() {
     for (const banned of ['Steam 认证', 'Steam认证', '全球排名', '超过', 'global player distribution', 'certified by Steam']) {
       assert.ok(!heatCopyText.includes(banned), `heat module still says ${banned}`);
     }
+  });
+
+  console.log('\n[6b] M7 three-part home: demo data, empty slot and aggregate gate');
+  check('M7 demo data is labelled, self-consistent and portal-only', () => {
+    const demo = read('src/components/home/homeDemoData.ts');
+    assert.ok(demo.includes('示例数据，不得进入档案页'), 'homeDemoData lost its do-not-feed-the-archive warning');
+    assert.ok(demo.includes('HOME_AGGREGATE_MIN_PLAYERS'), 'aggregate gate threshold is not centralised in homeDemoData');
+    assert.ok(
+      !read('src/app/(en)/player/page.tsx').includes('homeDemoData') &&
+      !read('src/app/(zh)/zh/player/page.tsx').includes('homeDemoData') &&
+      !read('src/lib/page-data.ts').includes('HOME_DEMO'),
+      'M7 demo data leaked into the archive data path',
+    );
+    const wall = read('src/components/home/CoverWall.tsx');
+    assert.ok(wall.includes('HOME_EMPTY_SLOT.row') && wall.includes('HOME_EMPTY_SLOT.col'), 'cover wall lost the empty-slot position');
+    assert.ok(wall.includes('HOME_DEMO_DEFAULT_INDEX'), 'cover wall lost its default-game anchor');
+    assert.ok(wall.includes('loading="lazy"'), 'covers must stay lazy-loaded');
+    const home = read('src/components/HomeView.tsx');
+    assert.ok((home.match(/gi-m7-card-demo/g) ?? []).length >= 1, 'M7 example cards lost their demo tag hook');
+    assert.ok(home.includes('HOME_AGGREGATE_PLAYERS') && home.includes('HOME_AGGREGATE_MIN_PLAYERS'), 'aggregate gate is not wired in HomeView');
   });
 
   console.log('\n[7] Share cards and link previews');
