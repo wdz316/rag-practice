@@ -1,23 +1,25 @@
-import { PlayerAvatar } from '@/components/identity/PlayerAvatar';
 import { Icon } from '@/components/ui/Icon';
 import { DEMO_GLOBAL } from '@/data/demo-global';
-import { fill, formatDate, formatDateCompact, formatNumber, formatPlaytime } from '@/domain/format';
+import { fill, formatDate, formatDateCompact, formatNumber, formatPlaytime, initials } from '@/domain/format';
 import { buildPageData, homePath, profilePath } from '@/lib/page-data';
 import type { Locale } from '@/types/player';
-import { CardSpotlight, HeatHotspots, HeatPanel } from './home/GlobalHeat';
-import { PlanetMark } from './home/PlanetMark';
+import { HeatHotspots, HeatHud } from './home/GlobalHeat';
 
 type SearchParams = Promise<{ player?: string }>;
 
 /**
- * The GI landing page: the reference composition (nav, hero with the player's
- * card, three panels) with only figures this library can support. The hero
- * pill under the card is the page's single entry point, by design decision.
+ * The GI landing page in the graphite HUD composition: nav, a left column
+ * led by the player's total hours, the free-spin WebGL globe with region
+ * hotspots and its floating HUD card, and three bottom cards (real arc
+ * bars, real recent play, demo-labelled regional heat). The hero pill is
+ * still the page's single entry point, by design decision; the feature
+ * band below the first screen carries no button.
  *
- * There is no account system behind this page, so the single entry point opens
- * the player's own archive. Panels never show invented global percentages or a
- * year-by-year playtime series that Steam does not expose; the overview counts
- * dated achievement unlocks instead, and the split uses recorded hours.
+ * There is no account system behind this page, so the single entry point
+ * opens the player's own archive. Figures are only what this library can
+ * support: arcs split recorded hours, recent play anchors its 14-day
+ * window on the newest dated record, and the regional shares remain
+ * demo data, labelled wherever they render.
  */
 export async function HomeView({
   locale,
@@ -29,7 +31,7 @@ export async function HomeView({
   const params = await searchParams;
   const data = buildPageData(locale, params?.player);
   const { theme, player, signature, isLive, importedOn, playerParam } = data;
-  const { copy, arcs: arcCopy, arcColors } = theme;
+  const { copy, arcs: arcCopy } = theme;
   const tag = theme.locale;
   const homeHref = homePath(locale, playerParam);
   const profileHref = profilePath(locale, playerParam);
@@ -39,96 +41,84 @@ export async function HomeView({
   const sourceLabel = isLive ? copy.liveBadge : copy.mockBadge;
   const importedLabel = importedOn ? formatDate(importedOn, tag) : null;
 
-  const ranking = [...player.games]
-    .filter((game) => game.availability === 'public' && game.playtimeMinutes > 0)
-    .sort((a, b) => b.playtimeMinutes - a.playtimeMinutes || a.appId - b.appId)
-    .slice(0, 5);
+  const totalHours = Math.round(signature.analysis.totalHours);
 
   const composition = Object.values(signature.arcById)
     .filter((arc) => arc.hours > 0)
     .sort((a, b) => b.hours - a.hours || a.id.localeCompare(b.id));
-
-  const identityCopy =
-    theme.titles[signature.identity.titleId] ?? theme.titles.INSUFFICIENT;
-
-  const stats = [
-    {
-      key: 'hours',
-      icon: 'clock' as const,
-      value: formatNumber(Math.round(signature.analysis.totalHours), tag),
-      label: copy.homeStatHours,
-    },
-    {
-      key: 'games',
-      icon: 'gamepad' as const,
-      value: formatNumber(signature.analysis.analysedGames, tag),
-      label: copy.homeStatGames,
-    },
-    ...(signature.trophies.available
-      ? [
-          {
-            key: 'achievements',
-            icon: 'trophy' as const,
-            value: formatNumber(signature.trophies.unlocked, tag),
-            label: copy.homeStatAchievements,
-          },
-        ]
-      : []),
-  ];
-
-  const timeline = signature.achievementTimeline;
-  const chartWidth = 360;
-  const chartHeight = 168;
-  const chartPad = { top: 14, right: 12, bottom: 26, left: 30 };
-  const plotWidth = chartWidth - chartPad.left - chartPad.right;
-  const plotHeight = chartHeight - chartPad.top - chartPad.bottom;
-  const pointX = (index: number) =>
-    chartPad.left +
-    (timeline.years.length > 1 ? (index / (timeline.years.length - 1)) * plotWidth : plotWidth / 2);
-  const pointY = (value: number) =>
-    chartPad.top + plotHeight - (timeline.max > 0 ? value / timeline.max : 0) * plotHeight;
-  // Grid lines at 0, a round midpoint and the real maximum — never invented.
-  const midTick = Math.max(1, Math.round(timeline.max / 10) * 5);
-  const yTicks = [...new Set([0, midTick, timeline.max])].filter(
-    (tick) => tick >= 0 && tick <= timeline.max,
-  );
-
-  const donutRadius = 52;
-  const donutCircumference = 2 * Math.PI * donutRadius;
-  let donutOffset = 0;
-  const donutSegments = composition.map((arc) => {
-    const length = arc.share * donutCircumference;
-    const segment = {
-      id: arc.id,
-      length,
-      offset: donutOffset,
-      color: arcColors[arc.id],
-      share: Math.round(arc.share * 100),
-      hours: arc.hours,
-    };
-    donutOffset += length;
-    return segment;
-  });
+  const topArc = composition[0] ?? null;
   const unclassifiedShare =
     signature.analysis.totalHours > 0
       ? signature.analysis.unclassifiedHours / signature.analysis.totalHours
       : 0;
 
-  // Demo-only regional heat for the clickable globe. Names are resolved to
-  // this locale here; the figures themselves stay in the demo-labelled panel
-  // below and never touch this player's real arcs above.
+  // Recent play: the 14-day window anchors on this library's newest dated
+  // record (the same anchoring the profile windows use), never on today —
+  // a stale library must not read as "not played recently".
+  const publicTimed = player.games.filter(
+    (game) => game.availability === 'public' && game.playtimeMinutes > 0,
+  );
+  const anchorMs = publicTimed.reduce((max, game) => {
+    const t = game.lastPlayedAt ? Date.parse(game.lastPlayedAt) : NaN;
+    return Number.isFinite(t) && t > max ? t : max;
+  }, 0);
+  const recentGames = (
+    anchorMs > 0
+      ? publicTimed.filter((game) => {
+          const t = game.lastPlayedAt ? Date.parse(game.lastPlayedAt) : NaN;
+          return Number.isFinite(t) && t >= anchorMs - 14 * 24 * 60 * 60 * 1000;
+        })
+      : []
+  ).sort((a, b) => b.playtimeMinutes - a.playtimeMinutes || a.appId - b.appId);
+  const recentRows = recentGames.slice(0, 3);
+  const recentHours = Math.round(
+    recentGames.reduce((sum, game) => sum + game.playtimeMinutes, 0) / 60,
+  );
+
+  const meta = [
+    {
+      key: 'games',
+      label: copy.homeMetaGames,
+      value: formatNumber(signature.analysis.analysedGames, tag),
+    },
+    ...(player.steamLevel != null
+      ? [
+          {
+            key: 'level',
+            label: copy.levelLabel,
+            value: formatNumber(player.steamLevel, tag),
+          },
+        ]
+      : []),
+    ...(signature.trophies.available
+      ? [
+          {
+            key: 'achievements',
+            label: copy.homeMetaAchievements,
+            value: formatNumber(signature.trophies.unlocked, tag),
+          },
+        ]
+      : []),
+  ];
+
+  // Demo-only regional heat for the clickable globe. Names resolve to this
+  // locale (with the other script kept as the latin/alternate line); the
+  // figures stay inside the demo-labelled HUD and card on this page and
+  // never touch this player's real arcs.
   const heatRegions = DEMO_GLOBAL.regions.map((region) => ({
     id: region.id,
     name: locale === 'zh' ? region.nameZh : region.nameEn,
+    nameAlt: locale === 'zh' ? region.nameEn.toUpperCase() : region.nameZh,
     share: region.share,
     games: region.games,
   }));
+  const heatByShare = [...heatRegions].sort((a, b) => b.share - a.share);
 
   const nav = [
     { href: homeHref, label: copy.homeNavHome, current: true },
     { href: `${profileHref}#games`, label: copy.homeNavPlanet },
     { href: profileHref, label: copy.homeNavProfile },
-    { href: '#panels', label: copy.homeNavAnnual },
+    { href: `${profileHref}#vault`, label: copy.homeNavAnnual },
   ];
 
   return (
@@ -137,10 +127,12 @@ export async function HomeView({
 
       <header className="gi-home-nav">
         <a className="gi-home-brand" href={homeHref} aria-label={`${copy.brand} ${copy.homeNavHome}`}>
-          <PlanetMark />
+          <span className="gi-home-logo" aria-hidden="true">
+            GI
+          </span>
           <span className="gi-home-brand-text">
-            <b>GI</b>
-            <small>{copy.homeBrandSub}</small>
+            <b>{copy.homeBrandMain}</b>
+            <small>{copy.homeBrandLatin}</small>
           </span>
         </a>
 
@@ -152,7 +144,6 @@ export async function HomeView({
               className={item.current ? 'is-on' : undefined}
               aria-current={item.current ? 'page' : undefined}
             >
-              {item.current ? <Icon name="home" size={14} /> : null}
               {item.label}
             </a>
           ))}
@@ -189,113 +180,161 @@ export async function HomeView({
               {copy.langChinese}
             </a>
           </div>
-          <a
-            className={`gi-chip ${isLive ? 'gi-chip--live' : 'gi-chip--mock'}`}
-            href={homeHref}
-            title={isLive ? copy.liveNote : copy.mockNote}
-          >
-            <i className="gi-chip-dot" aria-hidden="true" />
-            {sourceLabel}
-          </a>
+          <span className="gi-home-nav-name" aria-hidden="true">
+            {player.personaName}
+          </span>
+          <span className="gi-home-avatar" title={player.personaName} aria-hidden="true">
+            {player.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={player.avatarUrl} alt="" width={56} height={56} />
+            ) : (
+              initials(player.personaName)
+            )}
+          </span>
+          <span className="gi-sr-only">{fill(copy.avatarAlt, { name: player.personaName })}</span>
         </div>
       </header>
 
       <main className="gi-home-main">
         <section className="gi-home-hero" aria-labelledby="gi-home-title">
           <div className="gi-home-copy">
-            <p className="gi-home-kicker">
-              {copy.homeWelcome}
-            </p>
-            <h1 className="gi-home-title" id="gi-home-title">
-              <span>{copy.homeTitleLine1}</span>
-              {locale === 'zh' ? null : ' '}
-              <span className="gi-home-title-accent">{copy.homeTitleLine2}</span>
+            <p className="gi-home-kicker">{copy.homeEyebrow}</p>
+            <h1 className="gi-home-big" id="gi-home-title">
+              {formatNumber(totalHours, tag)}
+              <small>{copy.homeStatHours}</small>
+              <span className="gi-sr-only">
+                {`${copy.homeTitleLine1}${locale === 'zh' ? '' : ' '}${copy.homeTitleLine2}`}
+              </span>
             </h1>
-            <p className="gi-home-sub">{copy.homeSubtitle}</p>
+            <p className="gi-home-sub">
+              {fill(copy.homeHeroSub, {
+                games: formatNumber(signature.analysis.analysedGames, tag),
+                hours: formatNumber(totalHours, tag),
+              })}
+            </p>
 
-            <CardSpotlight className="gi-home-card">
-              <PlayerAvatar
-                name={player.personaName}
-                avatarUrl={player.avatarUrl}
-                level={player.steamLevel}
-                theme={theme}
-                size="lg"
-                online={isLive}
-              />
-              <div className="gi-home-card-body">
-                <div className="gi-home-card-head">
-                  <h2>{player.personaName}</h2>
-                  <span className="gi-home-card-crown" aria-hidden="true">
-                    <Icon name="crown" size={16} />
-                  </span>
-                  <span className="gi-home-card-chip">{sourceLabel}</span>
-                </div>
-                {signature.analysis.analysedGames > 0 ? (
-                  <ul className="gi-home-card-stats">
-                    {stats.map((stat) => (
-                      <li key={stat.key} data-key={stat.key}>
-                        <Icon name={stat.icon} size={13} />
-                        <b>{stat.value}</b>
-                        <span>{stat.label}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-              <div className="gi-home-card-bio">
-                <b>{identityCopy.name}</b>
-                <p>{identityCopy.tagline}</p>
-              </div>
-            </CardSpotlight>
+            <ul className="gi-home-meta">
+              {meta.map((item) => (
+                <li key={item.key}>
+                  {item.label}
+                  <b>{item.value}</b>
+                </li>
+              ))}
+            </ul>
 
-            <a className="gi-home-hero-cta" href={profileHref}>
-              <Icon name="rocket" size={18} />
-              <span>{copy.homeHeroCta}</span>
-              <Icon name="chevron" size={18} />
-            </a>
+            <div className="gi-home-srcline">
+              <p>
+                {copy.homeSrcLabel}　<b>{sourceLabel}</b>
+              </p>
+              <p>
+                {copy.homeSyncLabel}　<b>{importedLabel ?? copy.homeSyncNone}</b>　·{' '}
+                {copy.homeSyncReadonly}
+              </p>
+              <p>{copy.homeDemoScope}</p>
+            </div>
+
+            <div className="gi-home-hero-foot">
+              <a className="gi-home-hero-cta" href={profileHref}>
+                <span>{copy.homeHeroCta}</span>
+                <Icon name="chevron" size={15} />
+              </a>
+              <p className="gi-home-legend">
+                <span>
+                  <i aria-hidden="true" />
+                  {copy.homeLegendDrag}
+                </span>
+                <span>
+                  <i aria-hidden="true" />
+                  {copy.homeLegendHotspot}
+                </span>
+              </p>
+            </div>
           </div>
 
           {/* The WebGL globe + its hotspot buttons (HeatHotspots renders both
               layers; on small screens the buttons become the chip row). */}
           <HeatHotspots regions={heatRegions} hint={copy.homeGlobeHint} />
-        </section>
+          <HeatHud
+            regions={heatRegions}
+            totalHours={signature.analysis.totalHours}
+            labels={{
+              demo: copy.homeHeatDemo,
+              global: copy.homeHeatGlobal,
+              shareLabel: copy.homeHeatShareLabel,
+              hourUnit: copy.homeStatHours,
+              hottest: copy.homeHudHottest,
+              topRegion: copy.homeHudTopRegion,
+              regionsLine: fill(copy.homeHudRegions, { count: String(heatRegions.length) }),
+            }}
+          />
 
-        <section className="gi-home-panels" id="panels" aria-label={copy.homePanelsLabel}>
-          <article className="gi-home-panel gi-home-panel--rank">
-            <header className="gi-home-panel-head">
-              <span className="gi-home-panel-icon">
-                <Icon name="gamepad" size={16} />
-              </span>
-              <div>
-                <h2>{copy.homeRankingTitle}</h2>
-              </div>
-              {ranking.length > 0 ? (
-                <a className="gi-home-panel-link" href={`${profileHref}#games`}>
-                  {copy.homeSeeAll}
-                  <Icon name="chevron" size={13} />
-                </a>
-              ) : null}
-            </header>
-            <p className="gi-home-panel-note">{copy.homeRankingNote}</p>
+          <div className="gi-home-cardrow" role="group" aria-label={copy.homePanelsLabel}>
+            <article className="gi-home-minicard" data-card="arcs">
+              <header className="gi-home-minicard-head">
+                <span>{copy.homeCardArcsTitle}</span>
+                <i>{copy.homeCardArcsBy}</i>
+              </header>
+              {topArc ? (
+                <>
+                  <p className="gi-home-minicard-num">
+                    {Math.round(topArc.share * 100)}
+                    <em>% {arcCopy[topArc.id]?.name ?? topArc.id}</em>
+                  </p>
+                  {unclassifiedShare >= 0.01 ? (
+                    <p className="gi-home-minicard-note">
+                      {fill(copy.homeCardArcsNote, {
+                        share: String(Math.round(unclassifiedShare * 100)),
+                      })}
+                    </p>
+                  ) : null}
+                  <div className="gi-home-bars" aria-hidden="true">
+                    {composition.map((arc, index) => (
+                      <i
+                        key={arc.id}
+                        className={index === 0 ? 'on' : undefined}
+                        style={{
+                          height: `${Math.max(6, Math.round((arc.share / topArc.share) * 100))}%`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <ul className="gi-sr-only">
+                    {composition.map((arc) => (
+                      <li key={arc.id}>
+                        {arcCopy[arc.id]?.name ?? arc.id} {Math.round(arc.share * 100)}% ·{' '}
+                        {formatPlaytime(arc.hours * 60, tag)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="gi-home-minicard-note">{copy.homeDistEmpty}</p>
+              )}
+            </article>
 
-            {ranking.length === 0 ? (
-              <p className="gi-home-panel-empty">{copy.libraryEmpty}</p>
-            ) : (
-              <ol className="gi-home-rank">
-                {ranking.map((game, index) => (
-                  <li key={game.appId}>
-                    <span className="gi-home-rank-cover">
-                      {game.coverUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={game.coverUrl} alt="" width={184} height={184} loading="lazy" />
-                      ) : (
-                        <span aria-hidden="true" />
-                      )}
-                      <span className="gi-home-rank-no">{index + 1}</span>
-                    </span>
-                    <span className="gi-home-rank-main">
-                      <b>{game.name}</b>
-                      <small>{formatPlaytime(game.playtimeMinutes, tag)}</small>
+            <article className="gi-home-minicard" data-card="recent">
+              <header className="gi-home-minicard-head">
+                <span>{copy.homeCardRecentTitle}</span>
+                <i>{copy.homeCardRecentWindow}</i>
+              </header>
+              <p className="gi-home-minicard-num">
+                {formatNumber(recentGames.length, tag)}
+                <em>{copy.homeStatGames}</em>
+              </p>
+              <p className="gi-home-minicard-note">
+                {recentGames.length > 0
+                  ? fill(copy.homeCardRecentNote, {
+                      count: formatNumber(recentGames.length, tag),
+                      hours: formatNumber(recentHours, tag),
+                    })
+                  : copy.recentEmpty}
+              </p>
+              {recentRows.length > 0 ? (
+                <ul className="gi-home-minicard-rows gi-home-recent-rows">
+                  {recentRows.map((game) => (
+                    <li key={game.appId}>
+                      <span>{game.name}</span>
+                      <b>{formatPlaytime(game.playtimeMinutes, tag)}</b>
                       {game.lastPlayedAt ? (
                         <small
                           title={fill(copy.recentLastPlayed, {
@@ -305,203 +344,35 @@ export async function HomeView({
                           {formatDateCompact(game.lastPlayedAt)}
                         </small>
                       ) : null}
-                    </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </article>
+
+            <article className="gi-home-minicard" data-card="heat">
+              <header className="gi-home-minicard-head">
+                <span>{copy.homeHeatTitle}</span>
+                <span className="gi-home-demo-pill">{copy.homeHeatDemo}</span>
+              </header>
+              <p className="gi-home-minicard-num">
+                {formatNumber(heatRegions.length, tag)}
+                <em>{copy.homeCardHeatRegions}</em>
+              </p>
+              <p className="gi-home-minicard-note">{copy.homeHeatNote}</p>
+              <ul className="gi-home-minicard-rows">
+                {heatByShare.slice(0, 3).map((region) => (
+                  <li key={region.id}>
+                    <span>{region.name}</span>
+                    <b>{region.share}%</b>
                   </li>
                 ))}
-              </ol>
-            )}
-          </article>
-
-          <article className="gi-home-panel gi-home-panel--chart">
-            <header className="gi-home-panel-head">
-              <span className="gi-home-panel-icon gi-home-panel-icon--cyan">
-                <Icon name="layers" size={16} />
-              </span>
-              <div>
-                <h2>{copy.homeChartTitle}</h2>
-              </div>
-              {timeline.available ? (
-                <a className="gi-home-panel-link" href={`${profileHref}#vault`}>
-                  {copy.homeSeeAll}
-                  <Icon name="chevron" size={13} />
-                </a>
-              ) : null}
-            </header>
-            <p className="gi-home-panel-note">{copy.homeChartNote}</p>
-
-            {timeline.available ? (
-              <div className="gi-home-chart">
-                <svg
-                  viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                  role="img"
-                  aria-label={`${copy.homeChartTitle}: ${timeline.startYear}–${timeline.endYear}`}
-                >
-                  {yTicks.map((tick) => (
-                    <g key={tick}>
-                      <line
-                        x1={chartPad.left}
-                        x2={chartWidth - chartPad.right}
-                        y1={pointY(tick)}
-                        y2={pointY(tick)}
-                        className="gi-home-chart-grid"
-                      />
-                      <text
-                        x={chartPad.left - 8}
-                        y={pointY(tick) + 3}
-                        textAnchor="end"
-                        className="gi-home-chart-tick"
-                      >
-                        {tick}
-                      </text>
-                    </g>
-                  ))}
-
-                  {timeline.years.map((year, index) => (
-                    <text
-                      key={year}
-                      x={pointX(index)}
-                      y={chartHeight - 6}
-                      textAnchor="middle"
-                      className="gi-home-chart-year"
-                    >
-                      {year}
-                    </text>
-                  ))}
-
-                  {timeline.series.map((series) => (
-                    <g key={series.id} style={{ ['--arc' as string]: arcColors[series.id] }}>
-                      <polyline
-                        className="gi-home-chart-line"
-                        points={series.counts
-                          .map((count, index) => `${pointX(index)},${pointY(count)}`)
-                          .join(' ')}
-                      />
-                      {series.counts.map((count, index) =>
-                        count > 0 ? (
-                          <circle
-                            key={`${series.id}-${timeline.years[index]}`}
-                            cx={pointX(index)}
-                            cy={pointY(count)}
-                            r={2.6}
-                            className="gi-home-chart-dot"
-                          />
-                        ) : null,
-                      )}
-                    </g>
-                  ))}
-                </svg>
-
-                <ul className="gi-home-chart-legend">
-                  {timeline.series.map((series) => (
-                    <li key={series.id} style={{ ['--arc' as string]: arcColors[series.id] }}>
-                      <i aria-hidden="true" />
-                      {arcCopy[series.id]?.name ?? series.id}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p className="gi-home-panel-empty">{copy.homeChartEmpty}</p>
-            )}
-          </article>
-
-          <article className="gi-home-panel gi-home-panel--dist">
-            <header className="gi-home-panel-head">
-              <span className="gi-home-panel-icon gi-home-panel-icon--pink">
-                <Icon name="globe" size={16} />
-              </span>
-              <div>
-                <h2>{copy.homeDistTitle}</h2>
-              </div>
-              {composition.length > 0 ? (
-                <a className="gi-home-panel-link" href={`${profileHref}#arcs`}>
-                  {copy.homeSeeAll}
-                  <Icon name="chevron" size={13} />
-                </a>
-              ) : null}
-            </header>
-            <p className="gi-home-panel-note">{copy.homeDistNote}</p>
-
-            {composition.length === 0 ? (
-              <p className="gi-home-panel-empty">{copy.homeDistEmpty}</p>
-            ) : (
-              <div className="gi-home-dist">
-                <div className="gi-home-donut">
-                  <svg viewBox="0 0 140 140" aria-hidden="true">
-                    <circle
-                      cx="70"
-                      cy="70"
-                      r={donutRadius}
-                      className="gi-home-donut-track"
-                      strokeWidth="15"
-                    />
-                    <g transform="rotate(-90 70 70)">
-                      {donutSegments.map((segment) => (
-                        <circle
-                          key={segment.id}
-                          className="gi-home-donut-seg"
-                          style={{ ['--arc' as string]: segment.color }}
-                          cx="70"
-                          cy="70"
-                          r={donutRadius}
-                          stroke={segment.color}
-                          strokeWidth="15"
-                          fill="none"
-                          strokeDasharray={`${segment.length} ${donutCircumference - segment.length}`}
-                          strokeDashoffset={-segment.offset}
-                          strokeLinecap="butt"
-                        />
-                      ))}
-                    </g>
-                  </svg>
-                  <div className="gi-home-donut-center">
-                    <b>{formatNumber(Math.round(signature.analysis.totalHours), tag)}</b>
-                    <span>{copy.homeDistCenter}</span>
-                  </div>
-                </div>
-
-                <ul className="gi-home-dist-list">
-                  {donutSegments.map((segment) => (
-                    <li key={segment.id} style={{ ['--arc' as string]: segment.color }}>
-                      <i aria-hidden="true" />
-                      <span>{arcCopy[segment.id]?.name ?? segment.id}</span>
-                      <b>{segment.share}%</b>
-                      <small>{formatPlaytime(segment.hours * 60, tag)}</small>
-                    </li>
-                  ))}
-                  {unclassifiedShare >= 0.005 ? (
-                    <li className="is-muted">
-                      <i aria-hidden="true" />
-                      <span>
-                        {fill(copy.homeDistUnclassified, {
-                          share: Math.round(unclassifiedShare * 100),
-                        })}
-                      </span>
-                    </li>
-                  ) : null}
-                </ul>
-              </div>
-            )}
-          </article>
+              </ul>
+            </article>
+          </div>
         </section>
 
-        <HeatPanel
-          regions={heatRegions}
-          labels={{
-            title: copy.homeHeatTitle,
-            demo: copy.homeHeatDemo,
-            note: copy.homeHeatNote,
-            global: copy.homeHeatGlobal,
-            shareLabel: copy.homeHeatShareLabel,
-            topGames: copy.homeHeatTopGames,
-          }}
-        />
-
         <section className="gi-home-cta" aria-labelledby="gi-home-cta-title">
-          <span className="gi-home-cta-orb" aria-hidden="true" />
-          <span className="gi-home-cta-gem" aria-hidden="true">
-            <Icon name="gem" size={24} />
-          </span>
           <div className="gi-home-cta-copy">
             <h2 id="gi-home-cta-title">{copy.homeCtaTitle}</h2>
             <p>{copy.homeCtaBody}</p>

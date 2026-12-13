@@ -103,12 +103,27 @@ async function main() {
     await page.goto(`${BASE}${item.path}`, { waitUntil: 'domcontentloaded' });
     await checkAsync('portal shell is rendered with no second entry point', async () => {
       assert.equal(await page.locator('.gi-home').count(), 1);
-      assert.equal(await page.locator('.gi-home-panels .gi-home-panel').count(), 3);
+      assert.equal(await page.locator('.gi-home-cardrow .gi-home-minicard').count(), 3);
       // The bottom section stays as a feature introduction, without a button.
       assert.equal(await page.locator('.gi-home-cta').count(), 1);
       assert.equal(await page.locator('.gi-home-cta-btn').count(), 0);
       assert.equal(await page.locator('.gi-home-nav-cta').count(), 0);
       assert.equal(await page.locator('.gi-home-card-arrow').count(), 0);
+    });
+    await checkAsync('first screen shows nav, big number, CTA and card heads within 900px', async () => {
+      const boxes = {
+        nav: await page.locator('.gi-home-nav').boundingBox(),
+        big: await page.locator('.gi-home-big').boundingBox(),
+        cta: await page.locator('.gi-home-hero-cta').boundingBox(),
+        card: await page.locator('.gi-home-minicard').first().boundingBox(),
+      };
+      for (const [name, b] of Object.entries(boxes)) {
+        assert.ok(b, `${name} has no box`);
+        assert.ok(
+          b.y + b.height <= 900,
+          `${name} bottom ${Math.round(b.y + b.height)} exceeds the 900px first screen`,
+        );
+      }
     });
     await checkAsync('there is exactly one entry point: the hero archive pill', async () => {
       assert.equal(await page.locator('.gi-home-hero-cta').count(), 1);
@@ -118,21 +133,23 @@ async function main() {
       const entries = text.match(/\blog in\b|\bsign in\b|登录/gi) ?? [];
       assert.equal(entries.length, 0, `login entries: ${entries.length}`);
     });
-    await checkAsync('the overview chart is real or honestly empty', async () => {
-      assert.equal(await page.locator('.gi-home-panel--chart').count(), 1);
-      const chart = await page.locator('.gi-home-chart svg').count();
-      const empty = await page
-        .locator('.gi-home-panel--chart .gi-home-panel-empty')
+    await checkAsync('the arc composition shows recorded bars or an empty state', async () => {
+      assert.equal(await page.locator('.gi-home-minicard[data-card="arcs"]').count(), 1);
+      const bars = await page
+        .locator('.gi-home-minicard[data-card="arcs"] .gi-home-bars i')
         .count();
-      assert.equal(chart + empty, 1, `chart ${chart}, empty ${empty}`);
+      const note = await page
+        .locator('.gi-home-minicard[data-card="arcs"] .gi-home-minicard-note')
+        .count();
+      assert.ok(bars > 0 || note === 1, `bars ${bars}, empty-note ${note}`);
     });
-    await checkAsync('the playtime split shows recorded arcs or an empty state', async () => {
-      assert.equal(await page.locator('.gi-home-panel--dist').count(), 1);
-      const rows = await page.locator('.gi-home-dist-list li').count();
-      const empty = await page
-        .locator('.gi-home-panel--dist .gi-home-panel-empty')
-        .count();
-      assert.ok(rows > 0 || empty === 1, `rows ${rows}, empty ${empty}`);
+    await checkAsync('recent play shows dated rows or an honest empty note', async () => {
+      assert.equal(await page.locator('.gi-home-minicard[data-card="recent"]').count(), 1);
+      const rows = await page.locator('.gi-home-recent-rows li').count();
+      const note = await page
+        .locator('.gi-home-minicard[data-card="recent"] .gi-home-minicard-note')
+        .innerText();
+      assert.ok(rows > 0 || /没有公开|No public/i.test(note), `rows ${rows}, note "${note}"`);
     });
     await checkAsync('the entry point opens the full profile', async () => {
       const href = await page.locator('.gi-home-hero-cta').getAttribute('href');
@@ -146,26 +163,36 @@ async function main() {
       const text = await page.locator('body').innerText();
       assert.doesNotMatch(text, /28\.4|39\.2|全球玩家分布|global player distribution/i);
     });
-    await checkAsync('the demo globe heat selects a region and resets', async () => {
+    await checkAsync('the demo globe HUD selects a region and resets', async () => {
       assert.equal(await page.locator('.gi-home-heat-dot').count(), 5);
-      assert.ok(await page.locator('.gi-home-heat-demo').isVisible(), 'demo label must be visible');
+      assert.ok(
+        await page.locator('.gi-home-hud .gi-home-demo-pill').isVisible(),
+        'HUD demo label must be visible',
+      );
+      assert.ok(
+        await page.locator('.gi-home-minicard[data-card="heat"] .gi-home-demo-pill').isVisible(),
+        'heat card demo label must be visible',
+      );
       const asia = page
         .locator('.gi-home-heat-dot[aria-label="Asia"], .gi-home-heat-dot[aria-label="亚洲"]')
         .first();
       await asia.click();
-      assert.equal(await page.locator('.gi-home-heat-games li').count(), 5);
-      const heading = await page.locator('.gi-home-heat-region h3').innerText();
-      assert.match(heading, /Asia|亚洲/);
+      await page.waitForTimeout(900);
+      const hudName = await page.locator('.gi-home-hud-name b').innerText();
+      assert.match(hudName, /Asia|亚洲/);
+      const hottest = await page.locator('.gi-home-hud-row b').innerText();
+      assert.ok(hottest.trim().length > 0, 'HUD hottest game is missing');
       await page.keyboard.press('Escape');
-      assert.equal(await page.locator('.gi-home-heat-region').count(), 0);
-      assert.equal(await page.locator('.gi-home-heat-region-row').count(), 5);
+      await page.waitForTimeout(900);
+      const reset = await page.locator('.gi-home-hud-name b').innerText();
+      assert.match(reset, /Global|全球/);
     });
-    await checkAsync('a ranked game shows when it was last played', async () => {
-      if ((await page.locator('.gi-home-rank li').count()) === 0) return;
-      const first = page.locator('.gi-home-rank li').first();
+    await checkAsync('a recent game shows when it was last played', async () => {
+      if ((await page.locator('.gi-home-recent-rows li').count()) === 0) return;
+      const first = page.locator('.gi-home-recent-rows li').first();
       // Visible text is the short month.day form; the full date (with year)
       // is carried by the hover title so nothing is lost, just shortened.
-      assert.match(await first.innerText(), /\d{2}\.\d{2}/, 'no short last-played date in the top row');
+      assert.match(await first.innerText(), /\d{2}\.\d{2}/, 'no short last-played date in the recent row');
       const title = await first.locator('small[title]').getAttribute('title');
       assert.match(title ?? '', /\d{4}/, 'full last-played date missing from the hover title');
     });

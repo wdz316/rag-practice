@@ -2019,355 +2019,200 @@ html[lang='zh-CN'] .gi-share-trigger {
   border-color: rgba(167, 139, 250, 0.1);
 }
 
-/* Demo regional heat panel: frosted card like the panels, but the demo tag
-   is amber and dashed so it can never be mistaken for a real-data chip. */
+/* Floating HUD card over the globe: the selected region's demo figures
+   (or the global summary by default), pinned beside the disc centre where
+   the active locator's tick points. The demo pill badges the card edge so
+   the provenance is visible without crowding the figures. */
 
-.gi-home-heat-panel {
-  position: relative;
-  z-index: 2;
-  margin-bottom: 48px;
-  padding: 24px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 20px;
-  background: rgba(10, 14, 32, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(18px);
+.gi-home-hud {
+  position: absolute;
+  right: 346px;
+  top: 310px;
+  z-index: 5;
+  width: 246px;
+  padding: 14px 15px 13px;
+  overflow: visible;
+  border: 1px solid rgba(120, 132, 146, 0.28);
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(24, 27, 31, 0.94), rgba(18, 20, 23, 0.94));
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  color: var(--g-ink);
 }
 
-.gi-home-heat-head {
+.gi-home-hud .gi-home-demo-pill {
+  position: absolute;
+  right: 12px;
+  bottom: -10px;
+  background: var(--g-card2);
+}
+
+.gi-home-hud-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--g-dim);
 }
 
-.gi-home-heat-head h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+.gi-home-hud-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.gi-home-heat-demo {
-  margin-left: auto;
-  padding: 4px 11px;
-  border: 1px dashed rgba(251, 191, 36, 0.8);
-  border-radius: 999px;
-  background: rgba(251, 191, 36, 0.14);
-  color: #fcd34d;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+.gi-home-hud-name b {
+  font-weight: 500;
+  color: var(--g-ink);
+}
+
+.gi-home-hud-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--g-ice);
+  box-shadow: 0 0 10px rgba(143, 211, 255, 0.8);
+}
+
+.gi-home-hud-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.gi-home-hud-share {
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-ink);
   white-space: nowrap;
 }
 
-.gi-home-heat-body {
-  margin-top: 16px;
-}
-
-.gi-home-heat-regions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 22px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.gi-home-heat-region-row {
-  display: grid;
-  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 160ms ease, background 160ms ease;
-}
-
-.gi-home-heat-region-row:hover,
-.gi-home-heat-region-row:focus-visible {
-  border-color: rgba(56, 189, 248, 0.45);
-  background: rgba(56, 189, 248, 0.08);
-  outline: none;
-}
-
-.gi-home-heat-region-name {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.gi-home-heat-bar {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.gi-home-heat-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #38bdf8, #a78bfa);
-}
-
-.gi-home-heat-region-row b {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-}
-
-.gi-home-heat-region-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 18px;
-}
-
-.gi-home-heat-region-head h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(20px, 1.8vw, 24px);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.gi-home-heat-share {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  margin: 0;
-}
-
-.gi-home-heat-share b {
-  font-family: var(--font-display);
-  font-size: clamp(22px, 2vw, 28px);
-  line-height: 1;
-  color: #7dd3fc;
-  text-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
-}
-
-.gi-home-heat-share span {
-  color: var(--ink-dim);
-  font-size: 11px;
-}
-
-.gi-home-heat-global {
-  margin-left: auto;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid rgba(167, 139, 250, 0.5);
-  border-radius: 999px;
-  background: rgba(167, 139, 250, 0.08);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease;
-}
-
-.gi-home-heat-global:hover,
-.gi-home-heat-global:focus-visible {
-  border-color: rgba(167, 139, 250, 0.85);
-  background: rgba(167, 139, 250, 0.18);
-  outline: none;
-}
-
-.gi-home-heat-top {
-  margin: 16px 0 8px;
-  color: var(--ink-faint);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-}
-
-.gi-home-heat-games {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.gi-home-heat-games li {
-  display: grid;
-  grid-template-columns: 22px 76px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.gi-home-heat-rank {
+.gi-home-hud-reset {
   display: grid;
   place-items: center;
   width: 20px;
   height: 20px;
+  padding: 0;
+  border: 1px solid var(--g-line);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--ink-dim);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  background: #1c2024;
+  color: var(--g-dim);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
 }
 
-.gi-home-heat-games li:first-child .gi-home-heat-rank {
-  background: linear-gradient(140deg, #fbbf24, #f97316);
-  color: #2a1400;
+.gi-home-hud-reset:hover {
+  color: var(--g-ink);
+  border-color: var(--g-line2);
 }
 
-.gi-home-heat-cover {
-  display: block;
-  width: 76px;
-  height: 36px;
-  overflow: hidden;
-  border-radius: 7px;
-  background: #15112a;
+.gi-home-hud-big {
+  margin: 9px 0 0;
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-ink);
 }
 
-.gi-home-heat-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.gi-home-heat-cover span {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  background: linear-gradient(135deg, #1e293b, #312e81);
-  color: #c4b5fd;
-  font-family: var(--font-display);
-  font-size: 15px;
-}
-
-.gi-home-heat-game-name {
-  overflow: hidden;
+.gi-home-hud-big small {
+  margin-left: 4px;
   font-size: 13px;
-  font-weight: 600;
+  color: var(--g-dim);
+}
+
+.gi-home-hud-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 11px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid rgba(120, 132, 146, 0.16);
+  font-size: 11px;
+  color: var(--g-dimmer);
+}
+
+.gi-home-hud-row b {
+  overflow: hidden;
+  font-weight: 500;
+  color: #d6dce3;
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.gi-home-heat-games b {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
+.gi-home-hud-spark {
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin-top: 10px;
 }
 
-.gi-home-heat-note {
-  margin: 16px 0 0;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 12.5px;
-  line-height: 1.7;
+.gi-home-hud .gi-home-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ------------------------------------------------------------------ cta */
 
+/* "What GI does" band below the first screen: graphite card, feature lines
+   only — deliberately carries no button (the hero CTA is the one entry). */
 .gi-home-cta {
   position: relative;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 24px;
   margin-bottom: 48px;
-  padding: 24px 32px;
+  padding: 26px 28px;
   overflow: hidden;
-  border: 1px solid rgba(96, 130, 255, 0.3);
-  border-radius: 20px;
-  background:
-    radial-gradient(52% 170% at 6% 58%, rgba(124, 58, 237, 0.62), transparent 62%),
-    radial-gradient(48% 160% at 44% 24%, rgba(59, 130, 246, 0.5), transparent 66%),
-    radial-gradient(64% 180% at 94% 76%, rgba(56, 189, 248, 0.3), transparent 62%),
-    linear-gradient(100deg, #180f42, #0c1440 46%, #071026);
-  box-shadow:
-    inset 0 1px 0 rgba(160, 190, 255, 0.18),
-    0 30px 80px -50px rgba(56, 120, 255, 0.7);
-}
-
-/* Faint stars inside the band, matching the reference's nebula strip. */
-.gi-home-cta::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(1.2px 1.2px at 22% 26%, rgba(255, 255, 255, 0.6), transparent 60%),
-    radial-gradient(1px 1px at 38% 68%, rgba(190, 210, 255, 0.5), transparent 60%),
-    radial-gradient(1.4px 1.4px at 62% 18%, rgba(255, 255, 255, 0.55), transparent 60%),
-    radial-gradient(1px 1px at 78% 58%, rgba(180, 220, 255, 0.45), transparent 60%),
-    radial-gradient(1.2px 1.2px at 88% 32%, rgba(255, 255, 255, 0.4), transparent 60%);
-  background-size: 260px 160px;
-  pointer-events: none;
-}
-
-.gi-home-cta-orb {
-  position: absolute;
-  right: 8%;
-  width: 340px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 40%, rgba(120, 160, 255, 0.4), rgba(56, 100, 255, 0.16) 46%, transparent 70%);
-  filter: blur(10px);
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-/* The reference puts a crystal in a glowing halo at the left of the band. */
-.gi-home-cta-gem {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 58px;
-  flex: none;
-  border: 1px solid rgba(167, 190, 255, 0.5);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 36% 30%, rgba(196, 210, 255, 0.4), transparent 58%),
-    rgba(40, 30, 90, 0.7);
-  color: #e6dcff;
-  box-shadow:
-    0 0 0 6px rgba(120, 100, 255, 0.12),
-    0 0 44px rgba(140, 150, 255, 0.75),
-    0 0 90px rgba(124, 58, 237, 0.4),
-    inset 0 0 18px rgba(190, 200, 255, 0.35);
-}
-
-.gi-home-cta-copy {
-  position: relative;
-  min-width: 0;
+  border: 1px solid var(--g-line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(20, 23, 26, 0.92), rgba(15, 17, 20, 0.92));
 }
 
 .gi-home-cta-copy h2 {
-  margin: 0 0 6px;
-  font-family: var(--font-display);
-  font-size: clamp(21px, 2.4vw, 30px);
-  letter-spacing: -0.01em;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--g-ink);
 }
 
 .gi-home-cta-copy p {
-  max-width: 62ch;
-  margin: 0;
-  color: rgba(255, 255, 255, 0.62);
-  font-size: 12.5px;
-  line-height: 1.7;
+  margin: 8px 0 0;
+  max-width: 56ch;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--g-dim);
 }
 
 /* Feature points under the intro line — text chips, never buttons. */
 .gi-home-feature-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 10px 28px;
   margin: 16px 0 0;
-  padding: 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--g-line);
   list-style: none;
 }
 
@@ -2375,19 +2220,13 @@ html[lang='zh-CN'] .gi-share-trigger {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
-  border: 1px solid rgba(167, 190, 255, 0.32);
-  border-radius: 999px;
-  background: rgba(10, 14, 36, 0.55);
-  color: rgba(224, 231, 255, 0.92);
   font-size: 12.5px;
+  color: #c9d1d9;
 }
 
-.gi-home-feature-list svg {
-  flex: none;
-  color: #a5b4fc;
+.gi-home-feature-list li svg {
+  color: var(--g-dimmer);
 }
-
 /* --------------------------------------------------------------- footer */
 
 .gi-footer {
@@ -2877,42 +2716,39 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
    ========================================================================== */
 
 .gi-home {
-  --home-max: 1320px;
+  --home-max: 100%;
+  --g-bg: #08090a;
+  --g-card: #121417;
+  --g-card2: #171a1e;
+  --g-line: #23262b;
+  --g-line2: #2d3136;
+  --g-ink: #f2f4f6;
+  --g-dim: #8b9098;
+  --g-dimmer: #5c6167;
+  --g-ice: #8fd3ff;
+  --g-font: 'Inter', 'Noto Sans SC', sans-serif;
+  --g-mono: 'JetBrains Mono', monospace;
   position: relative;
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  font-family: var(--g-font);
   font-variant-numeric: tabular-nums;
   overflow-x: clip;
   background:
-    radial-gradient(95% 72% at 85% 2%, rgba(37, 99, 235, 0.22), transparent 60%),
-    radial-gradient(72% 62% at 0% 2%, rgba(109, 40, 217, 0.28), transparent 62%),
-    radial-gradient(80% 55% at 50% 108%, rgba(255, 61, 154, 0.11), transparent 70%),
-    #03030b;
-  color: var(--ink);
+    radial-gradient(1200px 700px at 72% 34%, rgba(60, 74, 92, 0.42), transparent 62%),
+    radial-gradient(900px 500px at 20% 90%, rgba(28, 32, 38, 0.6), transparent 70%),
+    linear-gradient(180deg, #0a0b0d 0%, #08090a 46%, #0b0c0e 100%);
+  color: var(--g-ink);
 }
 
-/* Star field: two tiled layers at different scales, no image needed. */
+/* Ambient light only (the H-graphite grain wash) — no star field, no colour. */
 .gi-home-sky {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   height: 100%;
   pointer-events: none;
-  background-image:
-    radial-gradient(1.4px 1.4px at 18% 12%, rgba(255, 255, 255, 0.75), transparent 60%),
-    radial-gradient(1px 1px at 32% 38%, rgba(190, 210, 255, 0.6), transparent 60%),
-    radial-gradient(1.6px 1.6px at 68% 8%, rgba(255, 255, 255, 0.8), transparent 60%),
-    radial-gradient(1px 1px at 82% 46%, rgba(180, 220, 255, 0.55), transparent 60%),
-    radial-gradient(1.2px 1.2px at 52% 74%, rgba(255, 255, 255, 0.55), transparent 60%),
-    radial-gradient(1px 1px at 8% 64%, rgba(200, 190, 255, 0.5), transparent 60%),
-    radial-gradient(1.3px 1.3px at 92% 82%, rgba(255, 255, 255, 0.5), transparent 60%),
-    radial-gradient(1px 1px at 42% 22%, rgba(255, 255, 255, 0.45), transparent 60%),
-    radial-gradient(1.6px 1.6px at 6% 30%, rgba(255, 255, 255, 0.6), transparent 60%),
-    radial-gradient(1px 1px at 26% 52%, rgba(200, 210, 255, 0.5), transparent 60%),
-    radial-gradient(1.4px 1.4px at 76% 64%, rgba(255, 255, 255, 0.55), transparent 60%),
-    radial-gradient(1px 1px at 60% 46%, rgba(210, 200, 255, 0.45), transparent 60%);
-  background-size: 520px 520px, 420px 420px, 660px 660px, 380px 380px, 560px 560px, 700px 700px, 480px 480px, 600px 600px, 440px 440px, 540px 540px, 620px 620px, 500px 500px;
-  opacity: 0.95;
-  -webkit-mask-image: linear-gradient(#000 0%, #000 62%, transparent 100%);
-  mask-image: linear-gradient(#000 0%, #000 62%, transparent 100%);
+  background: radial-gradient(1200px 600px at 50% -10%, rgba(255, 255, 255, 0.05), transparent 60%);
 }
 
 .gi-home > header,
@@ -2933,7 +2769,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   content: '';
   position: absolute;
   inset: 0 0 -56px;
-  background: linear-gradient(180deg, rgba(4, 6, 18, 0.9), transparent);
+  background: linear-gradient(180deg, rgba(8, 9, 10, 0.9), transparent);
   pointer-events: none;
 }
 
@@ -2942,52 +2778,68 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 .gi-home-nav {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  width: min(100%, var(--home-max));
+  width: 100%;
   margin: 0 auto;
-  padding: 16px clamp(16px, 4vw, 48px) 8px;
+  padding: 26px 40px 0;
 }
 
 .gi-home-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   text-decoration: none;
   flex: none;
 }
 
-.gi-home-mark {
-  width: 34px;
-  height: 34px;
-  filter: drop-shadow(0 0 12px rgba(167, 139, 250, 0.6));
+.gi-home-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(160deg, #2a2f36, #14171a);
+  border: 1px solid var(--g-line2);
+  display: grid;
+  place-items: center;
+  font-family: var(--g-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #dce3ea;
+  flex: none;
 }
 
 .gi-home-brand-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.05;
+  line-height: 1.2;
 }
 
 .gi-home-brand-text b {
-  font-family: var(--font-display);
-  font-size: 19px;
-  letter-spacing: 0.16em;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  font-weight: 500;
+  color: var(--g-ink);
 }
 
 .gi-home-brand-text small {
-  color: var(--ink-faint);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  display: block;
+  font-size: 10.5px;
+  color: var(--g-dimmer);
+  letter-spacing: 0.02em;
+  font-weight: 400;
+  margin-top: 2px;
 }
 
+/* Centre tabs are a quiet capsule; the current item is a filled chip. */
 .gi-home-links {
   display: flex;
   align-items: center;
-  gap: clamp(14px, 2.4vw, 34px);
+  gap: 2px;
   margin: 0 auto;
-  padding: 0;
+  padding: 3px;
+  background: rgba(20, 23, 26, 0.72);
+  border: 1px solid var(--g-line);
+  border-radius: 11px;
 }
 
 .gi-home-links > a,
@@ -2996,15 +2848,17 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 0;
-  color: var(--ink-dim);
-  font-size: 13.5px;
-  font-weight: 500;
+  padding: 7px 15px;
+  border-radius: 8px;
+  color: var(--g-dim);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   list-style: none;
-  transition: color 160ms ease;
+  transition: color 160ms ease, background 160ms ease;
 }
 
 .gi-home-more > summary::-webkit-details-marker {
@@ -3013,28 +2867,14 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-home-links > a:hover,
 .gi-home-more > summary:hover {
-  color: var(--ink);
+  color: var(--g-ink);
 }
 
-/* The active item is white with a short violet underline, not a filled pill. */
 .gi-home-links > a.is-on {
-  color: var(--ink);
-}
-
-.gi-home-links > a.is-on::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -8px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent) 22%, var(--accent-2) 78%, transparent);
-  box-shadow: 0 0 14px var(--accent);
-}
-
-.gi-home-links > a.is-on svg {
-  color: var(--accent);
+  font-weight: 500;
+  color: var(--g-ink);
+  background: #1c2024;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
 }
 
 .gi-home-caret {
@@ -3053,27 +2893,28 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
+  z-index: 6;
   display: grid;
   gap: 2px;
   min-width: 190px;
   padding: 8px;
-  border: 1px solid rgba(167, 139, 250, 0.24);
-  border-radius: 16px;
-  background: rgba(14, 11, 28, 0.97);
-  box-shadow: 0 30px 70px -30px #000;
+  border: 1px solid var(--g-line2);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(24, 27, 31, 0.97), rgba(18, 20, 23, 0.97));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
 }
 
 .gi-home-more-menu a {
   padding: 9px 12px;
-  border-radius: 10px;
-  color: var(--ink-dim);
-  font-size: 13px;
+  border-radius: 8px;
+  color: var(--g-dim);
+  font-size: 12px;
   text-decoration: none;
 }
 
 .gi-home-more-menu a:hover {
-  color: var(--ink);
-  background: rgba(167, 139, 250, 0.14);
+  color: var(--g-ink);
+  background: #1c2024;
 }
 
 .gi-home-tools {
@@ -3083,30 +2924,89 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   flex: none;
 }
 
-.gi-home-card .gi-orb-level {
-  left: -2px;
-  bottom: -7px;
-  transform: none;
-  border-color: rgba(255, 61, 154, 0.5);
-  background: linear-gradient(120deg, #2a1140, #120e24);
-  box-shadow: 0 0 12px rgba(255, 61, 154, 0.35);
+.gi-home-tools .gi-lang {
+  display: flex;
+  gap: 6px;
+}
+
+.gi-home-tools .gi-lang a {
+  border: 1px solid var(--g-line);
+  border-radius: 8px;
+  padding: 6px 11px;
+  color: #a9b0b8;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  background: rgba(20, 23, 26, 0.72);
+}
+
+.gi-home-tools .gi-lang a.is-on {
+  color: var(--g-ink);
+  background: #1c2024;
+  border-color: var(--g-line2);
+}
+
+.gi-home-nav-name {
+  max-width: 130px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--g-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gi-home-avatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: #1f2429;
+  border: 1px solid var(--g-line2);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 10.5px;
+  color: #b7bec6;
+}
+
+.gi-home-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* ----------------------------------------------------------------- hero */
 
 .gi-home-main {
-  width: min(100%, var(--home-max));
-  margin: 0 auto;
-  padding: 0 clamp(16px, 4vw, 48px);
+  width: 100%;
+  margin: 0;
+  padding: 0 40px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .gi-home-hero {
   position: relative;
-  padding: 16px 0 20px;
+  flex: 1;
+  min-height: 700px;
+  display: flex;
 }
 
-/* One-shot first-screen entrance: kicker → title → sub → card → CTA, each a
-   300ms fade-and-rise with a 60ms stagger. Cancelled wholesale under
+.gi-home .gi-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* One-shot first-screen entrance: eyebrow → big number → sub → meta → CTA,
+   each a 300ms fade-and-rise with a 60ms stagger. Cancelled wholesale under
    prefers-reduced-motion (see the end of this file). */
 @keyframes gi-home-rise {
   from {
@@ -3120,14 +3020,14 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-home-kicker,
-.gi-home-title,
+.gi-home-big,
 .gi-home-sub,
-.gi-home-card,
+.gi-home-meta,
 .gi-home-hero-cta {
   animation: gi-home-rise 300ms ease both;
 }
 
-.gi-home-title {
+.gi-home-big {
   animation-delay: 60ms;
 }
 
@@ -3135,7 +3035,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   animation-delay: 120ms;
 }
 
-.gi-home-card {
+.gi-home-meta {
   animation-delay: 180ms;
 }
 
@@ -3143,315 +3043,170 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   animation-delay: 240ms;
 }
 
+/* Left column (390px at desktop): eyebrow, the one big number, one honest
+   sub-line, three meta figures and the source lines; the single CTA sits at
+   the foot of the column above the bottom card row. */
 .gi-home-copy {
   position: relative;
   z-index: 2;
-  /* Wider than the 640px player card below it: the one-line title needs the
-     room (9 zh glyphs at the capped size), the card keeps its own cap. */
-  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  width: 390px;
+  flex: none;
+  padding-top: 44px;
+  padding-bottom: 228px;
 }
 
 .gi-home-kicker {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  color: var(--ink-dim);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.32em;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  color: var(--g-dimmer);
   text-transform: uppercase;
 }
 
-/* A small bright slash sits to the right of the kicker, as in the reference. */
-.gi-home-kicker::after {
-  content: '';
-  width: 22px;
-  height: 30px;
-  margin-left: 2px;
-  background: linear-gradient(160deg, rgba(167, 139, 250, 0.9), transparent 72%);
-  clip-path: polygon(58% 0, 100% 0, 42% 100%, 0 100%);
-  opacity: 0.75;
-}
-
-.gi-home-title {
-  margin: 0 0 12px;
-  font-family: var(--font-display);
-  /* Sized so the 9 zh glyphs + letter-spacing fit the copy column on one
-     line at >= 1140px (at 1440px this yields ~70px -> ~620px wide). */
-  font-size: clamp(46px, 4.9vw, 72px);
-  font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -0.02em;
-  color: #fff;
-}
-
-/* The English string is 26 glyphs; it gets its own smaller one-line size. */
-html[lang='en'] .gi-home-title {
-  font-size: clamp(30px, 2.8vw, 43px);
-}
-
-@media (min-width: 1141px) {
-  .gi-home-title {
-    white-space: nowrap;
-  }
-}
-
-.gi-home-title span {
-  display: inline;
+.gi-home-big {
+  margin: 16px 0 0;
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-size: clamp(60px, 6.7vw, 96px);
+  font-weight: 300;
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-ink);
   white-space: nowrap;
 }
 
-.gi-home-title-accent {
-  background: linear-gradient(96deg, #ffffff 4%, #a78bfa 58%, #c084fc 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 6px 26px rgba(164, 130, 255, 0.38));
+.gi-home-big small {
+  margin-left: 8px;
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--g-dim);
 }
 
 .gi-home-sub {
-  position: relative;
-  max-width: 100%;
-  margin: 0 0 18px;
-  color: var(--ink-dim);
-  font-size: clamp(14px, 1.15vw, 16px);
-  line-height: 1.6;
+  margin: 14px 0 0;
+  max-width: 330px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--g-dim);
 }
 
-/* player card */
-
-/* Three readable segments: avatar | name + stats | identity. The card itself
-   is not a link; the pill below it is the page's only entry point. */
-.gi-home-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.92fr);
-  grid-template-areas: 'avatar body bio';
-  align-items: center;
-  gap: 16px 24px;
-  max-width: 640px;
-  padding: 20px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 20px;
-  background: rgba(10, 14, 32, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(18px);
-}
-
-/* Cursor spotlight (CardSpotlight sets --mx/--my): a soft violet pool that
-   only exists while a fine pointer hovers the card. */
-.gi-home-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: radial-gradient(
-    240px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(167, 139, 250, 0.16),
-    transparent 65%
-  );
-  opacity: 0;
-  transition: opacity 240ms ease;
-  pointer-events: none;
-}
-
-.gi-home-card > * {
-  position: relative;
-  z-index: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .gi-home-card:hover::after {
-    opacity: 1;
-  }
-}
-
-.gi-home-card .gi-orb {
-  grid-area: avatar;
-  margin: 0;
-  align-self: center;
-}
-
-.gi-home-card-body {
-  grid-area: body;
-  min-width: 0;
-  padding-right: 4px;
-}
-
-.gi-home-card-crown {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  color: #fbbf24;
-  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.65));
-}
-
-.gi-home-card-head {
+.gi-home-meta {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.gi-home-card-head h2 {
-  margin: 0;
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: clamp(15px, 1.3vw, 16px);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gi-home-card-chip {
-  flex: none;
-  padding: 2px 7px;
-  border: 1px solid rgba(56, 189, 248, 0.34);
-  border-radius: 999px;
-  color: var(--accent-3);
-  font-family: var(--font-mono);
-  font-size: 7.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-/* Reference card: three equal columns, value on the first line, label below. */
-.gi-home-card-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(8px, 1.6vw, 24px);
-  margin: 8px 0 0;
+  gap: 22px;
+  margin: 26px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.gi-home-card-stats li {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  justify-content: start;
-  gap: 1px 6px;
-  min-width: 0;
-  color: var(--ink-faint);
-  font-size: 10px;
-}
-
-.gi-home-card-stats li svg {
-  color: var(--accent-3);
-}
-
-.gi-home-card-stats b {
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.gi-home-card-stats span {
-  grid-column: 1 / -1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-faint);
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* English labels ("achievements") need the narrower size to stay one line
-   inside the three equal columns. */
-html[lang='en'] .gi-home-card-stats {
-  gap: 0 10px;
-}
-
-html[lang='en'] .gi-home-card-stats b {
-  font-size: 12.5px;
-}
-
-html[lang='en'] .gi-home-card-stats span {
-  font-size: 7.5px;
-  letter-spacing: -0.03em;
-}
-
-/* The identity line the domain already computed, in the card's third column. */
-.gi-home-card-bio {
-  grid-area: bio;
-  min-width: 0;
-  padding-left: 16px;
-  border-left: 1px solid rgba(167, 139, 250, 0.24);
-}
-
-.gi-home-card-bio b {
-  display: block;
-  color: var(--accent-3);
-  font-family: var(--font-display);
+.gi-home-meta li {
   font-size: 11px;
-  line-height: 1.3;
+  color: var(--g-dimmer);
+  letter-spacing: 0.06em;
 }
 
-.gi-home-card-bio p {
-  display: -webkit-box;
-  margin: 4px 0 0;
-  overflow: hidden;
-  color: var(--ink-dim);
-  font-size: 9.5px;
-  line-height: 1.6;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+.gi-home-meta b {
+  display: block;
+  margin-top: 5px;
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--g-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Provenance lines under a hairline: where the figures came from, when they
+   were synced, and exactly what the demo data covers. */
+.gi-home-srcline {
+  width: 330px;
+  max-width: 100%;
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 1px solid var(--g-line);
+  font-size: 11px;
+  line-height: 2;
+  letter-spacing: 0.02em;
+  color: var(--g-dimmer);
+}
+
+.gi-home-srcline p {
+  margin: 0;
+}
+
+.gi-home-srcline b {
+  font-weight: 500;
+  color: #b9c1c9;
+}
+
+/* The column foot: the page's single entry point and its two-line hint. */
+.gi-home-hero-foot {
+  margin-top: auto;
 }
 
 .gi-home-hero-cta {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 12px 16px;
-  border-radius: 999px;
-  background: linear-gradient(100deg, #6d28d9, #a855f7 46%, #ec4899 100%);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  gap: 12px;
+  padding: 13px 20px;
+  border-radius: 10px;
+  background: #edf1f4;
+  color: #0b0c0e;
+  font-size: 14px;
+  font-weight: 500;
   text-decoration: none;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 18px 44px -18px rgba(168, 85, 247, 0.9);
-  transition: transform 160ms ease, box-shadow 160ms ease;
+    0 10px 30px rgba(0, 0, 0, 0.5),
+    0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  transition: transform 160ms ease, background 160ms ease;
 }
 
 .gi-home-hero-cta:hover {
+  background: #ffffff;
   transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 22px 54px -18px rgba(236, 72, 153, 0.9);
 }
 
+.gi-home-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 14px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--g-dimmer);
+}
+
+.gi-home-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gi-home-legend i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #4a5158;
+}
 /* planet */
 
 .gi-home-art {
   position: absolute;
-  /* The hero box starts at the nav's bottom edge; with the disc's 4% inset
-     the apex only grazes the nav strip's empty gutter beside the tools.
-     Pulling the box up keeps the disc centre clear of the panel tops: a
-     selected region lands on the centre, and its label (centre + ~42px)
-     must not touch the panel edge below. The hotspot layer below mirrors
-     this box exactly. */
-  top: -32px;
-  right: -10vw;
+  /* 900px stage bleeding 120px past the right edge (160px from the padded
+     hero box), pulled up so the disc centre lands mid-hero behind the nav
+     gutter. The hotspot layer below mirrors this box exactly. */
+  top: -64px;
+  right: -160px;
   z-index: 1;
-  width: clamp(500px, 52vw, 740px);
+  width: 900px;
+  height: 900px;
   aspect-ratio: 1;
   /* Free-spin surface: grabs anywhere on the disc box, on every viewport.
      touch-action stays scoped to this box alone, so page scrolling from
-     anywhere else is untouched. On small screens the copy and panels sit
-     above this layer, so drags there still reach them first. */
+     anywhere else is untouched. */
   pointer-events: auto;
   touch-action: none;
   cursor: grab;
@@ -3464,7 +3219,7 @@ html[lang='en'] .gi-home-card-stats span {
 }
 
 .gi-home-art:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.9);
+  outline: 2px solid rgba(143, 211, 255, 0.9);
   outline-offset: 6px;
   border-radius: 50%;
 }
@@ -3477,9 +3232,10 @@ html[lang='en'] .gi-home-card-stats span {
   top: 55%;
   transform: translateX(-50%);
   padding: 3px 10px;
+  border: 1px solid var(--g-line2);
   border-radius: 999px;
-  background: rgba(4, 8, 18, 0.55);
-  color: rgba(224, 242, 254, 0.88);
+  background: rgba(18, 20, 23, 0.88);
+  color: var(--g-dim);
   font-size: 11px;
   line-height: 1.5;
   letter-spacing: 0.04em;
@@ -3501,22 +3257,14 @@ html[lang='en'] .gi-home-card-stats span {
   }
 }
 
-/* Sparse stars immediately behind the planet — low density, no grid. */
-.gi-home-art::before {
-  content: '';
+/* Dashed orbit arcs over the stage (SVG, ice at very low alpha). */
+.gi-home-arcs {
   position: absolute;
-  inset: -12% -6% auto;
-  height: 72%;
-  background-image:
-    radial-gradient(1.3px 1.3px at 12% 22%, rgba(255, 255, 255, 0.8), transparent 60%),
-    radial-gradient(1px 1px at 30% 8%, rgba(190, 220, 255, 0.65), transparent 60%),
-    radial-gradient(1.6px 1.6px at 46% 30%, rgba(255, 255, 255, 0.75), transparent 60%),
-    radial-gradient(1px 1px at 63% 14%, rgba(200, 210, 255, 0.55), transparent 60%),
-    radial-gradient(1.2px 1.2px at 78% 38%, rgba(255, 255, 255, 0.6), transparent 60%),
-    radial-gradient(1px 1px at 88% 10%, rgba(180, 225, 255, 0.6), transparent 60%),
-    radial-gradient(1.4px 1.4px at 22% 48%, rgba(210, 200, 255, 0.5), transparent 60%),
-    radial-gradient(1px 1px at 54% 52%, rgba(255, 255, 255, 0.45), transparent 60%);
-  opacity: 0.85;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.5;
 }
 
 /* The disc box is 92% of the art box, centred: the WebGL canvas overflows
@@ -3556,19 +3304,23 @@ html[lang='en'] .gi-home-card-stats span {
     display: none;
   }
 
-  /* WebGL fallback on desktop: static disc plus a labelled chip row in the
-     hero flow, so every region stays reachable without the canvas. */
+  /* WebGL fallback on desktop: static disc plus a labelled chip row over
+     the lower disc, so every region stays reachable without the canvas. */
   .gi-home-hotspots.is-fallback {
-    position: relative;
-    inset: auto;
-    width: auto;
+    position: absolute;
+    top: auto;
+    right: 90px;
+    bottom: 210px;
+    left: auto;
+    width: 440px;
+    height: auto;
+    max-width: 100%;
     aspect-ratio: auto;
-    z-index: 2;
+    z-index: 3;
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-end;
     gap: 8px;
-    padding: 16px 0 8px;
     pointer-events: auto;
   }
 
@@ -3581,15 +3333,15 @@ html[lang='en'] .gi-home-card-stats span {
     align-items: center;
     gap: 8px;
     width: auto;
-    height: 44px;
-    padding: 0 14px 0 12px;
-    border: 1px solid rgba(56, 189, 248, 0.4);
+    height: 36px;
+    padding: 0 13px 0 11px;
+    border: 1px solid var(--g-line2);
     border-radius: 999px;
-    background: rgba(8, 12, 28, 0.72);
+    background: rgba(18, 20, 23, 0.92);
   }
 
   .gi-home-hotspots.is-fallback .gi-home-heat-dot.is-on {
-    border-color: rgba(251, 191, 36, 0.85);
+    border-color: rgba(143, 211, 255, 0.75);
   }
 
   .gi-home-hotspots.is-fallback .gi-home-heat-dot.is-on::after {
@@ -3601,28 +3353,31 @@ html[lang='en'] .gi-home-card-stats span {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--ink);
-    font-size: 12.5px;
+    color: var(--g-ink);
+    font-size: 12px;
     opacity: 1;
     transform: none;
     transition: none;
   }
+
+  /* The anchor tick belongs to the live disc only, never to a chip. */
+  .gi-home-hotspots.is-fallback .gi-home-heat-dot.is-anchor::before {
+    display: none;
+  }
 }
 
-/* Outer atmosphere: a wide cyan bloom (40-80px of blur) hugging the limb.
-   The mask fades the layer to nothing before the box edges, in a circle:
-   without it the blur's filter region clips the bloom into a square halo. */
+/* Outer atmosphere: a wide, soft cold wash hugging the limb — ambient
+   light, not a neon ring. The mask fades the layer to nothing before the
+   box edges, in a circle: without it the blur's filter region clips the
+   wash into a square halo. */
 .gi-home-globe-atmo {
   position: absolute;
-  inset: -14%;
+  inset: -6%;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 62% 18%, rgba(56, 189, 248, 0.6), transparent 54%),
-    radial-gradient(circle at 30% 62%, rgba(37, 99, 235, 0.38), transparent 60%),
-    radial-gradient(circle at 78% 70%, rgba(34, 211, 238, 0.3), transparent 58%);
+  background: radial-gradient(circle closest-side, transparent 68%, rgba(60, 110, 150, 0.35) 82%, transparent 98%);
   -webkit-mask-image: radial-gradient(circle closest-side, #000 70%, transparent 97%);
   mask-image: radial-gradient(circle closest-side, #000 70%, transparent 97%);
-  filter: blur(48px);
+  filter: blur(24px);
 }
 
 .gi-home-globe-sphere {
@@ -3630,63 +3385,53 @@ html[lang='en'] .gi-home-card-stats span {
   inset: 0;
   overflow: hidden;
   border-radius: 50%;
-  background-color: #02040c;
+  background-color: #05070a;
   /* NASA Black Marble (Americas) disc, baked counter-clockwise so the bright
-     terminator limb arcs across the top, as in the reference. The baked file
-     is already cropped to the disc, so cover fills the circle edge to edge. */
+     terminator limb arcs across the top. The baked file is already cropped
+     to the disc, so cover fills the circle edge to edge. */
   background-image: url('/earth-night-americas.webp');
   background-repeat: no-repeat;
   background-size: cover;
   background-position: 50% 50%;
   box-shadow:
-    inset -26px -20px 70px rgba(1, 3, 12, 0.5),
-    inset 20px 16px 70px rgba(80, 170, 255, 0.16);
-  filter: saturate(1.28) brightness(1.55) contrast(1.05);
+    inset -26px -20px 70px rgba(0, 0, 0, 0.45),
+    inset 20px 16px 70px rgba(190, 225, 255, 0.1);
+  filter: brightness(1.28) contrast(1.08) saturate(0.92);
 }
 
-/* Terminator shading: day-side glow across the northern limb, deepening shadow
-   toward the lower-left, over the night photograph. */
+/* Terminator shading over the night photograph: a faint cool wash from the
+   upper left, deepening shadow toward the lower right. */
 .gi-home-globe-shade {
   position: absolute;
   inset: 0;
   border-radius: 50%;
   background:
-    linear-gradient(168deg, rgba(147, 224, 255, 0.34) 0%, rgba(56, 189, 248, 0.12) 26%, transparent 46%),
-    radial-gradient(circle at 66% 14%, rgba(150, 220, 255, 0.22), transparent 46%),
-    linear-gradient(38deg, transparent 58%, rgba(2, 6, 20, 0.42) 100%);
-  mix-blend-mode: screen;
+    radial-gradient(circle at 34% 26%, rgba(190, 225, 255, 0.2), transparent 46%),
+    radial-gradient(circle at 78% 82%, transparent 46%, rgba(4, 6, 8, 0.86) 78%);
 }
 
-/* Inner rim: 1px cyan-white edge plus layered bloom, the reference outline. */
+/* Disc edge: one cold hairline plus the wide soft ambient glow behind it. */
 .gi-home-globe-rim {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1px solid rgba(178, 240, 255, 0.85);
+  border: 1px solid rgba(150, 190, 220, 0.16);
   box-shadow:
-    0 0 42px rgba(56, 189, 248, 0.5),
-    0 0 130px rgba(56, 189, 248, 0.3),
-    inset 0 0 58px rgba(56, 189, 248, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
-}
-
-/* Orbits are gone: the reference has a clean planet with no drawn rings. */
-.gi-home-orbit {
-  display: none;
+    0 0 120px 30px rgba(60, 110, 150, 0.18),
+    0 40px 120px rgba(0, 0, 0, 0.8);
 }
 
 /* Clickable demo hotspots on the planet: real buttons over the hero, labels
    on hover/focus/selection. This box mirrors .gi-home-art exactly (same
-   top/right/width/aspect), so dot percentages are sphere percentages and
-   track the globe at every width; z-index keeps the dots above the panels
-   the disc bleeds behind, while the sphere itself stays underneath them. */
+   top/right/size), so dot percentages are sphere percentages and track the
+   globe at every width. */
 .gi-home-hotspots {
   position: absolute;
-  top: -32px;
-  right: -10vw;
-  z-index: 3;
-  width: clamp(500px, 52vw, 740px);
-  aspect-ratio: 1;
+  top: -64px;
+  right: -160px;
+  z-index: 1;
+  width: 900px;
+  height: 900px;
   pointer-events: none;
 }
 
@@ -3706,26 +3451,15 @@ html[lang='en'] .gi-home-card-stats span {
   font: inherit;
 }
 
+/* The one colour on the page: 9px ice-blue locator points with a soft halo. */
 .gi-home-heat-dot-core {
-  width: 11px;
-  height: 11px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  background: #7dd3fc;
+  background: var(--g-ice);
   box-shadow:
-    0 0 12px rgba(56, 189, 248, 0.95),
-    0 0 26px rgba(56, 189, 248, 0.5);
-  animation: gi-heat-pulse 2.8s ease-in-out infinite;
-}
-
-@keyframes gi-heat-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.18);
-  }
+    0 0 0 4px rgba(143, 211, 255, 0.14),
+    0 0 18px rgba(143, 211, 255, 0.55);
 }
 
 .gi-home-heat-dot-label {
@@ -3733,10 +3467,10 @@ html[lang='en'] .gi-home-card-stats span {
   left: 50%;
   top: calc(50% + 15px);
   padding: 3px 9px;
-  border: 1px solid rgba(125, 211, 252, 0.5);
+  border: 1px solid var(--g-line2);
   border-radius: 999px;
-  background: rgba(6, 10, 24, 0.85);
-  color: #e0f2fe;
+  background: rgba(18, 20, 23, 0.92);
+  color: var(--g-ink);
   font-size: 11px;
   white-space: nowrap;
   opacity: 0;
@@ -3755,445 +3489,182 @@ html[lang='en'] .gi-home-card-stats span {
 .gi-home-heat-dot.is-on::after {
   content: '';
   position: absolute;
-  inset: 4px;
-  border: 1px solid rgba(251, 191, 36, 0.8);
+  inset: 14px;
+  border: 1px solid rgba(143, 211, 255, 0.5);
   border-radius: 50%;
 }
 
 .gi-home-heat-dot.is-on .gi-home-heat-dot-core {
-  background: #fbbf24;
   box-shadow:
-    0 0 0 5px rgba(251, 191, 36, 0.25),
-    0 0 18px rgba(251, 191, 36, 0.9);
+    0 0 0 6px rgba(143, 211, 255, 0.18),
+    0 0 22px rgba(143, 211, 255, 0.8);
+}
+
+/* Short fading tick from the active locator toward the floating HUD card. */
+@media (min-width: 1081px) {
+  .gi-home-heat-dot.is-anchor::before {
+    content: '';
+    position: absolute;
+    left: calc(50% - 52px);
+    top: 50%;
+    width: 44px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(143, 211, 255, 0.7));
+    pointer-events: none;
+  }
 }
 
 .gi-home-heat-dot:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--g-ice);
   outline-offset: 2px;
 }
+/* ------------------------------------------------------------ bottom row */
 
-/* --------------------------------------------------------------- panels */
-
-.gi-home-panels {
-  position: relative;
+/* Three equal graphite cards pinned to the foot of the first screen:
+   arc composition (real bars), recent play (real rows) and the demo
+   regional heat summary (pill-labelled, never real data). */
+.gi-home-cardrow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 36px;
   z-index: 2;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  padding-bottom: 48px;
+  gap: 14px;
 }
 
-.gi-home-panel {
-  --panel-accent: var(--accent);
+.gi-home-minicard {
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 20px;
+  min-height: 150px;
+  padding: 16px 18px 15px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 20px;
-  background: rgba(10, 14, 32, 0.55);
-  backdrop-filter: blur(18px);
+  border: 1px solid var(--g-line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(20, 23, 26, 0.92), rgba(15, 17, 20, 0.92));
 }
 
-/* One white highlight along the top edge; panel identity lives in the icon. */
-.gi-home-panel::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22) 30%, rgba(255, 255, 255, 0.22) 70%, transparent);
-}
-
-.gi-home-panel--rank {
-  --panel-accent: #8b5cf6;
-}
-
-.gi-home-panel--chart {
-  --panel-accent: #22d3ee;
-}
-
-.gi-home-panel--dist {
-  --panel-accent: #f472b6;
-}
-
-.gi-home-panel-head {
+.gi-home-minicard-head {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.gi-home-panel-icon {
-  display: grid;
-  place-items: center;
-  align-self: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border: 1px solid rgba(167, 139, 250, 0.34);
-  border-radius: 9px;
-  background: rgba(167, 139, 250, 0.14);
-  color: var(--accent);
-}
-
-.gi-home-panel-icon--cyan {
-  border-color: rgba(56, 189, 248, 0.34);
-  background: rgba(56, 189, 248, 0.14);
-  color: var(--accent-3);
-}
-
-.gi-home-panel-icon--pink {
-  border-color: rgba(255, 61, 154, 0.34);
-  background: rgba(255, 61, 154, 0.14);
-  color: var(--accent-2);
-}
-
-.gi-home-panel-head > div {
-  min-width: 0;
-  margin-right: auto;
-}
-
-.gi-home-panel-head h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-}
-
-.gi-home-panel-link {
-  display: inline-flex;
   align-items: center;
-  gap: 2px;
-  flex: none;
-  color: var(--ink-faint);
-  font-size: 12px;
-  line-height: 1.25;
-  text-decoration: none;
-  transition: color 160ms ease;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--g-dim);
 }
 
-.gi-home-panel-link:hover {
-  color: var(--accent-3);
-}
-
-/* One provenance line, kept because it says what the numbers actually are. */
-.gi-home-panel-note {
-  margin: 6px 0 12px;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-
-.gi-home-panel-empty {
-  margin: auto 0;
-  padding: 16px 0;
-  color: var(--ink-dim);
-  font-size: 12.5px;
-  line-height: 1.7;
-}
-
-/* ranking — five cover cards with a numbered badge, as in the reference */
-
-.gi-home-rank {
-  display: grid;
-  /* No flex stretch: the tallest panel sets the row height, the covers keep
-     their own fixed portrait ratio instead of being pulled tall. */
-  flex: none;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.gi-home-rank li {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  min-height: 0;
-}
-
-.gi-home-rank li:hover .gi-home-rank-cover {
-  transform: translateY(-2px);
-}
-
-/* Fixed portrait ratio for the five covers (the panel row is as tall as its
-   tallest panel; covers are not stretched to fill it). */
-.gi-home-rank-cover {
-  position: relative;
-  display: block;
-  flex: none;
-  aspect-ratio: 1 / 2;
-  width: 100%;
-  overflow: hidden;
-  border-radius: 8px;
-  background: rgba(167, 139, 250, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  transition: transform 160ms ease;
-}
-
-.gi-home-rank-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.gi-home-rank-no {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  display: grid;
-  place-items: center;
-  min-width: 19px;
-  height: 19px;
-  padding: 0 4px;
-  border-radius: 6px;
-  background: rgba(8, 6, 18, 0.84);
-  color: var(--ink);
-  font-family: var(--font-mono);
+.gi-home-minicard-head i {
+  font-style: normal;
   font-size: 10px;
-  font-weight: 600;
-  backdrop-filter: blur(4px);
-}
-
-.gi-home-rank li:first-child .gi-home-rank-no {
-  background: linear-gradient(140deg, #fbbf24, #f97316);
-  color: #2a1400;
-  box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
-}
-
-.gi-home-rank-main {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  line-height: 1.3;
-}
-
-.gi-home-rank-main b {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 600;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.gi-home-rank-main small {
-  overflow: hidden;
-  color: var(--ink-faint);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  text-overflow: ellipsis;
+  letter-spacing: 0.1em;
+  color: var(--g-dimmer);
   white-space: nowrap;
 }
 
-.gi-home-rank-main small + small {
-  color: rgba(167, 139, 250, 0.66);
-  font-size: 10px;
+.gi-home-minicard-num {
+  margin: 8px 0 0;
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-ink);
 }
 
-/* overview chart */
+.gi-home-minicard-num em {
+  margin-left: 6px;
+  font-size: 12px;
+  font-style: normal;
+  letter-spacing: 0;
+  color: var(--g-dim);
+}
 
-.gi-home-chart {
+.gi-home-minicard-note {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--g-dimmer);
+}
+
+/* Arc composition bars: greyscale only, the largest share lit pale. */
+.gi-home-bars {
   display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 46px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.gi-home-bars i {
   flex: 1;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 2px;
+  min-height: 4px;
+  border-radius: 2px 2px 0 0;
+  background: #2a2f35;
 }
 
-.gi-home-chart svg {
-  width: 100%;
-  height: 132px;
-  overflow: visible;
+.gi-home-bars i.on {
+  background: linear-gradient(180deg, #d3dce4, #93a0ac);
 }
 
-.gi-home-chart-grid {
-  stroke: rgba(255, 255, 255, 0.08);
-  stroke-width: 1;
-}
-
-.gi-home-chart-tick,
-.gi-home-chart-year {
-  fill: var(--ink-faint);
-  font-family: var(--font-mono);
-  font-size: 8px;
-}
-
-.gi-home-chart-line {
-  fill: none;
-  stroke: var(--arc);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--arc) 70%, transparent));
-}
-
-.gi-home-chart-dot {
-  fill: var(--arc);
-  stroke: #07060f;
-  stroke-width: 1;
-}
-
-.gi-home-chart-legend {
+/* Quiet inline rows (recent games, demo regions): name, then the figure. */
+.gi-home-minicard-rows {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 6px 18px;
   margin: auto 0 0;
-  padding: 0;
+  padding: 12px 0 0;
   list-style: none;
 }
 
-.gi-home-chart-legend li {
+.gi-home-minicard-rows li {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-dim);
-  font-size: 12px;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-
-.gi-home-chart-legend i {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--arc);
-  box-shadow: 0 0 7px var(--arc);
-}
-
-/* distribution — the honest stand-in for a world map: recorded hours per arc */
-
-.gi-home-dist {
-  display: block;
-  margin-top: 2px;
-}
-
-/* The honest stand-in for a world map: glowing arc segments around one real
-   total — a star ring of recorded hours, never invented geography. */
-.gi-home-donut {
-  position: relative;
-  width: clamp(96px, 9vw, 112px);
-  margin: 0 auto 8px;
-  aspect-ratio: 1;
-}
-
-.gi-home-donut::before {
-  content: '';
-  position: absolute;
-  inset: -9%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(167, 139, 250, 0.18), transparent 68%);
-  filter: blur(6px);
-}
-
-.gi-home-donut-seg {
-  filter: drop-shadow(0 0 5px var(--arc));
-}
-
-.gi-home-donut svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.gi-home-donut-track {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.06);
-}
-
-.gi-home-donut-center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  line-height: 1.15;
-  text-align: center;
-}
-
-.gi-home-donut-center b {
-  font-family: var(--font-display);
-  font-size: clamp(19px, 1.6vw, 23px);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #fff;
-  text-shadow: 0 0 18px rgba(167, 139, 250, 0.55);
-}
-
-.gi-home-donut-center span {
-  color: var(--ink-dim);
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-}
-
-.gi-home-dist-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 14px;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--g-dimmer);
 }
 
-.gi-home-dist-list li {
-  display: grid;
-  grid-template-columns: 7px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 8px;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.gi-home-dist-list li i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--arc);
-  box-shadow: 0 0 7px var(--arc);
-}
-
-.gi-home-dist-list li span {
+.gi-home-minicard-rows li > span {
   overflow: hidden;
+  max-width: 150px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.gi-home-dist-list li b {
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 12.5px;
+.gi-home-minicard-rows b {
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-size: 10.5px;
   font-weight: 500;
+  color: #c9d1d9;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.gi-home-dist-list li small {
-  grid-column: 2 / -1;
-  color: var(--ink-faint);
-  font-family: var(--font-mono);
+.gi-home-minicard-rows small {
   font-size: 10px;
-  line-height: 1.3;
+  color: var(--g-dimmer);
+  white-space: nowrap;
 }
 
-.gi-home-dist-list li.is-muted {
-  grid-column: 1 / -1;
-  grid-template-columns: 7px minmax(0, 1fr);
-  color: var(--ink-faint);
-  font-size: 9px;
+/* Demo provenance pill: dim text, hairline border, readable at a glance. */
+.gi-home-demo-pill {
+  padding: 3px 9px;
+  border: 1px solid var(--g-line2);
+  border-radius: 999px;
+  background: var(--g-card);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--g-dim);
+  white-space: nowrap;
 }
-
-.gi-home-dist-list li.is-muted i {
-  background: rgba(255, 255, 255, 0.18);
-  box-shadow: none;
-}
-
 /* --------------------------------------------------------------- footer */
 
 .gi-home-footer {
@@ -4202,12 +3673,12 @@ html[lang='en'] .gi-home-card-stats span {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px 24px;
-  width: min(100%, var(--home-max));
+  width: 100%;
   margin: 0 auto;
-  padding: 0 clamp(16px, 4vw, 48px) 32px;
-  color: var(--ink-dim);
+  padding: 0 40px 32px;
+  color: var(--g-dimmer);
   font-size: 11px;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 .gi-home-footer-main {
@@ -4223,48 +3694,79 @@ html[lang='en'] .gi-home-card-stats span {
 
 .gi-home-footer-badge {
   flex: none;
-  padding: 3px 8px;
-  border: 1px solid rgba(167, 139, 250, 0.3);
+  padding: 3px 9px;
+  border: 1px solid var(--g-line2);
   border-radius: 999px;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.1em;
+  color: var(--g-dim);
+  font-family: var(--g-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
 .gi-home-footer-badge.is-live {
-  border-color: rgba(52, 211, 153, 0.4);
-  color: var(--good);
+  color: var(--g-ink);
 }
 
 .gi-home-footer-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 18px;
-  font-family: var(--font-mono);
+  font-family: var(--g-mono);
   font-size: 10px;
 }
-
 /* --------------------------------------------------------- responsive */
+
+/* Between the reference widths the stage shrinks slightly; the HUD card
+   tracks the smaller disc centre (right offset = centre − card edge). */
+@media (max-width: 1400px) and (min-width: 1081px) {
+  .gi-home-art {
+    top: -48px;
+    right: -180px;
+    width: 800px;
+    height: 800px;
+  }
+
+  .gi-home-hotspots {
+    top: -48px;
+    right: -180px;
+    width: 800px;
+    height: 800px;
+  }
+
+  .gi-home-hud {
+    right: 276px;
+    top: 274px;
+  }
+}
 
 @media (max-width: 1080px) {
   .gi-home-hero {
-    padding-top: 6px;
+    flex-direction: column;
+    min-height: 0;
   }
 
   .gi-home-copy {
-    max-width: none;
+    width: 100%;
+    max-width: 560px;
+    padding-top: 28px;
+    padding-bottom: 0;
   }
 
-  /* The planet retreats behind the copy instead of pushing it down: faded,
-     bleeding off the top-right, never covering the title or the player card. */
+  .gi-home-hero-foot {
+    margin-top: 26px;
+  }
+
+  /* The globe leaves the backdrop and becomes a centred stage in flow. */
   .gi-home-art {
-    top: 16px;
-    right: -24vw;
-    width: min(80vw, 560px);
-    opacity: 0.55;
-    z-index: 0;
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(62vw, 420px);
+    height: auto;
+    margin: 20px auto 0;
+    opacity: 1;
+    z-index: 1;
   }
 
   /* No hover on small screens: the drag hint sits at the foot of the disc
@@ -4275,28 +3777,20 @@ html[lang='en'] .gi-home-card-stats span {
     opacity: 1;
   }
 
-  /* Behind body copy the hard 1px rim reads as a stray line — soften it. */
-  .gi-home-globe-rim {
-    border-color: rgba(150, 225, 255, 0.38);
-    box-shadow:
-      0 0 34px rgba(56, 189, 248, 0.3),
-      0 0 90px rgba(56, 189, 248, 0.18),
-      inset 0 0 40px rgba(56, 189, 248, 0.12);
-  }
-
-  /* On small screens the planet is a faded backdrop, so the hotspots become
-     a labelled row in the hero flow instead of dots on the disc. */
+  /* On small screens the hotspots become a labelled chip row in the flow
+     (the desktop fallback uses the same treatment above the disc). */
   .gi-home-hotspots {
     position: relative;
-    inset: auto;
+    top: auto;
+    right: auto;
     width: auto;
-    aspect-ratio: auto;
+    height: auto;
     z-index: 2;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
-    padding: 16px 0 8px;
+    padding: 14px 0 4px;
     pointer-events: auto;
   }
 
@@ -4309,15 +3803,15 @@ html[lang='en'] .gi-home-card-stats span {
     align-items: center;
     gap: 8px;
     width: auto;
-    height: 44px;
-    padding: 0 14px 0 12px;
-    border: 1px solid rgba(56, 189, 248, 0.4);
+    height: 40px;
+    padding: 0 13px 0 11px;
+    border: 1px solid var(--g-line2);
     border-radius: 999px;
-    background: rgba(8, 12, 28, 0.72);
+    background: rgba(18, 20, 23, 0.92);
   }
 
   .gi-home-heat-dot.is-on {
-    border-color: rgba(251, 191, 36, 0.85);
+    border-color: rgba(143, 211, 255, 0.75);
   }
 
   .gi-home-heat-dot.is-on::after {
@@ -4329,8 +3823,8 @@ html[lang='en'] .gi-home-card-stats span {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--ink);
-    font-size: 12.5px;
+    color: var(--g-ink);
+    font-size: 12px;
     opacity: 1;
     transform: none;
     transition: none;
@@ -4341,36 +3835,30 @@ html[lang='en'] .gi-home-card-stats span {
     display: inline-flex;
   }
 
+  /* HUD drops below the globe as a full-width card. */
+  .gi-home-hud {
+    position: relative;
+    right: auto;
+    top: auto;
+    width: 100%;
+    max-width: 420px;
+    margin: 14px auto 0;
+  }
+
+  .gi-home-cardrow {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    margin-top: 18px;
+  }
+
+  .gi-home-nav-name {
+    display: none;
+  }
+
   .gi-home-cta {
     flex-wrap: wrap;
-  }
-
-  .gi-home-title {
-    font-size: clamp(32px, 6vw, 52px);
-  }
-
-  .gi-home-card {
-    max-width: none;
-  }
-
-  .gi-home-panels {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .gi-home-panel--dist {
-    grid-column: 1 / -1;
-  }
-
-  .gi-home-dist {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 18px;
-    max-width: 520px;
-  }
-
-  .gi-home-donut {
-    margin: 0;
   }
 }
 
@@ -4378,13 +3866,13 @@ html[lang='en'] .gi-home-card-stats span {
   .gi-home-nav {
     flex-wrap: wrap;
     gap: 10px 14px;
+    padding: 20px 20px 0;
   }
 
   .gi-home-links {
     order: 3;
     width: 100%;
     margin: 0;
-    padding-bottom: 10px;
     overflow-x: auto;
     justify-content: flex-start;
     scrollbar-width: none;
@@ -4398,42 +3886,36 @@ html[lang='en'] .gi-home-card-stats span {
     margin-left: auto;
   }
 
-  .gi-home-panels {
+  .gi-home-main {
+    padding: 0 20px;
+  }
+
+  .gi-home-footer {
+    padding: 0 20px 28px;
+  }
+
+  .gi-home-big {
+    font-size: clamp(54px, 14vw, 72px);
+  }
+
+  .gi-home-big small {
+    font-size: 18px;
+  }
+
+  .gi-home-cardrow {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .gi-home-panel--dist {
-    grid-column: auto;
-  }
-
-  .gi-home-dist {
-    max-width: none;
-  }
-
-  /* Stacked panels have auto height, so the stretch-fill covers need their
-     fixed ratio back or they would collapse to zero height. */
-  .gi-home-rank-cover {
-    flex: none;
-    aspect-ratio: 4 / 5;
-  }
-
 }
 
 @media (max-width: 560px) {
-  .gi-home-brand-text small {
-    display: none;
-  }
-
   .gi-home-links {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0 16px;
-    overflow: visible;
   }
 
   .gi-home-links > a,
   .gi-home-more > summary {
-    padding: 6px 0;
+    padding: 6px 10px;
     font-size: 11px;
   }
 
@@ -4441,48 +3923,8 @@ html[lang='en'] .gi-home-card-stats span {
     display: none;
   }
 
-  .gi-home-art {
-    top: 12px;
-    right: -42vw;
-    width: 122vw;
-    opacity: 0.5;
-  }
-
-  .gi-home-title {
-    font-size: clamp(27px, 7.8vw, 36px);
-  }
-
-  /* Three segments collapse to two rows: avatar+name+stats, then the identity
-     line full-width — the title stays visible instead of being hidden. */
-  .gi-home-card {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      'avatar body'
-      'avatar bio';
-    gap: 8px 16px;
-    padding: 16px;
-  }
-
-  .gi-home-card-bio {
-    padding-left: 0;
-    border-left: none;
-  }
-
-  .gi-home-card-stats {
-    gap: 0 10px;
-  }
-
-  html[lang='en'] .gi-home-card-stats li svg {
-    display: none;
-  }
-
-  .gi-home-card-stats b {
-    font-size: 13px;
-  }
-
-  .gi-home-tools {
-    margin-left: 0;
-    flex-wrap: wrap;
+  .gi-home-meta {
+    gap: 16px;
   }
 
   .gi-home-hero-cta {
@@ -4496,56 +3938,15 @@ html[lang='en'] .gi-home-card-stats span {
     text-align: center;
   }
 
-  /* Five covers are unreadable on a phone; three per row keeps names and dates. */
-  .gi-home-rank {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px 8px;
-  }
-
-  .gi-home-rank-cover {
-    flex: none;
-    aspect-ratio: 1 / 1;
-  }
-
-  /* The split list stacks under a centred ring on phones. */
-  .gi-home-dist {
-    display: block;
-    max-width: none;
-  }
-
-  .gi-home-donut {
-    margin: 0 auto 10px;
-  }
-
-  .gi-home-heat-regions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .gi-home-heat-games li {
-    grid-template-columns: 22px 64px minmax(0, 1fr) auto;
-    gap: 9px;
-  }
-
-  .gi-home-heat-cover {
-    width: 64px;
-    height: 32px;
-  }
-
-  .gi-home-cta-gem {
-    width: 48px;
-    height: 48px;
-  }
-
   .gi-home-footer {
     flex-direction: column;
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .gi-home-kicker,
-  .gi-home-title,
+  .gi-home-big,
   .gi-home-sub,
-  .gi-home-card,
+  .gi-home-meta,
   .gi-home-hero-cta {
     animation: none;
   }
@@ -4556,14 +3957,6 @@ html[lang='en'] .gi-home-card-stats span {
 
   .gi-home-hero-cta:hover {
     transform: none;
-  }
-
-  /* The planet is a still photograph layer: no motion at any setting. */
-  .gi-home-globe,
-  .gi-home-globe-sphere,
-  .gi-home-globe-atmo,
-  .gi-home-heat-dot-core {
-    animation: none;
   }
 
   .gi-home-hint {

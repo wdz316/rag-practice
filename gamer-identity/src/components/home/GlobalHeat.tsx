@@ -1,17 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Icon } from '@/components/ui/Icon';
 
 export type HeatGame = { name: string; share: number; coverUrl: string | null };
-export type HeatRegion = { id: string; name: string; share: number; games: HeatGame[] };
+export type HeatRegion = { id: string; name: string; nameAlt: string; share: number; games: HeatGame[] };
 export type HeatLabels = {
-  title: string;
   demo: string;
-  note: string;
   global: string;
   shareLabel: string;
-  topGames: string;
+  hourUnit: string;
+  hottest: string;
+  topRegion: string;
+  regionsLine: string;
 };
 
 /**
@@ -173,18 +173,24 @@ void main() {
   vec2 uv = vec2((lon + 3.14159265) / 6.2831853, (phi + 1.5707963) / 3.14159265);
   vec3 col = texture2D(uTex, uv).rgb;
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  vec3 lifted = col * 1.35 + vec3(0.012, 0.020, 0.045);
+  // Graphite grade: lift the night side, gentle contrast, slight
+  // desaturation, and only a faint cold limb — ambient light, never neon.
+  vec3 lifted = col * 1.28;
   float hi = smoothstep(0.45, 0.95, lum);
-  col = mix(lifted, col * 1.18 + vec3(0.030, 0.015, 0.0), hi * 0.85);
+  col = mix(lifted, col * 1.22, hi * 0.85);
+  float grey = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(grey), col, 0.72);
+  col = (col - 0.5) * 1.08 + 0.5;
+  col.b *= 0.72;
   vec3 n = vec3(sx, sy, sz);
   vec3 sunDir = normalize(vec3(0.75, 0.38, 0.45));
   float ndl = dot(n, sunDir);
   float term = exp(-abs(ndl) * 5.0);
-  col += vec3(0.55, 0.28, 0.08) * term * 0.10 * (1.0 - hi);
-  col += vec3(0.10, 0.22, 0.38) * smoothstep(0.1, 0.9, ndl) * 0.10;
-  col *= 0.72 + 0.28 * sz;
+  col += vec3(0.55, 0.28, 0.08) * term * 0.05 * (1.0 - hi);
+  col += vec3(0.20, 0.30, 0.40) * smoothstep(0.1, 0.9, ndl) * 0.04;
+  col *= 0.78 + 0.22 * sz;
   float fres = pow(1.0 - sz, 2.2);
-  col += vec3(0.30, 0.68, 1.0) * fres * 0.38;
+  col += vec3(0.45, 0.60, 0.75) * fres * 0.08;
   // One pixel of alpha antialiasing at the limb; still exactly 0 outside.
   float aa = 1.0 - smoothstep(0.99, 1.0, rim);
   gl_FragColor = vec4(col, aa);
@@ -626,6 +632,11 @@ export function HeatHotspots({
         onPointerCancel={(event) => endDrag(event, false)}
         onKeyDown={onKeyDown}
       >
+        <svg className="gi-home-arcs" viewBox="0 0 900 900" fill="none" aria-hidden="true">
+          <ellipse cx="450" cy="450" rx="392" ry="150" stroke="rgba(150,205,240,.16)" strokeDasharray="2 7" transform="rotate(-18 450 450)" />
+          <ellipse cx="450" cy="450" rx="360" ry="120" stroke="rgba(150,205,240,.10)" strokeDasharray="1 9" transform="rotate(24 450 450)" />
+          <ellipse cx="450" cy="450" rx="410" ry="310" stroke="rgba(150,205,240,.07)" />
+        </svg>
         <div className="gi-home-globe">
           <div className="gi-home-globe-atmo" />
           <div className="gi-home-globe-sphere" />
@@ -636,8 +647,7 @@ export function HeatHotspots({
         <span className="gi-home-hint" aria-hidden="true">
           {hint}
         </span>
-        <span className="gi-home-orbit gi-home-orbit--a" />
-        <span className="gi-home-orbit gi-home-orbit--b" />
+
       </div>
 
       <div className={`gi-home-hotspots${mode === 'fallback' ? ' is-fallback' : ''}`}>
@@ -645,6 +655,7 @@ export function HeatHotspots({
           const geo = REGION_GEO[region.id];
           const spot = geo ? projectRegion(geo.lat, geo.lon) : { x: 50, y: 50, visible: false };
           const isOn = selection === region.id;
+          const isAnchor = region.id === (selection === GLOBAL ? 'asia' : selection);
           return (
             <button
               key={region.id}
@@ -654,7 +665,7 @@ export function HeatHotspots({
               }}
               type="button"
               data-region={region.id}
-              className={`gi-home-heat-dot${isOn ? ' is-on' : ''}${spot.visible ? '' : ' is-far'}`}
+              className={`gi-home-heat-dot${isOn ? ' is-on' : ''}${isAnchor ? ' is-anchor' : ''}${spot.visible ? '' : ' is-far'}`}
               style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
               aria-label={region.name}
               aria-pressed={isOn}
@@ -672,86 +683,99 @@ export function HeatHotspots({
   );
 }
 
-export function HeatPanel({
+/**
+ * Floating HUD card pinned beside the disc centre: the selected region's
+ * demo figures, or the global summary before any selection. Shares are
+ * demo data and stay pill-labelled on the card; the hours figure is the
+ * region share of this player's real total, shown under that same label.
+ * The card only reads the shared selection — it never moves on its own
+ * when the globe is dragged away from a selected region.
+ */
+export function HeatHud({
   regions,
   labels,
+  totalHours,
 }: {
   regions: HeatRegion[];
   labels: HeatLabels;
+  totalHours: number;
 }) {
   const selection = useHeatSelection();
   const region =
     selection === GLOBAL ? null : regions.find((entry) => entry.id === selection) ?? null;
+  const topRegion = [...regions].sort((a, b) => b.share - a.share)[0];
+  const topGame = region
+    ? [...region.games].sort((a, b) => b.share - a.share)[0]
+    : null;
+
+  const sparkValues = region ? region.games.map((entry) => entry.share) : regions.map((entry) => entry.share);
+  const sparkMax = Math.max(...sparkValues, 1);
+  const sparkPoints = sparkValues
+    .map((value, index) => {
+      const x = sparkValues.length > 1 ? (index * 214) / (sparkValues.length - 1) : 107;
+      const y = 30 - (value / sparkMax) * 24;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+
+  const hours = Math.round(region ? (totalHours * region.share) / 100 : totalHours);
 
   return (
-    <section className="gi-home-heat-panel" aria-labelledby="gi-home-heat-title">
-      <header className="gi-home-heat-head">
-        <span className="gi-home-panel-icon gi-home-panel-icon--cyan">
-          <Icon name="globe" size={16} />
+    <aside className="gi-home-hud" aria-live="polite">
+      <span className="gi-home-demo-pill">{labels.demo}</span>
+      <div className="gi-home-hud-head">
+        <span className="gi-home-hud-name">
+          <i className="gi-home-hud-dot" aria-hidden="true" />
+          <b>{region ? region.name : labels.global}</b>
+          <span aria-hidden="true">· {region ? region.nameAlt : 'GLOBAL'}</span>
         </span>
-        <h2 id="gi-home-heat-title">{labels.title}</h2>
-        <span className="gi-home-heat-demo">{labels.demo}</span>
-      </header>
-
-      <div className="gi-home-heat-body" aria-live="polite">
-        {region ? (
-          <div className="gi-home-heat-region">
-            <div className="gi-home-heat-region-head">
-              <h3>{region.name}</h3>
-              <p className="gi-home-heat-share">
-                <b>{region.share}%</b>
-                <span>{labels.shareLabel}</span>
-              </p>
-              <button
-                type="button"
-                className="gi-home-heat-global"
-                onClick={() => setSelected(GLOBAL)}
-              >
-                {labels.global}
-              </button>
-            </div>
-            <h4 className="gi-home-heat-top">{labels.topGames}</h4>
-            <ol className="gi-home-heat-games">
-              {region.games.map((entry, index) => (
-                <li key={`${entry.name}-${index}`}>
-                  <span className="gi-home-heat-rank">{index + 1}</span>
-                  <span className="gi-home-heat-cover">
-                    {entry.coverUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={entry.coverUrl} alt="" width={92} height={43} loading="lazy" />
-                    ) : (
-                      <span aria-hidden="true">{entry.name.charAt(0)}</span>
-                    )}
-                  </span>
-                  <span className="gi-home-heat-game-name">{entry.name}</span>
-                  <b>{entry.share}%</b>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : (
-          <ul className="gi-home-heat-regions">
-            {regions.map((entry) => (
-              <li key={entry.id}>
-                <button
-                  type="button"
-                  className="gi-home-heat-region-row"
-                  aria-pressed={false}
-                  onClick={() => setSelected(entry.id)}
-                >
-                  <span className="gi-home-heat-region-name">{entry.name}</span>
-                  <span className="gi-home-heat-bar" aria-hidden="true">
-                    <i style={{ width: `${entry.share}%` }} />
-                  </span>
-                  <b>{entry.share}%</b>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <span className="gi-home-hud-head-right">
+          {region ? (
+            <span className="gi-home-hud-share">{region.share}%</span>
+          ) : (
+            <span className="gi-home-hud-share">{labels.regionsLine}</span>
+          )}
+          {region ? (
+            <button
+              type="button"
+              className="gi-home-hud-reset"
+              aria-label={labels.global}
+              onClick={() => setSelected(GLOBAL)}
+            >
+              ×
+            </button>
+          ) : null}
+        </span>
       </div>
-
-      <p className="gi-home-heat-note">{labels.note}</p>
-    </section>
+      <span className="gi-home-sr">
+        {region ? `${region.share}% ${labels.shareLabel}` : labels.regionsLine}
+      </span>
+      <p className="gi-home-hud-big">
+        {hours.toLocaleString('en-US')}
+        <small>{labels.hourUnit}</small>
+      </p>
+      <p className="gi-home-hud-row">
+        <span>{region ? labels.hottest : labels.topRegion}</span>
+        <b>{region ? topGame?.name : `${topRegion.name} ${topRegion.share}%`}</b>
+      </p>
+      <svg
+        className="gi-home-hud-spark"
+        viewBox="0 0 214 34"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <polyline
+          points={sparkPoints}
+          fill="none"
+          stroke="rgba(143,211,255,.75)"
+          strokeWidth="1.4"
+        />
+        <polygon
+          points={`${sparkPoints} 214,34 0,34`}
+          fill="rgba(143,211,255,.10)"
+          stroke="none"
+        />
+      </svg>
+    </aside>
   );
 }

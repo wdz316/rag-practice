@@ -593,7 +593,7 @@ async function main() {
     );
     assert.ok(!/log in|sign in|登录/i.test(home), 'the portal has a second login entry');
   });
-  check('the portal has exactly one entry CTA, a crown and the real night-Earth asset', () => {
+  check('the portal has exactly one graphite entry CTA, the feature band and the real night-Earth asset', () => {
     const home = read('src/components/HomeView.tsx');
     // Design decision: only the hero pill under the player card is an entry
     // point. The bottom section stays as a feature introduction, but it must
@@ -607,8 +607,8 @@ async function main() {
     assert.ok(!home.includes('gi-home-cta-btn'), 'the feature section grew its button back');
     assert.ok(/"gi-home-cta"/.test(home), 'the feature introduction section is gone');
     assert.ok(home.includes('gi-home-feature-list'), 'the feature points are gone');
-    assert.ok(home.includes('gi-home-card-crown'), 'the player card lost its crown mark');
-    assert.ok(home.includes('gi-home-donut-seg'), 'the arc ring lost its glowing segments');
+    assert.ok(home.includes('gi-home-demo-pill'), 'the heat card lost its demo pill');
+    assert.ok(home.includes('gi-home-bars'), 'the arc composition bars are gone');
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);
       assert.ok(
@@ -629,8 +629,8 @@ async function main() {
     // live planet is the WebGL equirectangular texture.
     assert.ok(aurora.includes("url('/earth-night-americas.webp')"), 'fallback planet layer lost its asset');
     assert.ok(
-      aurora.includes('clamp(500px, 52vw, 740px)'),
-      'planet size drifted from the reference bleed',
+      (aurora.match(/width: 900px/g) ?? []).length >= 2,
+      'planet stage drifted from the graphite reference size',
     );
     assert.ok(
       fs.existsSync(path.join(ROOT, 'public', 'earth-night-americas.webp')),
@@ -665,11 +665,11 @@ async function main() {
       }
     }
     const home = read('src/components/HomeView.tsx');
-    assert.ok(home.includes('HeatHotspots') && home.includes('HeatPanel'), 'portal lost the heat module');
+    assert.ok(home.includes('HeatHotspots') && home.includes('HeatHud'), 'portal lost the heat module');
     const heat = read('src/components/home/GlobalHeat.tsx');
-    assert.ok(heat.includes('gi-home-heat-demo'), 'heat panel lost its demo label');
+    assert.ok(heat.includes('gi-home-demo-pill'), 'HUD card lost its demo label');
     const aurora = read('src/app/aurora.css');
-    assert.ok(aurora.includes('.gi-home-heat-demo'), 'demo label lost its distinct styling');
+    assert.ok(aurora.includes('.gi-home-demo-pill'), 'demo pill lost its distinct styling');
     // True 3D globe: the shader inverts the same orthographic projection the
     // JS hotspots use, around a moving view centre (default facing Asia).
     // Constants and anchors are parsed from GlobalHeat itself and recomputed
@@ -766,25 +766,60 @@ async function main() {
     assert.ok(heat.includes('toLon: target.lon') && heat.includes('toLat: target.lat'), 'rotation target must be the region lat/lon');
     // The hotspot layer must mirror the globe box so percentages track it.
     assert.ok(
-      (aurora.match(/clamp\(500px, 52vw, 740px\)/g) ?? []).length >= 2,
+      (aurora.match(/width: 900px/g) ?? []).length >= 2,
       'hotspot layer no longer mirrors the globe geometry',
     );
     assert.ok(
-      (aurora.match(/top: -32px/g) ?? []).length >= 2,
+      (aurora.match(/top: -64px/g) ?? []).length >= 2,
       'globe/hotspot boxes no longer share the raised centre offset',
     );
-    // First-screen regression guards: nav scrim and the one-line title rule.
+    // First-screen regression guards: nav scrim and the big-number scale.
     assert.ok(
-      aurora.includes('linear-gradient(180deg, rgba(4, 6, 18, 0.9), transparent)'),
+      aurora.includes('linear-gradient(180deg, rgba(8, 9, 10, 0.9), transparent)'),
       'nav scrim gradient is gone',
     );
-    assert.ok(aurora.includes('@media (min-width: 1141px)'), 'one-line title breakpoint is gone');
+    assert.match(
+      aurora,
+      /\.gi-home-big \{[^}]*font-size: clamp\(60px, 6\.7vw, 96px\)/,
+      'hero big number lost its graphite scale',
+    );
     assert.ok(aurora.includes('font-variant-numeric: tabular-nums'), 'portal numbers lost tabular figures');
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);
       assert.ok(copy.homeHeatDemo.trim().length > 0, `${locale} missing demo label copy`);
       assert.ok(copy.homeHeatNote.trim().length > 0, `${locale} missing demo note copy`);
       assert.ok(copy.homeGlobeHint.trim().length > 0, `${locale} missing globe drag hint copy`);
+    }
+    // Round 8 graphite HUD: first-screen anchors (hero height, floating
+    // HUD, bottom card row in-flow at the foot) and the colour ban. The
+    // ban scopes to portal (.gi-home*) rules plus the two portal
+    // components; the player poster keeps its own theme elsewhere.
+    assert.match(aurora, /\.gi-home-hero \{[^}]*min-height:/, 'hero lost its first-screen height anchor');
+    assert.match(aurora, /\.gi-home-cardrow \{[^}]*position: absolute/, 'bottom cards left the first screen');
+    assert.match(aurora, /\.gi-home-hud \{[^}]*position: absolute/, 'HUD card is no longer floating over the globe');
+    assert.ok(heat.includes('gi-home-hud'), 'HUD card component is gone');
+    assert.ok(heat.includes('is-anchor'), 'HUD anchor tick is gone');
+    assert.ok(aurora.includes('#8fd3ff'), 'ice accent token is gone');
+    const homeRules = aurora
+      .split('}')
+      .filter((chunk) => chunk.includes('.gi-home'))
+      .join('}')
+      .toLowerCase();
+    const homeViewText = read('src/components/HomeView.tsx').toLowerCase();
+    const heatText = heat.toLowerCase();
+    for (const banned of ['#a855f7', '#8b5cf6', 'purple', 'violet', 'magenta']) {
+      assert.ok(!homeRules.includes(banned), `legacy colour ${banned} is back in portal styles`);
+      assert.ok(!homeViewText.includes(banned), `legacy colour ${banned} is back in HomeView`);
+      assert.ok(!heatText.includes(banned), `legacy colour ${banned} is back in GlobalHeat`);
+    }
+    for (const locale of LOCALES) {
+      const { copy } = getTheme('cyber-neon', locale);
+      for (const key of [
+        'homeEyebrow', 'homeHeroSub', 'homeBrandMain', 'homeLegendDrag',
+        'homeCardArcsTitle', 'homeCardRecentTitle', 'homeHudHottest', 'homeHudRegions',
+      ]) {
+        assert.ok(copy[key] && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
+      }
     }
     // Portal-only: the demo module and its data may be referenced from the
     // portal and its own files, nowhere else in src.
