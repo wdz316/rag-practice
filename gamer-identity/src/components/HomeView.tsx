@@ -1,25 +1,30 @@
-import { Icon } from '@/components/ui/Icon';
-import { DEMO_GLOBAL } from '@/data/demo-global';
-import { fill, formatDate, formatDateCompact, formatNumber, formatPlaytime, initials } from '@/domain/format';
 import { buildPageData, homePath, profilePath } from '@/lib/page-data';
+import { formatNumber } from '@/domain/format';
 import type { Locale } from '@/types/player';
-import { HeatHotspots, HeatHud } from './home/GlobalHeat';
+import { CoverWall } from './home/CoverWall';
+import {
+  HOME_AGGREGATE_MIN_PLAYERS,
+  HOME_AGGREGATE_PLAYERS,
+  HOME_DEMO_GAMES,
+  HOME_DEMO_NEVER_PLAYED,
+  HOME_DEMO_TOTAL_HOURS,
+} from './home/homeDemoData';
 
 type SearchParams = Promise<{ player?: string }>;
 
 /**
- * The GI landing page in the graphite HUD composition: nav, a left column
- * led by the player's total hours, the free-spin WebGL globe with region
- * hotspots and its floating HUD card, and three bottom cards (real arc
- * bars, real recent play, demo-labelled regional heat). The hero pill is
- * still the page's single entry point, by design decision; the feature
- * band below the first screen carries no button.
+ * 首页 M7 三段式（定稿方向）：第一屏定位 + 档案样品 + 唯一转化入口，
+ * 第二屏示例数据（带「示例」标签，聚合区带样本下限闸门），第三屏能做什么
+ * + 愿景。权重约 60/25/15。
  *
- * There is no account system behind this page, so the single entry point
- * opens the player's own archive. Figures are only what this library can
- * support: arcs split recorded hours, recent play anchors its 14-day
- * window on the newest dated record, and the regional shares remain
- * demo data, labelled wherever they render.
+ * 红线：全页只有一个 CTA（首屏「开启我的档案」），第二、三屏不放第二个
+ * 按钮或链接式入口；页内所有示例数字都来自 homeDemoData（示例数据，
+ * 不得进入 /player 或任何档案页数据源）；本阶段纯前端，不新增接口。
+ * GlobalHeat（地球/热度演示模块）文件与样式保留，但首页不再引用它，
+ * 目前是「暂无入口」状态，等负责人决定去处。
+ *
+ * 文案全部走主题 copy（m7* 键，中英双份）；本组件只负责取玩家参数以便
+ * CTA 与语言切换保留 ?player=，不使用签名数据渲染任何数字。
  */
 export async function HomeView({
   locale,
@@ -30,387 +35,250 @@ export async function HomeView({
 }) {
   const params = await searchParams;
   const data = buildPageData(locale, params?.player);
-  const { theme, player, signature, isLive, importedOn, playerParam } = data;
-  const { copy, arcs: arcCopy } = theme;
+  const { theme, playerParam } = data;
+  const copy = theme.copy;
   const tag = theme.locale;
-  const homeHref = homePath(locale, playerParam);
+
   const profileHref = profilePath(locale, playerParam);
   const enHome = homePath('en', playerParam);
   const zhHome = homePath('zh', playerParam);
 
-  const sourceLabel = isLive ? copy.liveBadge : copy.mockBadge;
-  const importedLabel = importedOn ? formatDate(importedOn, tag) : null;
+  const longest = HOME_DEMO_GAMES.reduce((best, game) => (game.hours > best.hours ? game : best));
+  const aggregateSufficient = HOME_AGGREGATE_PLAYERS >= HOME_AGGREGATE_MIN_PLAYERS;
 
-  const totalHours = Math.round(signature.analysis.totalHours);
-
-  const composition = Object.values(signature.arcById)
-    .filter((arc) => arc.hours > 0)
-    .sort((a, b) => b.hours - a.hours || a.id.localeCompare(b.id));
-  const topArc = composition[0] ?? null;
-  const unclassifiedShare =
-    signature.analysis.totalHours > 0
-      ? signature.analysis.unclassifiedHours / signature.analysis.totalHours
-      : 0;
-
-  // Recent play: the 14-day window anchors on this library's newest dated
-  // record (the same anchoring the profile windows use), never on today —
-  // a stale library must not read as "not played recently".
-  const publicTimed = player.games.filter(
-    (game) => game.availability === 'public' && game.playtimeMinutes > 0,
-  );
-  const anchorMs = publicTimed.reduce((max, game) => {
-    const t = game.lastPlayedAt ? Date.parse(game.lastPlayedAt) : NaN;
-    return Number.isFinite(t) && t > max ? t : max;
-  }, 0);
-  const recentGames = (
-    anchorMs > 0
-      ? publicTimed.filter((game) => {
-          const t = game.lastPlayedAt ? Date.parse(game.lastPlayedAt) : NaN;
-          return Number.isFinite(t) && t >= anchorMs - 14 * 24 * 60 * 60 * 1000;
-        })
-      : []
-  ).sort((a, b) => b.playtimeMinutes - a.playtimeMinutes || a.appId - b.appId);
-  const recentRows = recentGames.slice(0, 3);
-  const recentHours = Math.round(
-    recentGames.reduce((sum, game) => sum + game.playtimeMinutes, 0) / 60,
-  );
-
-  const meta = [
-    {
-      key: 'games',
-      label: copy.homeMetaGames,
-      value: formatNumber(signature.analysis.analysedGames, tag),
-    },
-    ...(player.steamLevel != null
-      ? [
-          {
-            key: 'level',
-            label: copy.levelLabel,
-            value: formatNumber(player.steamLevel, tag),
-          },
-        ]
-      : []),
-    ...(signature.trophies.available
-      ? [
-          {
-            key: 'achievements',
-            label: copy.homeMetaAchievements,
-            value: formatNumber(signature.trophies.unlocked, tag),
-          },
-        ]
-      : []),
-  ];
-
-  // Demo-only regional heat for the clickable globe. Names resolve to this
-  // locale (with the other script kept as the latin/alternate line); the
-  // figures stay inside the demo-labelled HUD and card on this page and
-  // never touch this player's real arcs.
-  const heatRegions = DEMO_GLOBAL.regions.map((region) => ({
-    id: region.id,
-    name: locale === 'zh' ? region.nameZh : region.nameEn,
-    nameAlt: locale === 'zh' ? region.nameEn.toUpperCase() : region.nameZh,
-    share: region.share,
-    games: region.games,
-  }));
-  const heatByShare = [...heatRegions].sort((a, b) => b.share - a.share);
-
-  const nav = [
-    { href: homeHref, label: copy.homeNavHome, current: true },
-    { href: `${profileHref}#games`, label: copy.homeNavPlanet },
-    { href: profileHref, label: copy.homeNavProfile },
-    { href: `${profileHref}#vault`, label: copy.homeNavAnnual },
-  ];
+  const trustItems = [copy.m7Trust1, copy.m7Trust2, copy.m7Trust3, copy.m7Trust4];
 
   return (
-    <div className="gi-home">
-      <div className="gi-home-sky" aria-hidden="true" />
-
-      <header className="gi-home-nav">
-        <a className="gi-home-brand" href={homeHref} aria-label={`${copy.brand} ${copy.homeNavHome}`}>
-          <span className="gi-home-logo" aria-hidden="true">
-            GI
-          </span>
-          <span className="gi-home-brand-text">
-            <b>{copy.homeBrandMain}</b>
-            <small>{copy.homeBrandLatin}</small>
-          </span>
-        </a>
-
-        <nav className="gi-home-links" aria-label={copy.homeNavLabel}>
-          {nav.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className={item.current ? 'is-on' : undefined}
-              aria-current={item.current ? 'page' : undefined}
-            >
-              {item.label}
-            </a>
-          ))}
-          <details className="gi-home-more">
-            <summary>
-              {copy.homeNavMore}
-              <span className="gi-home-caret" aria-hidden="true" />
-            </summary>
-            <div className="gi-home-more-menu">
-              <a href={`${profileHref}#arcs`}>{copy.homeNavArcs}</a>
-              <a href={`${profileHref}#vault`}>{copy.homeNavVault}</a>
-              <a href={`${profileHref}#gi-archive`}>{copy.homeNavArchive}</a>
-              <a href={`${profileHref}#share`}>{copy.homeNavShare}</a>
-            </div>
-          </details>
-        </nav>
-
-        <div className="gi-home-tools">
-          <div className="gi-lang" role="group" aria-label={copy.languageLabel}>
-            <a
-              href={enHome}
-              hrefLang="en"
-              className={locale === 'en' ? 'is-on' : undefined}
-              aria-current={locale === 'en' ? 'page' : undefined}
-            >
-              {copy.langEnglish}
-            </a>
-            <a
-              href={zhHome}
-              hrefLang="zh-CN"
-              className={locale === 'zh' ? 'is-on' : undefined}
-              aria-current={locale === 'zh' ? 'page' : undefined}
-            >
-              {copy.langChinese}
-            </a>
+    <div className="gi-m7">
+      <CoverWall
+        locale={locale}
+        labels={{
+          slotTitle: copy.m7SlotTitle,
+          slotSub: copy.m7SlotSub,
+          slotAria: copy.m7SlotAria,
+          spotTop: copy.m7SpotTop,
+          spotOnWall: copy.m7SpotOnWall,
+          achWord: copy.m7AchWord,
+          noAch: copy.m7NoAch,
+          ofTotal: copy.m7OfTotal,
+          hoursUnit: copy.m7HoursUnit,
+          hoursWord: copy.m7HoursWord,
+        }}
+      >
+        <header className="gi-m7-top">
+          <div className="gi-m7-brand">
+            <span className="gi-m7-mark" aria-hidden="true">
+              GI
+            </span>
+            <span className="gi-m7-brand-name">
+              {copy.m7BrandMain}
+              <i>{copy.m7BrandSub}</i>
+            </span>
           </div>
-          <span className="gi-home-nav-name" aria-hidden="true">
-            {player.personaName}
-          </span>
-          <span className="gi-home-avatar" title={player.personaName} aria-hidden="true">
-            {player.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={player.avatarUrl} alt="" width={56} height={56} />
-            ) : (
-              initials(player.personaName)
-            )}
-          </span>
-          <span className="gi-sr-only">{fill(copy.avatarAlt, { name: player.personaName })}</span>
-        </div>
-      </header>
-
-      <main className="gi-home-main">
-        <section className="gi-home-hero" aria-labelledby="gi-home-title">
-          <div className="gi-home-copy">
-            <p className="gi-home-kicker">{copy.homeEyebrow}</p>
-            <h1 className="gi-home-big" id="gi-home-title">
-              {formatNumber(totalHours, tag)}
-              <small>{copy.homeStatHours}</small>
-              <span className="gi-sr-only">
-                {`${copy.homeTitleLine1}${locale === 'zh' ? '' : ' '}${copy.homeTitleLine2}`}
-              </span>
-            </h1>
-            <p className="gi-home-sub">
-              {fill(copy.homeHeroSub, {
-                games: formatNumber(signature.analysis.analysedGames, tag),
-                hours: formatNumber(totalHours, tag),
-              })}
-            </p>
-
-            <ul className="gi-home-meta">
-              {meta.map((item) => (
-                <li key={item.key}>
-                  {item.label}
-                  <b>{item.value}</b>
-                </li>
-              ))}
-            </ul>
-
-            <div className="gi-home-srcline">
-              <p>
-                {copy.homeSrcLabel}　<b>{sourceLabel}</b>
-              </p>
-              <p>
-                {copy.homeSyncLabel}　<b>{importedLabel ?? copy.homeSyncNone}</b>　·{' '}
-                {copy.homeSyncReadonly}
-              </p>
-              <p>{copy.homeDemoScope}</p>
-            </div>
-
-            <div className="gi-home-hero-foot">
-              <a className="gi-home-hero-cta" href={profileHref}>
-                <span>{copy.homeHeroCta}</span>
-                <Icon name="chevron" size={15} />
+          <div className="gi-m7-top-right">
+            <span className="gi-m7-tag">
+              <i aria-hidden="true" />
+              {copy.m7DemoTag}
+            </span>
+            <span className="gi-m7-lang" role="group" aria-label={copy.languageLabel}>
+              <a
+                href={enHome}
+                hrefLang="en"
+                className={locale === 'en' ? 'is-on' : undefined}
+                aria-current={locale === 'en' ? 'page' : undefined}
+              >
+                EN
               </a>
-              <p className="gi-home-legend">
-                <span>
-                  <i aria-hidden="true" />
-                  {copy.homeLegendDrag}
-                </span>
-                <span>
-                  <i aria-hidden="true" />
-                  {copy.homeLegendHotspot}
-                </span>
-              </p>
-            </div>
+              <a
+                href={zhHome}
+                hrefLang="zh-CN"
+                className={locale === 'zh' ? 'is-on' : undefined}
+                aria-current={locale === 'zh' ? 'page' : undefined}
+              >
+                {copy.langChinese}
+              </a>
+            </span>
           </div>
+        </header>
 
-          {/* The WebGL globe + its hotspot buttons (HeatHotspots renders both
-              layers; on small screens the buttons become the chip row). */}
-          <HeatHotspots regions={heatRegions} hint={copy.homeGlobeHint} />
-          <HeatHud
-            regions={heatRegions}
-            totalHours={signature.analysis.totalHours}
-            labels={{
-              demo: copy.homeHeatDemo,
-              global: copy.homeHeatGlobal,
-              shareLabel: copy.homeHeatShareLabel,
-              hourUnit: copy.homeStatHours,
-              hottest: copy.homeHudHottest,
-              topRegion: copy.homeHudTopRegion,
-              regionsLine: fill(copy.homeHudRegions, { count: String(heatRegions.length) }),
-            }}
-          />
-
-          <div className="gi-home-cardrow" role="group" aria-label={copy.homePanelsLabel}>
-            <article className="gi-home-minicard" data-card="arcs">
-              <header className="gi-home-minicard-head">
-                <span>{copy.homeCardArcsTitle}</span>
-                <i>{copy.homeCardArcsBy}</i>
-              </header>
-              {topArc ? (
-                <>
-                  <p className="gi-home-minicard-num">
-                    {Math.round(topArc.share * 100)}
-                    <em>% {arcCopy[topArc.id]?.name ?? topArc.id}</em>
-                  </p>
-                  {unclassifiedShare >= 0.01 ? (
-                    <p className="gi-home-minicard-note">
-                      {fill(copy.homeCardArcsNote, {
-                        share: String(Math.round(unclassifiedShare * 100)),
-                      })}
-                    </p>
-                  ) : null}
-                  <div className="gi-home-bars" aria-hidden="true">
-                    {composition.map((arc, index) => (
-                      <i
-                        key={arc.id}
-                        className={index === 0 ? 'on' : undefined}
-                        style={{
-                          height: `${Math.max(6, Math.round((arc.share / topArc.share) * 100))}%`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <ul className="gi-sr-only">
-                    {composition.map((arc) => (
-                      <li key={arc.id}>
-                        {arcCopy[arc.id]?.name ?? arc.id} {Math.round(arc.share * 100)}% ·{' '}
-                        {formatPlaytime(arc.hours * 60, tag)}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p className="gi-home-minicard-note">{copy.homeDistEmpty}</p>
-              )}
-            </article>
-
-            <article className="gi-home-minicard" data-card="recent">
-              <header className="gi-home-minicard-head">
-                <span>{copy.homeCardRecentTitle}</span>
-                <i>{copy.homeCardRecentWindow}</i>
-              </header>
-              <p className="gi-home-minicard-num">
-                {formatNumber(recentGames.length, tag)}
-                <em>{copy.homeStatGames}</em>
-              </p>
-              <p className="gi-home-minicard-note">
-                {recentGames.length > 0
-                  ? fill(copy.homeCardRecentNote, {
-                      count: formatNumber(recentGames.length, tag),
-                      hours: formatNumber(recentHours, tag),
-                    })
-                  : copy.recentEmpty}
-              </p>
-              {recentRows.length > 0 ? (
-                <ul className="gi-home-minicard-rows gi-home-recent-rows">
-                  {recentRows.map((game) => (
-                    <li key={game.appId}>
-                      <span>{game.name}</span>
-                      <b>{formatPlaytime(game.playtimeMinutes, tag)}</b>
-                      {game.lastPlayedAt ? (
-                        <small
-                          title={fill(copy.recentLastPlayed, {
-                            date: formatDate(game.lastPlayedAt, tag) ?? '',
-                          })}
-                        >
-                          {formatDateCompact(game.lastPlayedAt)}
-                        </small>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </article>
-
-            <article className="gi-home-minicard" data-card="heat">
-              <header className="gi-home-minicard-head">
-                <span>{copy.homeHeatTitle}</span>
-                <span className="gi-home-demo-pill">{copy.homeHeatDemo}</span>
-              </header>
-              <p className="gi-home-minicard-num">
-                {formatNumber(heatRegions.length, tag)}
-                <em>{copy.homeCardHeatRegions}</em>
-              </p>
-              <p className="gi-home-minicard-note">{copy.homeHeatNote}</p>
-              <ul className="gi-home-minicard-rows">
-                {heatByShare.slice(0, 3).map((region) => (
-                  <li key={region.id}>
-                    <span>{region.name}</span>
-                    <b>{region.share}%</b>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          </div>
-        </section>
-
-        <section className="gi-home-cta" aria-labelledby="gi-home-cta-title">
-          <div className="gi-home-cta-copy">
-            <h2 id="gi-home-cta-title">{copy.homeCtaTitle}</h2>
-            <p>{copy.homeCtaBody}</p>
-            <ul className="gi-home-feature-list">
-              <li>
-                <Icon name="gamepad" size={15} />
-                {copy.homeFeature1}
-              </li>
-              <li>
-                <Icon name="layers" size={15} />
-                {copy.homeFeature2}
-              </li>
-              <li>
-                <Icon name="share" size={15} />
-                {copy.homeFeature3}
-              </li>
-            </ul>
-          </div>
-        </section>
-      </main>
-
-      <footer className="gi-home-footer">
-        <div className="gi-home-footer-main">
-          <span className={`gi-home-footer-badge ${isLive ? 'is-live' : 'is-mock'}`}>
-            {sourceLabel}
-          </span>
-          <p>
-            {isLive ? copy.liveNote : copy.mockNote} {copy.footerNoRank}{' '}
-            {importedLabel ? fill(copy.footerSource, { date: importedLabel }) : ''}
+        <div className="gi-m7-hero">
+          <p className="gi-m7-eyebrow">
+            <s aria-hidden="true" />
+            {copy.m7Eyebrow}
+          </p>
+          <h1 className="gi-m7-title">
+            {copy.m7TitleA}
+            {locale === 'zh' ? <br /> : null}
+            {copy.m7TitleB}
+            <b>{copy.m7TitleHi}</b>
+            {copy.m7TitleC}
+          </h1>
+          <p className="gi-m7-sub">
+            {copy.m7Sub1}
+            <br />
+            {copy.m7Sub2}
+          </p>
+          <a className="gi-m7-cta" href={profileHref}>
+            <span>{copy.m7Cta}</span>
+            <i aria-hidden="true">→</i>
+          </a>
+          <p className="gi-m7-trust">
+            {trustItems.map((item) => (
+              <span key={item}>{item}</span>
+            ))}
           </p>
         </div>
-        <div className="gi-home-footer-meta">
-          <span>
-            {copy.brand} · {theme.name}
-          </span>
-          <span>{copy.homeEarthCredit}</span>
+
+        <p className="gi-m7-caption">
+          {copy.m7CaptionA}
+          <b>{copy.m7CaptionB}</b>
+          <br />
+          {copy.m7Caption2}
+        </p>
+        <div className="gi-m7-down" aria-hidden="true">
+          {copy.m7DownWord}
+          <s />
         </div>
-      </footer>
+      </CoverWall>
+
+      <section className="gi-m7-s2" aria-labelledby="gi-m7-s2-title">
+        <div className="gi-m7-s2-l">
+          <p className="gi-m7-eyebrow">
+            <s aria-hidden="true" />
+            {copy.m7S2Eyebrow}
+          </p>
+          <h2 className="gi-m7-h2" id="gi-m7-s2-title">
+            {copy.m7S2TitleA}
+            <br />
+            {copy.m7S2TitleB}
+          </h2>
+          <p className="gi-m7-lede">
+            {copy.m7S2Lede1a}
+            <b>{copy.m7S2Lede1b}</b>
+            {copy.m7S2Lede1c}
+            <br />
+            {copy.m7S2Lede2}
+          </p>
+        </div>
+        <div className="gi-m7-s2-r">
+          <div className="gi-m7-cards">
+            <article className="gi-m7-card">
+              <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
+              <p className="gi-m7-card-lab">{copy.m7CardTotalLabel}</p>
+              <p className="gi-m7-card-num">
+                {formatNumber(HOME_DEMO_TOTAL_HOURS, tag)}
+                <small>h</small>
+              </p>
+              <p className="gi-m7-card-note">{copy.m7CardTotalNote}</p>
+            </article>
+            <article className="gi-m7-card">
+              <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
+              <p className="gi-m7-card-lab">{copy.m7CardLongestLabel}</p>
+              <p className="gi-m7-card-num">
+                {formatNumber(longest.hours, tag)}
+                <small>h</small>
+              </p>
+              <p className="gi-m7-card-note">{copy.m7CardLongestNote}</p>
+            </article>
+            <article className="gi-m7-card">
+              <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
+              <p className="gi-m7-card-lab">{copy.m7CardNeverLabel}</p>
+              <p className="gi-m7-card-num">
+                {formatNumber(HOME_DEMO_NEVER_PLAYED, tag)}
+                <small>{copy.m7UnitTitles}</small>
+              </p>
+              <p className="gi-m7-card-note">{copy.m7CardNeverNote}</p>
+            </article>
+          </div>
+          {aggregateSufficient ? (
+            <div className="gi-m7-gate">
+              <span className="gi-m7-gate-dot" aria-hidden="true" />
+              <p>{copy.m7GateOk.replace('{count}', formatNumber(HOME_AGGREGATE_PLAYERS, tag))}</p>
+            </div>
+          ) : (
+            <div className="gi-m7-gate">
+              <span className="gi-m7-gate-dot" aria-hidden="true" />
+              <p>
+                {copy.m7GateA}
+                <b>{copy.m7GateB}</b>
+                {copy.m7GateC}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="gi-m7-s3" aria-labelledby="gi-m7-s3-title">
+        <div className="gi-m7-s3-top">
+          <div className="gi-m7-s3-l">
+            <p className="gi-m7-eyebrow">
+              <s aria-hidden="true" />
+              {copy.m7S3Eyebrow}
+            </p>
+            <h2 className="gi-m7-h2" id="gi-m7-s3-title">
+              {copy.m7S3TitleA}
+              <br />
+              {copy.m7S3TitleB}
+            </h2>
+            <p className="gi-m7-lede">
+              {copy.m7S3Lede1}
+              <br />
+              {copy.m7S3Lede2}
+            </p>
+          </div>
+          <div className="gi-m7-rows">
+            <div className="gi-m7-rowitem is-on">
+              <p className="gi-m7-rowitem-st">
+                <i aria-hidden="true" />
+                {copy.m7RowShipped}
+              </p>
+              <p className="gi-m7-rowitem-txt">
+                {copy.m7RowOnA}
+                <b>{copy.m7RowOnB}</b>
+                {copy.m7RowOnC}
+                <b>{copy.m7RowOnD}</b>
+                {copy.m7RowOnE}
+              </p>
+            </div>
+            <div className="gi-m7-rowitem is-doing">
+              <p className="gi-m7-rowitem-st">
+                <i aria-hidden="true" />
+                {copy.m7RowDoing}
+              </p>
+              <p className="gi-m7-rowitem-txt">
+                {copy.m7RowDoingA}
+                <b>{copy.m7RowDoingB}</b>
+                {copy.m7RowDoingC}
+                <b>{copy.m7RowDoingD}</b>
+                {copy.m7RowDoingE}
+                <b>{copy.m7RowDoingF}</b>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="gi-m7-vision">
+          <p className="gi-m7-vision-lab">{copy.m7VisionLabel}</p>
+          <p className="gi-m7-vision-body">
+            {copy.m7Vision1}
+            <br />
+            {copy.m7Vision2}
+            <br />
+            {copy.m7Vision3a}
+            <i>{copy.m7Vision3Seen}</i>
+            {copy.m7Vision3b}
+            <b>{copy.m7Vision3Hi}</b>
+            {copy.m7Vision3c}
+          </p>
+        </div>
+
+        <footer className="gi-m7-foot">
+          <span>{copy.m7FootLeft}</span>
+          <span>
+            <b>GI</b> · {copy.m7FootBrand.replace('GI · ', '')}
+          </span>
+        </footer>
+      </section>
     </div>
   );
 }
