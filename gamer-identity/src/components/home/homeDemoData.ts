@@ -55,8 +55,8 @@ export const HOME_DEMO_NEVER_PLAYED = 37;
 /** 展框静止时的默认游戏：艾尔登法环（612h，墙上最投入的一款）。 */
 export const HOME_DEMO_DEFAULT_INDEX = 12;
 
-/** 封面墙空槽位置（唯一视觉缺口，不要挪）：第 7 排第 6 列，0 起下标。 */
-export const HOME_EMPTY_SLOT = { row: 6, col: 5 } as const;
+/** 封面墙空槽位置（唯一视觉缺口）：第 7 排第 5 列，0 起下标（原第 6 列会被默认态展框盖住，实测后左移一列）。 */
+export const HOME_EMPTY_SLOT = { row: 6, col: 4 } as const;
 
 /**
  * 全站聚合下限（红线集中处）：真实玩家样本未达到该下限时，第二屏只渲染
