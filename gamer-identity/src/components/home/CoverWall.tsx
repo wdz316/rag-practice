@@ -165,7 +165,8 @@ export function CoverWall({
       frameW,
       frameH,
       loX: narrow ? 16 : 24,
-      loY: narrow ? 70 : 92,
+      // y 下限保证展框上方 34px 的 SPOTLIGHT 标签始终在顶栏之下（桌面顶栏 78px、移动 60px）。
+      loY: narrow ? 104 : 120,
       hiY: narrow ? Math.max(70, height - frameH - 150) : 430,
     };
   }, []);
