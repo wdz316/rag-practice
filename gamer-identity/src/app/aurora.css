@@ -4498,6 +4498,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-m7-eyebrow {
   display: flex;
+  width: fit-content;
   align-items: center;
   gap: 12px;
   margin: 0;
