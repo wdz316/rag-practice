@@ -1,7 +1,7 @@
 import { buildPageData, homePath, profilePath } from '@/lib/page-data';
 import { formatNumber } from '@/domain/format';
 import type { Locale } from '@/types/player';
-import { CoverWall } from './home/CoverWall';
+import { CoverWall, EmptySlotCard } from './home/CoverWall';
 import {
   HOME_AGGREGATE_MIN_PLAYERS,
   HOME_AGGREGATE_PLAYERS,
@@ -118,6 +118,7 @@ export async function HomeView({
             <br />
             {copy.m7Sub2}
           </p>
+          <EmptySlotCard title={copy.m7SlotTitle} sub={copy.m7SlotSub} ariaLabel={copy.m7SlotAria} />
           <a className="gi-m7-cta" href={profileHref}>
             <span>{copy.m7Cta}</span>
             <i aria-hidden="true">→</i>

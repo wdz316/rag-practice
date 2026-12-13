@@ -101,6 +101,38 @@ function CoverTile({
 }
 
 /**
+ * 移动端空槽卡：窄屏下墙内空槽会飞出视口，改为在文案块内（副文案之下、
+ * CTA 之上）渲染同款虚线卡。桌面端由 CSS 隐藏；保留呼吸动画、聚焦高亮
+ * 与 aria-label（「你的位置，还没有档案」），同样可 Tab/点按。
+ */
+export function EmptySlotCard({
+  title,
+  sub,
+  ariaLabel,
+}: {
+  title: string;
+  sub: string;
+  ariaLabel: string;
+}) {
+  const [hot, setHot] = useState(false);
+  return (
+    <button
+      type="button"
+      className={`gi-m7-empty gi-m7-empty-card${hot ? ' is-hot' : ''}`}
+      aria-label={ariaLabel}
+      onMouseEnter={() => setHot(true)}
+      onMouseLeave={() => setHot(false)}
+      onFocus={() => setHot(true)}
+      onBlur={() => setHot(false)}
+      onClick={() => setHot(true)}
+    >
+      <span className="gi-m7-empty-title">{title}</span>
+      <span className="gi-m7-empty-sub">{sub}</span>
+    </button>
+  );
+}
+
+/**
  * 第一屏：3D 透视封面墙（12 排 × 10 列）+ 会走的展框。
  *
  * 层序从下往上：墙（stage）→ 鼠标聚光 → 顶部光带 → 暗化遮罩 → 颗粒 → 暗角
