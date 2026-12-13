@@ -4687,7 +4687,8 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   gap: 80px;
   align-items: flex-start;
   padding: 96px 56px;
-  background: radial-gradient(900px 420px at 72% 0%, rgba(var(--m7-acc-rgb), 0.06), transparent 70%);
+  background-color: var(--m7-bg);
+  background-image: radial-gradient(900px 420px at 72% 0%, rgba(var(--m7-acc-rgb), 0.06), transparent 70%);
 }
 
 .gi-m7-s2-l {
@@ -4799,7 +4800,8 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 .gi-m7-s3 {
   border-top: 1px solid var(--m7-line);
   padding: 96px 56px;
-  background: radial-gradient(900px 420px at 28% 100%, rgba(var(--m7-acc-rgb), 0.05), transparent 70%);
+  background-color: var(--m7-bg);
+  background-image: radial-gradient(900px 420px at 28% 100%, rgba(var(--m7-acc-rgb), 0.05), transparent 70%);
 }
 
 .gi-m7-s3-top {
