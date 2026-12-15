@@ -4023,9 +4023,17 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   inset: -16% -12%;
   transform-style: preserve-3d;
   will-change: transform;
-  transform: rotateX(9deg) rotateY(-4deg) scale(1.04);
+  transform: translateY(0px) rotateX(9deg) rotateY(-4deg) scale(1.04);
   transition: transform 0.5s cubic-bezier(0.22, 0.8, 0.3, 1);
   pointer-events: none;
+}
+
+/* 短视口（高 < 890）把整墙上移 110px，空槽随之抬高，避开上移后的 h1；
+   JS 的 rAF 循环及 prefers-reduced-motion 静态态使用同一偏移。 */
+@media (min-width: 769px) and (max-height: 890px) {
+  .gi-m7-wall {
+    transform: translateY(-110px) rotateX(9deg) rotateY(-4deg) scale(1.04);
+  }
 }
 
 .gi-m7-row {
@@ -4221,6 +4229,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   width: 468px;
   z-index: 25;
   will-change: transform;
+  transform-origin: 0 0;
   transition: transform 0.4s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.25s ease;
   pointer-events: none;
 }
@@ -5590,6 +5599,11 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 @media (max-width: 768px) {
   .gi-m7-row .gi-m7-empty {
+    display: none;
+  }
+
+  /* ≤768 默认态不显示展框（点击封面后再浮出），避免压住文案块与空槽卡。 */
+  .gi-m7-frame.is-home {
     display: none;
   }
 

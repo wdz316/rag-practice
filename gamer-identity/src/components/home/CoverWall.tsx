@@ -30,6 +30,13 @@ const ROWS = 12;
 const PER = 10;
 const HOME_POS = { x: 812, y: 150 };
 const DEFAULT_GAME = HOME_DEMO_GAMES[HOME_DEMO_DEFAULT_INDEX];
+/**
+ * 中间断点（769–1279px）默认展框等比缩到 0.64 并让出标题/空槽/文案卡，
+ * 避免 768–1100 默认展框压住空槽或 h1；1440 桌面与 ≤768 移动端不变。
+ */
+function frameScaleFor(width: number) {
+  return width >= 769 && width <= 1279 ? 0.64 : 1;
+}
 
 function clamp(value: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, value));
@@ -180,7 +187,9 @@ export function CoverWall({
   const placeFrame = useCallback((x: number, y: number) => {
     const frame = frameRef.current;
     if (!frame) return;
-    frame.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    const width = sectionRef.current?.clientWidth ?? 1440;
+    const scale = frameScaleFor(width);
+    frame.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)${scale !== 1 ? ` scale(${scale})` : ''}`;
   }, []);
 
   const frameBounds = useCallback(() => {
@@ -188,23 +197,33 @@ export function CoverWall({
     const frame = frameRef.current;
     const width = section?.clientWidth ?? 1440;
     const height = section?.clientHeight ?? 900;
-    const frameW = frame?.offsetWidth || 468;
-    const frameH = frame?.offsetHeight || 360;
+    const scale = frameScaleFor(width);
+    const rawW = frame?.offsetWidth || 468;
+    const rawH = frame?.offsetHeight || 366;
+    const frameW = rawW * scale;
+    const frameH = rawH * scale;
     const narrow = width < 760;
     return {
       width,
       height,
       frameW,
       frameH,
+      scale,
       loX: narrow ? 16 : 24,
-      // y 下限保证展框上方 34px 的 SPOTLIGHT 标签始终在顶栏之下（桌面顶栏 78px、移动 60px）。
-      loY: narrow ? 104 : 120,
+      // y 下限保证缩到 0.64 时上方 SPOTLIGHT 标签（34×scale）仍在 78px 顶栏之下；全尺寸桌面保持 120。
+      loY: narrow ? 104 : scale < 1 ? 102 : 120,
       hiY: narrow ? Math.max(70, height - frameH - 150) : 430,
     };
   }, []);
 
   const placeHome = useCallback(() => {
     const b = frameBounds();
+    if (b.scale < 1) {
+      // 769–1279：缩到 0.64 后停在左上角（x=24, y=102，底边 336），
+      // 横向让开空槽（≥584），纵向让开 eyebrow/h1（≥379/415）与文案卡。
+      placeFrame(b.loX, b.loY);
+      return;
+    }
     placeFrame(clamp(HOME_POS.x, b.loX, Math.max(b.loX, b.width - b.frameW - b.loX)), clamp(HOME_POS.y, b.loY, b.hiY));
   }, [frameBounds, placeFrame]);
 
@@ -313,7 +332,10 @@ export function CoverWall({
       m.ty += (m.y - m.ty) * 0.06;
       const wall = wallRef.current;
       if (wall) {
-        wall.style.transform = `rotateX(${(9 - m.ty * 2.2).toFixed(3)}deg) rotateY(${(-4 + m.tx * 2.6).toFixed(3)}deg) scale(1.04) translate3d(${(m.tx * 14).toFixed(2)}px, ${(m.ty * 9).toFixed(2)}px, 0)`;
+        // 短视口（高 < 890）时整墙随透视上移 110px，避免空槽与下移后的 h1 相交（与 CSS reduced 回退同一规则）。
+        const section = sectionRef.current;
+        const wallShiftY = section && window.innerWidth >= 769 && section.clientHeight < 890 ? -110 : 0;
+        wall.style.transform = `rotateX(${(9 - m.ty * 2.2).toFixed(3)}deg) rotateY(${(-4 + m.tx * 2.6).toFixed(3)}deg) scale(1.04) translate3d(${(m.tx * 14).toFixed(2)}px, ${(wallShiftY + m.ty * 9).toFixed(2)}px, 0)`;
       }
       if (glossRef.current) {
         glossRef.current.style.setProperty('--gx', `${(m.tx * 90).toFixed(1)}px`);
