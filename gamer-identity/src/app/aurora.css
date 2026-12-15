@@ -4505,7 +4505,9 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 .gi-m7-hero {
   position: absolute;
   left: var(--m7-gutter);
-  bottom: 78px;
+  /* 保持 1440×900 下 h1 位于 57.2% 视口高的比例：高视口（1080/1400）hero 随之上移，
+     1440×900 与更矮视口下限仍为 78px（基线不漂），手机端另有 26px 覆盖。 */
+  bottom: clamp(78px, calc(42.78vh - 307px), 340px);
   width: 660px;
   max-width: calc(100% - 112px);
   z-index: 30;
