@@ -3,10 +3,10 @@ import { CITY_SEEDS, deriveCityDemoStats } from './cityDemoData';
 /**
  * 首页 M7 演示数据 —— 示例数据，不得进入档案页。
  *
- * 只服务于首页第一屏封面墙、会走的展框、第二屏示例卡与地球演示面板。
+ * 只服务于首页第一屏「别人的档案」实拍、第二屏示例卡与地球演示面板。
  * 不是任何玩家的真实记录：不得接入 /player 或 /zh/player 的数据源，不得与
  * mock/live 玩家数据混用，也不得出现在分享卡里。页面上凡引用这里数字的
- * 位置都必须带「示例」小标签（第二屏卡片右上角、顶栏示例数据胶囊）。
+ * 位置都必须带「示例」/「演示数据」标注（首屏顶栏常驻标注、第二屏卡片标签）。
  *
  * 封面池共 128 款真实 Steam 游戏，与副文案「十年 128 款」对齐：
  * - 17 款主力游戏（HOME_CORE_GAMES）：示例时长保持原值不变，Top5 与展框
@@ -185,8 +185,20 @@ export const HOME_DEMO_NEVER_PLAYED = HOME_WALL_GAMES.filter((game) => game.hour
 /** 展框静止时的默认游戏：艾尔登法环（612h，墙上最投入的一款，index=12）。 */
 export const HOME_DEMO_DEFAULT_INDEX = HOME_WALL_GAMES.findIndex((game) => game.appId === 1245620);
 
-/** 封面墙空槽位置（唯一视觉缺口）：第 7 排第 5 列，0 起下标（原第 6 列会被默认态展框盖住，实测后左移一列）。 */
-export const HOME_EMPTY_SLOT = { row: 6, col: 4 } as const;
+/**
+ * 首屏「最爱的游戏 · 按时间」与分享卡 Top3 的游戏：直接取 128 池内时长
+ * Top5（艾尔登法环 612 / 黑神话：悟空 388 / 博德之门 3 241 / 星露谷 196 /
+ * 巫师 3 174），不另换一套，也不写死名称或时长。
+ */
+export const HOME_DEMO_TOP_GAMES: HomeDemoGame[] = [...HOME_WALL_GAMES]
+  .sort((a, b) => b.hours - a.hours || a.appId - b.appId)
+  .slice(0, 5);
+
+/** 演示成就总数：仅从 17 款主力游戏已有的 achievements 字段累加派生，不写死 312。 */
+export const HOME_DEMO_ACHIEVEMENTS = HOME_CORE_GAMES.reduce((sum, game) => sum + game.achievements, 0);
+
+/** 首屏游戏时间轴节点年份（示例档案实拍）。 */
+export const HOME_DEMO_TIMELINE_YEARS = [2020, 2021, 2023, 2024, 2026] as const;
 
 /**
  * 全站聚合下限（红线集中处）：真实玩家样本未达到该下限时，第二屏只渲染

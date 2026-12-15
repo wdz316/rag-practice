@@ -786,18 +786,32 @@ async function main() {
       (aurora.match(/top: -64px/g) ?? []).length >= 2,
       'globe/hotspot boxes no longer share the raised centre offset',
     );
-    // M7 first-screen regression guards: hero anchor and the H1 scale.
-    // (The old graphite nav-scrim/big-number guards died with that layout;
-    // their CSS is retained below for the parked GlobalHeat, unreferenced.)
+    // M7 first-screen regression guards (direction C): 100vh profile stage,
+    // moss gradient banner, 29px title and a 250px header band.
     assert.match(
       aurora,
-      /\.gi-m7-hero \{[^}]*bottom: clamp\(78px, calc\(42\.78vh - 307px\), 340px\)/s,
-      'M7 hero lost its proportional bottom anchor (78px at 1440×900)',
+      /\.gi-m7-s1,\s*\.gi-m7-profile \{[^}]*height: 100vh/s,
+      'M7 profile first screen lost its 100vh anchor',
     );
     assert.match(
       aurora,
-      /\.gi-m7-title \{[^}]*font-size: 44px/,
-      'M7 H1 lost its 44px scale',
+      /\.gi-m7-pf-banner \{[^}]*height: 250px/s,
+      'M7 first-screen banner lost its ~250px height',
+    );
+    assert.match(
+      aurora,
+      /\.gi-m7-pf-banner \{[\s\S]{0,420}radial-gradient[\s\S]{0,260}radial-gradient[\s\S]{0,260}linear-gradient/s,
+      'M7 first-screen banner needs two radial gradients + a linear base',
+    );
+    assert.match(
+      aurora,
+      /\.gi-m7-pf-banner::after \{[^}]*linear-gradient\(180deg, transparent 48%, rgba\(6, 8, 7, 0\.98\)\)/s,
+      'M7 banner lost its bottom fade into page background',
+    );
+    assert.match(
+      aurora,
+      /\.gi-m7-pf-title \{[^}]*font-size: 29px/s,
+      'M7 profile title must stay 28–30px, below the profile content',
     );
     assert.ok(aurora.includes('font-variant-numeric: tabular-nums'), 'portal numbers lost tabular figures');
     for (const locale of LOCALES) {
@@ -806,12 +820,11 @@ async function main() {
       assert.ok(copy.homeHeatNote.trim().length > 0, `${locale} missing demo note copy`);
       assert.ok(copy.homeGlobeHint.trim().length > 0, `${locale} missing globe drag hint copy`);
     }
-    // M7 first-screen anchors (100vh stage, floating frame) and the colour
-    // ban. The ban scopes to the retained (.gi-home*) globe rules, the new
-    // .gi-m7* rules and the portal components; the player poster keeps its
-    // own theme elsewhere. M7 may use only the moss-green palette.
-    assert.match(aurora, /\.gi-m7-s1 \{[^}]*height: 100vh/, 'M7 first screen lost its 100vh anchor');
-    assert.match(aurora, /\.gi-m7-frame \{[^}]*position: absolute/, 'M7 frame is no longer floating over the wall');
+    // M7 first-screen no longer has a cover wall / floating frame; only the
+    // moss-green palette is allowed in the portal rules and components.
+    assert.ok(!aurora.includes('.gi-m7-frame'), 'floating frame CSS should be retired from the M7 portal');
+    assert.ok(!aurora.includes('.gi-m7-tile'), 'cover wall tile CSS should be retired from the M7 portal');
+    assert.ok(!aurora.includes('.gi-m7-empty'), 'empty-slot CSS should be retired from the M7 portal');
     assert.ok(aurora.includes('#8fc79b'), 'M7 moss accent token is gone');
     assert.ok(heat.includes('gi-home-hud'), 'HUD card component is gone');
     assert.ok(heat.includes('is-anchor'), 'HUD anchor tick is gone');
@@ -892,7 +905,7 @@ async function main() {
     }
   });
 
-  console.log('\n[6b] M7 three-part home: demo data, empty slot and aggregate gate');
+  console.log('\n[6b] M7 three-part home: demo data, profile first screen and aggregate gate');
   check('M7 demo data is labelled, self-consistent and portal-only', () => {
     const demo = read('src/components/home/homeDemoData.ts');
     assert.ok(demo.includes('示例数据，不得进入档案页'), 'homeDemoData lost its do-not-feed-the-archive warning');
@@ -903,13 +916,16 @@ async function main() {
       !read('src/lib/page-data.ts').includes('HOME_DEMO'),
       'M7 demo data leaked into the archive data path',
     );
-    const wall = read('src/components/home/CoverWall.tsx');
-    // Empty slot is now picked per viewport (nearest row-7 cell to ~46.5% width), not a fixed column.
-    assert.ok(wall.includes('EMPTY_ROW') && wall.includes('EMPTY_TARGET_PCT'), 'cover wall lost its viewport-driven empty-slot logic');
-    assert.ok(!/r === HOME_EMPTY_SLOT\.row/.test(wall), 'empty slot regressed to a fixed row/col');
-    assert.ok(wall.includes('HOME_DEMO_DEFAULT_INDEX'), 'cover wall lost its default-game anchor');
-    assert.ok(wall.includes('loading="lazy"'), 'covers must stay lazy-loaded');
+    // Cover wall and its empty slot are retired from the portal (archived files
+    // may stay in the repo, but HomeView must not reference them and the
+    // HOME_EMPTY_SLOT constant/CSS must be gone).
     const home = read('src/components/HomeView.tsx');
+    const aurora = read('src/app/aurora.css');
+    assert.ok(!demo.includes('HOME_EMPTY_SLOT'), 'HOME_EMPTY_SLOT empty-slot code must be retired');
+    assert.ok(!home.includes('CoverWall') && !home.includes('EmptySlotCard'), 'HomeView still references the retired cover wall / empty slot');
+    assert.ok(!home.includes('HOME_EMPTY_SLOT'), 'HomeView still references HOME_EMPTY_SLOT');
+    assert.ok(!aurora.includes('.gi-m7-empty') && !aurora.includes('gi-m7-slot-pulse'), 'empty-slot CSS must be retired');
+    assert.ok(fs.existsSync(path.join(ROOT, 'src/components/home/CoverWall.tsx')), 'CoverWall archive file was deleted');
     assert.ok((home.match(/gi-m7-card-demo/g) ?? []).length >= 1, 'M7 example cards lost their demo tag hook');
     assert.ok(home.includes('HOME_AGGREGATE_PLAYERS') && home.includes('HOME_AGGREGATE_MIN_PLAYERS'), 'aggregate gate is not wired in HomeView');
   });
@@ -962,12 +978,31 @@ async function main() {
     assert.ok(demo.includes('export const HOME_DEMO_NEVER_PLAYED = HOME_WALL_GAMES.filter((game) => game.hours === 0).length'), 'unplayed count is no longer derived');
     assert.ok(demo.includes('export const HOME_DEMO_LIBRARY_GAMES = HOME_WALL_GAMES.length'), 'library count is no longer derived');
     assert.ok(demo.includes('Math.round((game.hours / HOME_DEMO_TOTAL_HOURS) * 100)'), 'frame plaque percentage is not based on the same total');
+    // Achievements are the sum of the 17 core games' existing achievements field,
+    // never an isolated hardcoded number (312 is not the sum; the real sum is 634).
+    assert.ok(
+      demo.includes('export const HOME_DEMO_ACHIEVEMENTS = HOME_CORE_GAMES.reduce((sum, game) => sum + game.achievements, 0)'),
+      'HOME_DEMO_ACHIEVEMENTS must be derived by summing the 17 core games',
+    );
+    const coreAchievements = core.reduce((sum, g) => sum + g.achievements, 0);
+    assert.equal(coreAchievements, 634, `17 core achievements sum drifted: ${coreAchievements} (expected 634)`);
+    assert.match(demo, /export const HOME_DEMO_TOP_GAMES: HomeDemoGame\[\] = \[\.\.\.HOME_WALL_GAMES\]/, 'profile Top5 is not derived from the 128 pool');
+    assert.ok(demo.includes('export const HOME_DEMO_TIMELINE_YEARS = [2020, 2021, 2023, 2024, 2026] as const'), 'profile timeline years drifted');
     const homeView = read('src/components/HomeView.tsx');
     assert.ok(homeView.includes('totalHours={HOME_DEMO_TOTAL_HOURS}'), 'globe demo total is not the shared total');
-    assert.ok(homeView.includes('formatNumber(HOME_DEMO_TOTAL_HOURS, tag)'), 'TOTAL HOURS card is not the shared total');
+    assert.ok(homeView.includes('formatNumber(HOME_DEMO_TOTAL_HOURS, tag)'), 'profile total is not the shared total');
+    assert.ok(homeView.includes('formatNumber(HOME_DEMO_LIBRARY_GAMES, tag)'), 'profile game count is not the derived 128-title pool size');
+    assert.ok(homeView.includes('formatNumber(HOME_DEMO_ACHIEVEMENTS, tag)'), 'profile achievement number is not using the derived constant');
+    assert.ok(!/\b312\b/.test(homeView), 'profile hardcodes the placeholder 312 achievement number');
+    assert.ok(homeView.includes('HOME_DEMO_TOP_GAMES') && homeView.includes('HOME_DEMO_TIMELINE_YEARS'), 'profile does not wire derived Top5/timeline');
     assert.ok(homeView.includes('formatNumber(HOME_DEMO_NEVER_PLAYED, tag)'), 'NEVER PLAYED card lost its derived count');
     assert.ok(homeView.includes('HOME_WALL_GAMES'), 'portal is not reading the 128 cover pool');
     assert.ok(read('src/components/home/HomeGlobe.tsx').includes('{formatNum(totalHours)}'), 'globe panel no longer renders the shared total');
+    // Demo data stays out of /player and the data layer.
+    for (const playerFile of ['src/components/ProfileView.tsx', 'src/app/(en)/player/page.tsx', 'src/app/(zh)/zh/player/page.tsx', 'src/lib/page-data.ts']) {
+      const text = read(playerFile);
+      assert.ok(!/HOME_DEMO_|HOME_WALL_GAMES|HOME_CORE_GAMES|HOME_CITY_STATS|homeDemoData|ProfileShare/.test(text), `${playerFile} pulls M7 demo/profile data`);
+    }
     // Portal-only guarantee: pool data must not enter archive pages/data path.
     for (const file of walk('src')) {
       const posix = file.split('/').join('/');
@@ -976,38 +1011,75 @@ async function main() {
       }
     }
   });
-  check('M7 cover wall maps unique covers across every visible viewport', () => {
-    const poolSize = 128;
-    for (let emptyCol = 0; emptyCol < 10; emptyCol += 1) {
-      // Desktop / 2K: 12×10-1=119 tiles, all covers unique.
-      const desk = buildWallTileMap(12, 10, 6, emptyCol, poolSize);
-      assert.equal(desk.size, 119);
-      assert.equal(new Set(desk.values()).size, 119, `desktop has duplicate covers (emptyCol=${emptyCol})`);
-      // Mobile: 16×10-1=159 tiles > 128 pool; the initial viewport across all
-      // phone widths ≤760 (rows 2–14, cols 0–7) must still be unique, and no row may repeat.
-      const mob = buildWallTileMap(16, 10, 6, emptyCol, poolSize);
-      assert.equal(mob.size, 159);
-      const visible = [];
-      for (let r = 2; r <= 14; r += 1) {
-        for (let c = 0; c <= 7; c += 1) {
-          if (r === 6 && c === emptyCol) continue;
-          visible.push(mob.get(`${r}-${c}`));
-        }
+  check('M7 profile first screen: no cover-wall DOM (.gi-m7-tile count 0), derived numbers and share modal', () => {
+    const home = read('src/components/HomeView.tsx');
+    const share = read('src/components/home/ProfileShare.tsx');
+    const aurora = read('src/app/aurora.css');
+    // Requirement gate: the first screen must not render any cover-wall tiles.
+    // Source-level count is 0 across HomeView + its first-screen share component;
+    // runtime DOM count is separately verified in the layout report.
+    assert.equal((home.match(/gi-m7-tile/g) ?? []).length, 0, 'HomeView still renders .gi-m7-tile');
+    assert.equal((share.match(/gi-m7-tile/g) ?? []).length, 0, 'ProfileShare renders .gi-m7-tile');
+    assert.equal((aurora.match(/\.gi-m7-tile\b/g) ?? []).length, 0, 'cover-wall tile CSS remains in aurora.css');
+    assert.ok(!home.includes('CoverWall') && !home.includes('EmptySlotCard'), 'HomeView still references the retired wall');
+    assert.ok(!home.includes('gi-m7-frame') && !home.includes('gi-m7-empty'), 'HomeView still references frame/empty slot');
+    // First screen structure: header band, intro, identity, stats, 5 favorite cards, timeline, actions, one CTA.
+    assert.match(home, /className="gi-m7-s1 gi-m7-profile"/, 'first screen lost its profile stage class');
+    assert.ok(home.includes('className="gi-m7-pf-banner"'), 'first screen lost the moss header band');
+    assert.ok(home.includes('copy.m7ProfileKicker') && home.includes('copy.m7ProfileTitleA') && home.includes('copy.m7ProfileTitleHi'), 'headline/kicker not wired');
+    assert.ok(home.includes('copy.m7ProfileName') && home.includes('copy.m7ProfileSignature'), 'nickname/signature not wired (no LV/title fields allowed)');
+    assert.ok(!/LV\.|\bLv\.|level|冒险家|Adventurer/i.test(home), 'profile first screen must not bring back unimplemented level/title fields');
+    assert.ok(home.includes('HOME_DEMO_TOP_GAMES') && home.includes('className="gi-m7-pf-cards"'), 'favorite games Top5 not rendered');
+    assert.ok(home.includes('HOME_DEMO_TIMELINE_YEARS') && home.includes('className="gi-m7-pf-tl"'), 'timeline not rendered');
+    assert.ok(home.includes('homeDemoCoverUrl(game)'), 'favorite cards not using Steam capsule covers');
+    assert.equal((home.match(/gi-m7-cta/g) ?? []).length, 1, 'first screen must keep exactly one CTA');
+    assert.ok(!share.includes('gi-m7-cta'), 'share UI added a second CTA class');
+    assert.ok(!read('src/components/ProfileView.tsx').includes('ProfileShare'), 'share modal leaked into /player');
+    // Copy: exact Chinese sample labels + permanent demo note + bilingual keys.
+    const zhCopy = getTheme('cyber-neon', 'zh').copy;
+    const enCopy = getTheme('cyber-neon', 'en').copy;
+    assert.equal(zhCopy.m7ProfileKicker, '这是别人的档案 · 示例');
+    assert.equal(zhCopy.m7ProfileTitleA + zhCopy.m7ProfileTitleHi, '你的游戏经历，长这样');
+    assert.equal(zhCopy.m7ProfileDemoNote, '演示数据 · 上线后接真实数据');
+    assert.match(enCopy.m7ProfileDemoNote, /Demo data/);
+    assert.ok(enCopy.m7ProfileKicker.toLowerCase().includes('sample'));
+    assert.ok(zhCopy.m7ProfileName === 'GameExplorer' && enCopy.m7ProfileName === 'GameExplorer');
+    for (const locale of LOCALES) {
+      const { copy } = getTheme('cyber-neon', locale);
+      for (const key of [
+        'm7ProfileDemoNote', 'm7ProfileKicker', 'm7ProfileTitleA', 'm7ProfileTitleHi', 'm7ProfileName',
+        'm7ProfileSignature', 'm7ProfileStatHours', 'm7ProfileStatGames', 'm7ProfileStatAchievements',
+        'm7ProfileFavLabel', 'm7ProfileHoursShort', 'm7ProfileTimelineLabel',
+        'm7ProfileShareOpen', 'm7ProfileShareDialogTitle', 'm7ProfileShareDialogNote', 'm7ProfileShareClose',
+        'm7ProfileSharePreviewLabel', 'm7ProfileShareCopyLink', 'm7ProfileShareCopy', 'm7ProfileShareCopied',
+        'm7ProfileShareCopyFailed', 'm7ProfileShareWechat', 'm7ProfileShareWeibo', 'm7ProfileShareSoon',
+        'm7ProfileShareCardDemo', 'm7ProfileShareTop3',
+      ]) {
+        assert.ok(copy[key] && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
       }
-      assert.equal(new Set(visible).size, visible.length, `mobile visible viewport has duplicate covers (emptyCol=${emptyCol})`);
-      for (let r = 0; r < 16; r += 1) {
-        const row = [];
-        for (let c = 0; c < 10; c += 1) {
-          if (r === 6 && c === emptyCol) continue;
-          row.push(mob.get(`${r}-${c}`));
-        }
-        assert.equal(new Set(row).size, row.length, `row ${r} repeats a cover (emptyCol=${emptyCol})`);
-      }
+      assert.match(copy.m7ProfileDemoNote, /演示数据|Demo data/, `${locale} demo note lost its label`);
+      assert.equal(copy.m7ProfileShareWechat.length > 0, true);
+      assert.equal(copy.m7ProfileShareSoon, locale === 'zh' ? '即将开放' : 'Coming soon');
+      assert.equal(copy.m7ProfileHoursShort, '{hours}h');
     }
-    const wall = read('src/components/home/CoverWall.tsx');
-    assert.ok(wall.includes("from './wallTileMap'") && wall.includes('HOME_WALL_GAMES'), 'cover wall is not using the 128-pool tile map');
-    assert.ok(!/% HOME_DEMO_GAMES\.length/.test(wall), 'old modulo-17 cover mapping came back');
-    assert.ok(wall.includes('const gi = wallTileMap.get(key) ?? 0'), 'wall tiles are not mapped through the unique cover map');
+    assert.ok(!home.includes('m7Sub2') && !home.includes('m7Caption') && !home.includes('m7DownWord'), 'old wall copy keys still wired in HomeView');
+    // Nav highlight is Home (首页), not Player profile.
+    assert.equal(zhCopy.homeNavHome, '首页', 'zh nav active label must be 首页');
+    assert.equal(enCopy.homeNavHome, 'Home', 'en nav active label must be Home');
+    assert.ok(home.includes('aria-current="page"') && /<a className="is-on"[^>]*>\s*\{copy\.homeNavHome\}/.test(home), 'nav does not mark Home as current page');
+    // Share modal is real: dialog semantics, focus trap, Esc/overlay close, copy clipboard, honest disabled channels.
+    assert.ok(share.includes('createPortal') && share.includes('role="dialog"') && share.includes('aria-modal="true"'), 'share modal is not an accessible portal dialog');
+    assert.ok(share.includes('navigator.clipboard?.writeText') && share.includes('navigator.clipboard.writeText'), 'copy link does not use navigator.clipboard');
+    assert.ok(share.includes("setStatus('copied')") && share.includes('copied'), 'copy link has no copied status');
+    assert.ok(share.includes("event.key === 'Escape'") || share.includes("event.key === 'Escape'"), 'share modal does not close on Escape');
+    assert.ok(share.includes("event.key !== 'Tab'") && share.includes('first.focus()') && share.includes('last.focus()'), 'share modal lost its Tab focus trap');
+    assert.ok(share.includes('triggerRef.current?.focus()'), 'share modal does not return focus to its trigger');
+    assert.match(share, /event\.target === event\.currentTarget[\s\S]{0,80}closeDialog/, 'share modal overlay click does not close');
+    assert.equal((share.match(/aria-disabled="true"/g) ?? []).length >= 2, true, 'WeChat/Weibo channels must be aria-disabled');
+    assert.ok(share.includes('labels.soon') && share.includes('WeChat') === false, 'soon label not rendered from copy');
+    assert.ok(zhCopy.m7ProfileShareWechat.includes('微信') && zhCopy.m7ProfileShareWeibo === '微博');
+    assert.ok(share.includes('topGames.map(') && share.includes('gi-m7-share-card-stats') && share.includes('gi-m7-share-card-games'), 'share card preview missing Top3/stats');
+    assert.ok(share.includes('host') && share.includes('gi-m7-share-card-foot'), 'share card preview missing domain + nickname foot');
   });
 
   check('M7 second screen has the moss globe, 12 city buttons, permanent demo note and still one CTA', () => {
@@ -1183,76 +1255,30 @@ async function main() {
     }
   });
 
-  check('M7 wall guards: mid-breakpoint frame clearance, cover placeholders, decode-before-swap and dwell-gated hover', () => {
-    const wall = read('src/components/home/CoverWall.tsx');
+  check('M7 profile first-screen layout guards: centered grid, 5-card row, mobile horizontal scroll, fullscreen modal', () => {
     const aurora = read('src/app/aurora.css');
-    // Mid breakpoints: 769–1279 frame scales to 0.64 and sits top-left, so it
-    // cannot overlap the empty slot, h1 or eyebrow; short viewports lift the
-    // wall 110px; ≤768 hides the default frame and shows the in-copy slot card.
-    assert.ok(wall.includes('frameScaleFor'), 'mid-breakpoint frame scale helper is gone');
-    assert.match(wall, /width >= 769 && width <= 1279 \? 0\.64 : 1/, 'mid-breakpoint frame scale range drifted');
-    assert.match(wall, /if \(b\.scale < 1\)[\s\S]{0,320}placeFrame\(b\.loX, b\.loY\)/, 'scaled frame no longer parks top-left clear of slot/title');
-    assert.ok(wall.includes('computeBaseLayout') && wall.includes('logicalH < 890'), 'adaptive wall layout / short-viewport shift is gone');
-    assert.ok(wall.includes('layout.shiftY') && wall.includes("'--m7-wall-shift-y'"), 'wall shift is no longer driven by layout state');
-    assert.ok(wall.includes('frameW') && wall.includes('b.width - b.frameW - 140'), '2K frame default is no longer right-anchored (right gap 140)');
-    assert.ok(wall.includes('EMPTY_ROW = 6') && wall.includes('EMPTY_TARGET_PCT = 0.465'), 'empty-slot target constants drifted');
-    assert.ok(wall.includes('Math.abs(viewportW - DESKTOP_BASE_W) > 1'), '1440 empty-slot baseline guard is gone');
-    assert.ok(wall.includes('const WALL_ROWS = 12') && wall.includes('const WALL_COLS = 10'), 'wall grid counts drifted');
-    assert.ok(wall.includes('const rows = mobile ? 16 : WALL_ROWS'), 'mobile row extension is gone');
-    const scaleMatch = wall.match(/Math\.min\(([\d.]+), width \/ DESKTOP_BASE_W\)/);
-    assert.ok(scaleMatch, 'adaptive tile scale cap is missing');
-    const wallTileAt2560 = Math.round(168 * Math.min(Number(scaleMatch[1]), 2560 / 1440));
-    assert.ok(wallTileAt2560 >= 250 && wallTileAt2560 <= 300, `2560 tile size out of 250–300: ${wallTileAt2560}`);
-    assert.ok(12 * 10 <= 200 && 16 * 10 <= 200, 'wall tile budget exceeds 200');
-    assert.ok(wall.includes("'--m7-wall-scale'") && wall.includes("'--m7-tile-w'") && wall.includes("'--m7-row-gap'"), 'adaptive wall CSS variables are not wired');
-    assert.ok(aurora.includes('perspective: calc(1250px * var(--m7-wall-scale, 1))'), 'wall perspective is no longer scaled with tile size');
-    assert.ok(aurora.includes('blur(calc(2.2px * var(--m7-wall-scale, 1)))'), 'far-row blur is no longer scaled');
-    assert.ok(aurora.includes('radial-gradient(calc(1100px * var(--m7-wall-scale, 1))'), 'scrim radial is no longer scaled');
-    assert.ok(aurora.includes('box-shadow: inset 0 0 calc(190px * var(--m7-wall-scale, 1))'), 'vignette is no longer scaled');
-    // Unified page grid (≥1800 centered, content max 1328 inside a 1440 box) and 2K second screen.
-    assert.ok(aurora.includes('--m7-gutter: max(56px, calc((100% - 1328px) / 2))'), 'unified centered grid gutter is gone');
-    assert.ok(aurora.includes('padding: 0 var(--m7-gutter)'), 'top bar is not on the unified grid');
-    assert.ok(aurora.includes('margin: 18px var(--m7-gutter) 0'), 'cards row is not on the unified grid');
-    assert.ok(aurora.includes('margin: 16px var(--m7-gutter) 0'), 'aggregate gate is not on the unified grid');
-    assert.ok(aurora.includes('padding: 96px var(--m7-gutter)'), 'third screen is not on the unified grid');
-    assert.ok(aurora.includes('@media (min-width: 1800px)'), '≥1800 layout block is gone');
-    assert.ok(aurora.includes('--m7-globe-size: clamp(700px, 29vw, 760px)'), '2K globe size (700–760) is gone');
-    assert.ok(aurora.includes('flex: 0 0 620px'), '2K title column width (620) is gone');
-    // Numeric check: the widest horizontal gap on the 2K second screen stays < 600.
-    const secondScreenGap = (W) => {
-      const gutter = Math.max(56, (W - 1328) / 2);
-      const titleRight = gutter + 620;
-      const panelLeft = titleRight + 56;
-      const panelRight = panelLeft + 236;
-      const size = Math.max(700, Math.min(760, W * 0.29));
-      const globeLeft = W + 80 - size;
-      return { W, panelLeft, titleRight, globeLeft, gap: globeLeft - panelRight, size };
-    };
-    for (const W of [1800, 1920, 2560]) {
-      const g = secondScreenGap(W);
-      assert.ok(g.panelLeft - g.titleRight <= 80, `W=${W}: demo panel is not adjacent to title column (${g.panelLeft - g.titleRight}px > 80)`);
-      assert.ok(g.gap >= 0 && g.gap < 600, `W=${W}: second-screen hole is ${g.gap}px (must be 0–599)`);
-      assert.ok(g.size >= 700 && g.size <= 760, `W=${W}: globe size ${g.size} out of 700–760`);
-    }
-    assert.match(aurora, /@media \(max-width: 768px\) \{[\s\S]{0,400}\.gi-m7-frame\.is-home \{[\s\S]{0,80}display: none/, '≤768 must hide the default frame so it cannot cover the slot card');
-    assert.match(aurora, /@media \(max-width: 768px\) \{[\s\S]{0,500}\.gi-m7-empty-card \{[\s\S]{0,120}display: flex/, '≤768 in-copy empty-slot card must be visible');
-    // Placeholders for wall tiles and frame (never a black hole or broken icon).
-    assert.ok(wall.includes('gi-m7-tile-fallback') && wall.includes('gi-m7-frame-fallback'), 'cover placeholders are gone');
-    assert.ok(wall.includes("data-ready={status === 'loaded' ? 'true' : 'false'}"), 'tiles lost their image-ready state');
-    assert.ok(wall.includes("status !== 'failed'"), 'failed tile still renders a broken img');
-    assert.match(aurora, /\.gi-m7-tile-fallback \{[^}]*position: absolute/s, 'tile placeholder is not layered under the cover');
-    assert.match(aurora, /\.gi-m7-frame-fallback \{[^}]*position: absolute[^}]*z-index: 0/s, 'frame placeholder is not layered under the frame image');
-    // Frame swaps only after target image decode(); failed swap falls back to the character placeholder.
-    assert.ok(wall.includes('loadAndDecodeCover') && wall.includes('img.decode()'), 'frame no longer waits for decode() before swapping');
-    assert.ok(wall.includes('decodedRef'), 'decoded cover cache is gone');
-    assert.ok(wall.includes('setFrameFailed(true)'), 'failed frame cover no longer degrades to placeholder');
-    // Hover dwell 250ms + image ready; fast passes do not preview or dim; copy dims to 48%, CTA stays ≥85%.
-    assert.ok(wall.includes('const HOVER_DWELL_MS = 250'), 'hover dwell constant drifted from 250ms');
-    assert.ok(wall.includes('armHoverPreview') && wall.includes("el.dataset.ready !== 'true'"), 'hover preview is no longer gated on dwell + image readiness');
-    assert.ok(wall.includes('onReady={(el) => handleTileReady(gi, key, el)}'), 'tiles no longer notify ready for pending hover');
-    assert.match(aurora, /\.gi-m7-s1\[data-previewing='true'\] \.gi-m7-hero \.gi-m7-title[\s\S]{0,420}opacity: 0\.48/, 'preview copy dim drifted from 48%');
-    assert.match(aurora, /\.gi-m7-s1\[data-previewing='true'\] \.gi-m7-hero \.gi-m7-cta \{[\s\S]{0,80}opacity: 0\.9/, 'CTA opacity must stay at 90% (≥85%) during preview');
-    assert.ok(!/\.gi-m7-s1\[data-previewing='true'\] \.gi-m7-hero \{[^}]*opacity: 0\.22/.test(aurora), 'old 22% whole-hero dim is back');
+    const home = read('src/components/HomeView.tsx');
+    const share = read('src/components/home/ProfileShare.tsx');
+    assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[^}]*height: 100vh;[^}]*overflow: hidden/s, 'first screen must stay a 100vh clipped stage');
+    assert.match(aurora, /\.gi-m7-pf-inner \{[^}]*padding: 86px var\(--m7-gutter\) 84px/s, 'profile content lost the unified centered grid');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]{0,700}\.gi-m7-profile \.gi-m7-pf-inner \{[\s\S]{0,180}max\(56px, calc\(\(100% - 1440px\) \/ 2\)\)/s, '2K profile grid must stay centered with a 1440px max width');
+    assert.match(aurora, /\.gi-m7-pf-avatar \{[^}]*width: 108px;[^}]*height: 108px/s, 'avatar must stay 104–120px on desktop');
+    assert.match(aurora, /\.gi-m7-pf-cards \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/s, 'desktop favorite games must be a 5-card row');
+    assert.match(aurora, /\.gi-m7-pf-card \{[^}]*height: clamp\(190px, 23\.5vh, 250px\)/s, 'desktop favorite cards lost their one-screen height');
+    assert.match(aurora, /\.gi-m7-pf-actions \{[^}]*justify-content: space-between/s, 'bottom action row lost CTA-left/share-right split');
+    assert.match(aurora, /\.gi-m7-share-overlay \{[^}]*position: fixed;[^}]*inset: 0/s, 'share overlay is not fixed full viewport');
+    assert.match(aurora, /\.gi-m7-share-body \{[^}]*grid-template-columns: minmax\(250px, 320px\) minmax\(0, 1fr\)/s, 'desktop share modal must be preview-left, channels-right');
+    // Mobile: vertical stack, 3-column small stats, horizontal-scroll favorites, compact timeline, stacked CTA/share, fullscreen modal.
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-stats \{[^}]*width: 100%;[\s\S]*?\.gi-m7-pf-stat strong \{\s*font-size: 22px/s, 'mobile stats must become a compact 3-column row');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-cards \{[^}]*display: flex;[\s\S]{0,220}overflow-x: auto/s, 'mobile favorite games must become a horizontal scroller');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-tl \{\s*height: 25px/s, 'mobile timeline must compress');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-actions \{[^}]*flex-direction: column/s, 'mobile CTA and share row must stack vertically');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-share-dialog \{[^}]*width: 100%;[^}]*height: 100%/s, 'mobile share modal must be fullscreen');
+    assert.match(aurora, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.gi-m7-globe-dot-core \{\s*animation: none !important/s, 'reduced motion must keep the city pulse disabled');
+    assert.ok(!aurora.includes('.gi-m7-tile') && !aurora.includes('.gi-m7-empty') && !aurora.includes('.gi-m7-frame') && !aurora.includes('.gi-m7-wall'), 'old wall/frame/empty-slot CSS still exists');
+    assert.ok(home.includes('gi-m7-pf-demo') && home.includes('copy.m7ProfileDemoNote'), 'permanent demo note is not inside the first-screen header');
+    assert.ok(share.includes("navigator.clipboard?.writeText") && share.includes("Escape") && share.includes("Tab"), 'share interactions guard drifted');
+    assert.ok(!share.includes('window.open(') && !share.includes('posted to'), 'share UI fakes an external share');
   });
 
   console.log('\n[7] Share cards and link previews');

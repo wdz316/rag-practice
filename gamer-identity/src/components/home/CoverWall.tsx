@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import {
   HOME_DEMO_DEFAULT_INDEX,
   HOME_WALL_GAMES,
-  HOME_EMPTY_SLOT,
   homeDemoCoverUrl,
   homeDemoGameName,
   homeDemoPercent,
@@ -82,7 +81,7 @@ function computeBaseLayout(
   width: number,
   height: number,
   rev: number,
-  emptyCol: number = HOME_EMPTY_SLOT.col,
+  emptyCol: number = 4,
 ): WallLayout {
   const mobile = width <= 760;
   // 上限 1.72：2560 下 CSS tile≈289px（投影后约 269–299px），控制在 250–300 区间。
