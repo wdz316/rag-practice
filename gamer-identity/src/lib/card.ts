@@ -578,16 +578,15 @@ export async function renderCard(
       { x: 932, y: 342, w: 206, h: 148 },
     ];
     if (honorWide) {
-      // 首页真卡：昵称降级为顶部小字，头像旁改放派生称号（时长榜首）+ 名次说明，
-      // 主标题（封神单品 / 小时）继续保留两行。
-      brandY = 66;
+      // 首页真卡：昵称降级为顶部小字；头像旁放派生称号 + 同行右侧小字说明；
+      // 主标题两行按字号算行高，下面各块按均匀间距排开（不重叠、不贴死）。
+      brandY = 54;
       brandSize = 19;
-      subY = 88;
-      avatar = { cx: 94, cy: 138, r: 30 };
-      titleFirst = 244;
+      subY = 80;
+      avatar = { cx: 94, cy: 124, r: 28 };
+      titleFirst = 224;
       titleMax = 62;
-      titleLead = 52;
-      statsY = 436;
+      statsY = 402;
       statTileH = 64;
       statValue = 26;
       statLabel = 10;
@@ -720,20 +719,28 @@ export async function renderCard(
 
   if (avatar) drawAvatar(ctx, avatarImage, initials, avatar.cx, avatar.cy, avatar.r, fonts.body);
   if (honorWide && cardHonor) {
-    // 头像旁不再放大字昵称，改为派生称号 + 名次说明。
-    drawText(ctx, cardHonor.title, 144, 148, {
-      size: 42,
+    // 头像旁不再放大字昵称：大字派生称号 + 同一行右侧更小更暗的名次小字。
+    const honorTitleSize = 42;
+    const honorTitleX = 144;
+    const honorTitleBaseline = 141;
+    ctx.save();
+    ctx.font = `700 ${honorTitleSize}px ${fonts.display}`;
+    const honorTitleWidth = ctx.measureText(cardHonor.title).width;
+    ctx.restore();
+    drawText(ctx, cardHonor.title, honorTitleX, honorTitleBaseline, {
+      size: honorTitleSize,
       weight: 700,
       family: fonts.display,
       color: INK,
-      maxWidth: textWidth - (144 - textX),
+      maxWidth: textWidth - (honorTitleX - textX),
     });
-    drawText(ctx, cardHonor.detail, 144, 173, {
-      size: 14,
+    const detailX = Math.round(honorTitleX + honorTitleWidth + 14);
+    drawText(ctx, cardHonor.detail, detailX, honorTitleBaseline, {
+      size: 13,
       weight: 500,
       family: fonts.body,
       color: MOSS,
-      maxWidth: textWidth - (144 - textX),
+      maxWidth: textWidth - (detailX - textX),
     });
   } else {
     drawText(ctx, player.personaName, nameX, nameY, {
@@ -761,7 +768,9 @@ export async function renderCard(
     titleMax,
     ...titleLines.map((line) => fitFont(ctx, line, textWidth, titleMax, 30, 700, fonts.display)),
   );
-  const lead = Math.round(Math.min(titleLead, titleSize * 0.96));
+  const lead = honorWide
+    ? Math.round(titleSize * 1.24)
+    : Math.round(Math.min(titleLead, titleSize * 0.96));
   const titleGradient = ctx.createLinearGradient(textX, titleFirst - titleSize, textX + textWidth * 0.8, titleFirst);
   titleGradient.addColorStop(0, '#EAF6EC');
   titleGradient.addColorStop(0.55, MOSS_HI);
@@ -788,7 +797,9 @@ export async function renderCard(
   ctx.fill();
   ctx.restore();
 
-  const arcY = barY + Math.round(titleSize * 0.62) + 30;
+  const arcY = honorWide
+    ? barY + Math.round(titleSize * 0.65)
+    : barY + Math.round(titleSize * 0.62) + 30;
   drawText(ctx, arcLine, textX, arcY, {
     size: fitFont(ctx, arcLine, textWidth, arcSize, 15, 500, fonts.body),
     weight: 500,

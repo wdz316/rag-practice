@@ -1085,39 +1085,45 @@ async function main() {
     const computedPct = Math.round((topGame.hours / totalHours) * 100);
     assert.equal(computedPct, 16);
 
-    // Card honor row: derived title/rank/pct, nickname demoted to small brand line.
+    // Card honor row: derived title/rank, nickname demoted to small brand line.
     const rankedPool = [...parsedPool].sort((a, b) => b.hours - a.hours || a.appId - b.appId);
     const expectedRank = rankedPool.findIndex((g) => g.appId === topGame.appId) + 1;
     assert.equal(expectedRank, 1, 'derived top-game rank drifted');
     assert.equal(parsedPool.length, 128, 'pool total drifted');
-    assert.equal(computedPct, 16, 'computed share drifted');
     assert.ok(cardHelper.includes('const rankedGames = [...HOME_WALL_GAMES].sort('), 'card rank must sort the full pool');
     assert.ok(cardHelper.includes('.findIndex((game) => game.appId === topGame.appId) + 1'), 'rank must be findIndex + 1, not a hardcoded 1');
-    assert.ok(cardHelper.includes('const topSharePct = homeDemoPercent(topGame);'), 'honor share must reuse homeDemoPercent(topGame)');
     assert.ok(cardHelper.includes('total: formatNumber(HOME_DEMO_LIBRARY_GAMES, locale)'), 'honor total must come from pool length');
     assert.ok(cardHelper.includes('title: baseTheme.copy.cardHonorTitle'), 'honor title must come from i18n copy');
     assert.ok(cardHelper.includes('detail: honorDetail') && cardHelper.includes('nickname: theme.copy.m7ProfileName'), 'cardHonor payload missing');
-    assert.ok(!/['"](?:第 1|#1|128|16%)['"]/.test(cardHelper), 'card helper hardcodes rank/total/pct');
+    assert.ok(!cardHelper.includes('homeDemoPercent'), 'card honor detail should no longer repeat the 16% share');
+    assert.ok(!/占你总时长|of your total|\bpct\b|16%/.test(cardHelper), 'card honor helper still carries the removed 16% half-sentence');
+    assert.ok(!/['"](?:第 1|#1|128)['"]/.test(cardHelper), 'card helper hardcodes rank/total');
     assert.equal(zhCopy.cardHonorTitle, '时长榜首');
     assert.equal(enCopy.cardHonorTitle, 'MOST PLAYED');
+    assert.equal(zhCopy.cardHonorDetail, '{total} 款里第 {rank}');
+    assert.equal(enCopy.cardHonorDetail, '#{rank} of {total} games');
+    assert.ok(!/16%|pct|占你总时长|of your total/.test(zhCopy.cardHonorDetail + enCopy.cardHonorDetail), 'honor detail copy still mentions the removed 16% share');
     const zhHonorDetail = fill(zhCopy.cardHonorDetail, {
       rank: formatNumber(expectedRank, 'zh'),
       total: formatNumber(parsedPool.length, 'zh'),
-      pct: formatNumber(computedPct, 'zh'),
     });
     const enHonorDetail = fill(enCopy.cardHonorDetail, {
       rank: formatNumber(expectedRank, 'en'),
       total: formatNumber(parsedPool.length, 'en'),
-      pct: formatNumber(computedPct, 'en'),
     });
-    assert.equal(zhHonorDetail, '128 款里排第 1 · 占你总时长 16%');
-    assert.equal(enHonorDetail, '#1 of 128 games · 16% of your total');
+    assert.equal(zhHonorDetail, '128 款里第 1');
+    assert.equal(enHonorDetail, '#1 of 128 games');
     const cardRenderText = read('src/lib/card.ts');
     assert.ok(cardRenderText.includes('export interface CardHonor'), 'CardHonor presentation type missing');
     assert.ok(cardRenderText.includes('const honorWide = Boolean(cardHonor && size === \'wide\');'), 'honor layout flag missing');
     assert.ok(cardRenderText.includes('`${copy.brand.toUpperCase()} · ${cardHonor.nickname}`'), 'nickname must be demoted into the small brand line');
     assert.ok(cardRenderText.includes('drawText(ctx, brandLine, textX, brandY'), 'brand line with nickname not drawn');
-    assert.match(cardRenderText, /if \(honorWide && cardHonor\) \{[\s\S]{0,260}cardHonor\.title, 144, 148[\s\S]{0,360}cardHonor\.detail, 144, 173[\s\S]{0,260}\} else \{[\s\S]{0,220}drawText\(ctx, player\.personaName/s, 'honor title/detail must replace the big persona-name row');
+    assert.match(cardRenderText, /if \(honorWide && cardHonor\) \{[\s\S]{0,620}cardHonor\.title, honorTitleX, honorTitleBaseline[\s\S]{0,420}cardHonor\.detail, detailX, honorTitleBaseline[\s\S]{0,260}\} else \{[\s\S]{0,220}drawText\(ctx, player\.personaName/s, 'honor title/detail must replace the big persona-name row on one line');
+    assert.ok(cardRenderText.includes('const detailX = Math.round(honorTitleX + honorTitleWidth + 14);'), 'honor detail must sit on the same row to the right of the title');
+    assert.match(cardRenderText, /const lead = honorWide\s*\?\s*Math\.round\(titleSize \* 1\.24\)/, 'honor main-title line-height must derive from font size');
+    assert.ok(cardRenderText.includes('? barY + Math.round(titleSize * 0.65)'), 'honor arc/trajectory spacing must derive from font size');
+    assert.ok(cardRenderText.includes('titleFirst = 224;') && cardRenderText.includes('statsY = 402;'), 'honor left-column rhythm drifted');
+    assert.ok(!cardRenderText.includes('titleLead = 52;'), 'old squeezed fixed title lead still in card layout');
     assert.ok(cardRenderText.includes('brandSize = 19;') && cardRenderText.includes('nameY = 168;'), 'nickname small text / fallback name layout drifted');
     assert.ok(!read('src/components/ProfileView.tsx').includes('cardHonor') && !read('src/lib/page-data.ts').includes('cardHonor'), 'homepage card honor leaked into /player data path');
     // Headline total is derived (3,771), never hardcoded.

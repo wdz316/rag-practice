@@ -324,7 +324,7 @@ export const zh = {
     m7DSpan: '{start} — {end}（数据截至 {end}）· {games} 款游戏 · {achievements} 项成就 · {perfect} 款全成就',
     cardCompletionLabel: '成就完成度',
     cardHonorTitle: '时长榜首',
-    cardHonorDetail: '{total} 款里排第 {rank} · 占你总时长 {pct}%',
+    cardHonorDetail: '{total} 款里第 {rank}',
     homeEarthCredit: '夜间地球：NASA Earth Observatory，Black Marble。',
     homeMetaTitle: 'GI — 游戏身份',
     homeMetaDescription:
