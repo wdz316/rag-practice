@@ -701,11 +701,14 @@ export async function renderCard(
   // Identity title: white-to-lavender gradient, split into words so it can be
   // set at poster scale instead of shrinking to fit one line.
   const rawTitle = locale === 'en' ? title.name.toUpperCase() : title.name;
-  const words = rawTitle.split(/\s+/).filter(Boolean);
-  let titleLines = [rawTitle];
-  if (words.length > 1) {
-    const single = fitFont(ctx, rawTitle, textWidth, titleMax, 30, 700, fonts.display);
-    if (single < titleMax * 0.86) titleLines = words;
+  const explicitLines = rawTitle.split('\n').map((line) => line.trim()).filter(Boolean);
+  let titleLines = explicitLines.length > 0 ? explicitLines : [rawTitle];
+  if (titleLines.length === 1) {
+    const words = rawTitle.split(/\s+/).filter(Boolean);
+    if (words.length > 1) {
+      const single = fitFont(ctx, rawTitle, textWidth, titleMax, 30, 700, fonts.display);
+      if (single < titleMax * 0.86) titleLines = words;
+    }
   }
   const titleSize = Math.min(
     titleMax,

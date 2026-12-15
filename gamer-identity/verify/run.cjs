@@ -1056,11 +1056,16 @@ async function main() {
     assert.ok(cardHelper.includes('unlocked: HOME_DEMO_ACHIEVEMENTS'), 'card achievement count not from HOME_DEMO_ACHIEVEMENTS');
     assert.ok(cardHelper.includes('total: HOME_DEMO_ACHIEVEMENTS_TOTAL'), 'card completion denominator not from the pool');
     assert.ok(cardHelper.includes('perfect: baseSig.trophies.perfect'), 'card perfect count not from profile derivation');
-    // Issue 3: card identity must match the homepage; never show flagship persona title 星海战术家.
-    assert.ok(cardHelper.includes("const cardTitleId = 'HOME_DEMO_TOP_ARC';") && cardHelper.includes('name: arcProof.arcName'), 'card title must derive from the homepage top arc name');
+    // Card main title is now the signature game + derived hours (two lines), never flagship persona title.
+    assert.ok(cardHelper.includes("const cardTitleId = 'HOME_DEMO_TOP_GAME';") && cardHelper.includes('const topGame = HOME_DEMO_TOP_GAMES[0];'), 'card title must derive from the homepage top game');
+    assert.ok(cardHelper.includes('name: `${homeDemoGameName(topGame, locale)}\\n${hoursLabel}`'), 'card title must be top game name + derived hours on two lines');
+    assert.ok(cardHelper.includes('formatNumber(topGame.hours, locale)'), 'card title hours must be formatted from the top game hours');
     assert.ok(cardHelper.includes('titleId: cardTitleId'), 'home card still uses flagship persona title id');
     assert.ok(!/星海战术家|STELLAR_TACTICIAN/.test(cardHelper + home), 'home share card still shows the flagship persona title');
-    assert.ok(/name: arcProof\.arcName/.test(cardHelper) && /cardCompletionLabel/.test(read('src/lib/card.ts')), 'card ring label / identity title wiring missing');
+    assert.ok(!/612|艾尔登法环|ELDEN RING/.test(cardHelper), 'card helper hardcodes the signature game/hours instead of deriving');
+    assert.ok(cardHelper.includes('index === 0') && cardHelper.includes('/header.jpg'), 'card hero must keep the top game header art');
+    assert.ok(cardHelper.includes('homeDemoCoverUrl(game)'), 'two small covers must remain the pool capsule covers');
+    assert.ok(/cardCompletionLabel/.test(read('src/lib/card.ts')), 'card ring label wiring missing');
     assert.equal(zhCopy.cardCompletionLabel, '成就完成度');
     assert.equal(enCopy.cardCompletionLabel, 'Achievement completion');
     // Headline total is derived (3,771), never hardcoded.
@@ -1338,13 +1343,15 @@ async function main() {
     // ≥1800: 版心 = min(1800px, 100vw - 200px)，padding max(100px, (100% - 1800px)/2)。
     assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-profile \.gi-m7-top,\s*\.gi-m7-profile \.gi-m7-d-inner \{[\s\S]{0,220}padding-left: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);[\s\S]{0,160}padding-right: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\)/s, '2K direction D grid must use the min(1800px, 100vw - 200px) centered width');
     assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-inner \{\s*padding-top: 100px;\s*padding-bottom: 64px;\s*\}/s, '2K inner must leave header and footer anchored with centered grid');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-grid \{\s*grid-template-columns: clamp\(980px, 46\.1vw, 1180px\) minmax\(0, 1fr\);[\s\S]{0,220}gap: 72px;[\s\S]{0,220}margin-left: max\(-300px, min\(0px, calc\(\(1920px - 100vw\) \/ 2\)\)\);/s, '2K card must scale to ~1180×619 with allowed left bleed and ≥560px copy column');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-title \{\s*font-size: 64px;\s*\}/s, '2K share-card headline must scale to 64px');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-grid \{\s*grid-template-columns: clamp\(1040px, 53\.2vw, 1360px\) minmax\(0, 1fr\);[\s\S]{0,220}gap: 48px;[\s\S]{0,260}margin-left: max\(-328px, min\(0px, calc\(\(1920px - 100vw\) \* 0\.5125\)\)\);/s, '2K card must scale to ~1360×714 with left bleed and ≥560px copy column');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-title \{\s*font-size: 66px;\s*\}/s, '2K share-card headline must scale to 66px');
     // Full-bleed moss vignette prevents solid dead-black side bands at 2560.
     assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[\s\S]{0,900}radial-gradient\(920px 1050px at 0% 50%[\s\S]{0,260}radial-gradient\(920px 1050px at 100% 50%[\s\S]{0,300}radial-gradient\(2000px 1300px at 50% 50%, rgba\(var\(--m7-acc-rgb\), 0\.08\), transparent 100%\)/s, '2K full-bleed vignette/edge glow missing on the stage');
-    assert.match(aurora, /\.gi-m7-d-grid \{[\s\S]{0,260}grid-template-columns: 760px minmax\(0, 1fr\);[\s\S]{0,160}align-content: center;[\s\S]{0,100}align-items: stretch;/s, 'base stage must use 760×399 card column and vertically centered stretch row');
-    assert.match(aurora, /\.gi-m7-d-copy \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*justify-content: center;/s, 'copy column must center vertically and stretch proof blocks');
-    assert.match(aurora, /\.gi-m7-d-proof \{[^}]*flex: 1;[^}]*display: grid;[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s, 'proof must be three side-by-side blocks that stretch to card height');
+    assert.match(aurora, /\.gi-m7-d-grid \{[\s\S]{0,260}grid-template-columns: 760px minmax\(0, 1fr\);[\s\S]{0,160}align-content: center;[\s\S]{0,100}align-items: center;/s, 'base stage must use 760×399 card column and vertically centered row');
+    assert.match(aurora, /\.gi-m7-d-copy \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*justify-content: center;/s, 'copy column must center vertically against the card centerline');
+    assert.match(aurora, /\.gi-m7-d-proof \{[^}]*flex: none;[^}]*display: grid;[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s, '1440/390 proof must be three side-by-side auto-height blocks (no flex stretch)');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-proof \{\s*display: flex;\s*flex-direction: column;[\s\S]{0,160}gap: 20px;\s*\}/s, '2K proof blocks must stack vertically with auto height to fill the right column');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-proof li \{\s*gap: 8px;\s*padding: 26px 24px;/s, '2K proof blocks must auto-size by padding/content, not stretch');
     assert.match(aurora, /\.gi-m7-d-proof li \{[^}]*flex-direction: column;[^}]*border: 1px solid rgba\(var\(--m7-acc-rgb\), 0\.22\);[^}]*border-radius: 12px/s, 'proof block styling missing');
     assert.match(aurora, /\.gi-m7-d-stage \{[^}]*position: relative/s, 'card stage lost its glow positioning context');
     assert.match(aurora, /\.gi-m7-d-card \{[^}]*aspect-ratio: 1200 \/ 630;[^}]*transform: rotate\(-2deg\)/s, 'real card stage lost its 1200×630 ratio / -2° tilt');

@@ -1,4 +1,5 @@
 import { buildSignature } from '@/domain/signature';
+import { formatNumber } from '@/domain/format';
 import { MOCK_PLAYERS } from '@/data/mock-player';
 import { renderCard } from '@/lib/card';
 import type { PageData } from '@/lib/page-data';
@@ -20,9 +21,9 @@ import {
  *   renderCard()（src/lib/card.ts，1200×630）按首页同一套 demo 数据现场生成；
  * - 轨迹占比 / 全成就款数沿用档案页现有 flagship 签名派生（/player 已标
  *   「模拟数据」），首页由「演示数据」标注覆盖；卡面主标题不再使用 /player
- *   旗舰样本的称号，而是取首页身份标签同源的 top arc 名称（系统与统御 /
- *   Systems & Command），保证卡与右栏身份一致；总时长、游戏数、成就数、
- *   Top3 封面全部来自 homeDemoData，卡上四个数字与右栏同源。
+ *   旗舰样本的称号，而是取首页 128 池时长第一名（封神单品）的游戏名 + 小时数
+ *   两行派生；右侧 hero 用该游戏 header 图，两张小图保留池内第 2/3 名封面；
+ *   总时长、游戏数、成就数、四个数字全部来自 homeDemoData，与右栏同源。
  */
 export interface HomeDemoProfileProof {
   arcId: string;
@@ -49,20 +50,29 @@ export function getHomeDemoProfileProof(locale: Locale): HomeDemoProfileProof {
 
 function buildHomeDemoCardData(locale: Locale): PageData {
   const baseTheme = getTheme('cyber-neon', locale);
-  const arcProof = getHomeDemoProfileProof(locale);
-  const cardTitleId = 'HOME_DEMO_TOP_ARC';
+  const topGame = HOME_DEMO_TOP_GAMES[0];
+  const hoursLabel = locale === 'zh'
+    ? `${formatNumber(topGame.hours, locale)} 小时`
+    : `${formatNumber(topGame.hours, locale)} hours`;
+  const cardTitleId = 'HOME_DEMO_TOP_GAME';
   const theme = {
     ...baseTheme,
     titles: {
       ...baseTheme.titles,
-      [cardTitleId]: { name: arcProof.arcName, tagline: '' },
+      [cardTitleId]: {
+        name: `${homeDemoGameName(topGame, locale)}\n${hoursLabel}`,
+        tagline: '',
+      },
     },
   };
   const baseSig = flagshipSignature();
-  const signatureGames: SignatureGame[] = HOME_DEMO_TOP_GAMES.slice(0, 3).map((game) => ({
+  const signatureGames: SignatureGame[] = HOME_DEMO_TOP_GAMES.slice(0, 3).map((game, index) => ({
     appId: game.appId,
     name: homeDemoGameName(game, locale),
-    coverUrl: homeDemoCoverUrl(game),
+    // hero 用 Steam header 图与「封神单品」主标题呼应；两枚小图继续用池内胶囊封面。
+    coverUrl: index === 0
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.appId}/header.jpg`
+      : homeDemoCoverUrl(game),
     playtimeMinutes: Math.round(game.hours * 60),
     arcs: [],
   }));
@@ -87,7 +97,7 @@ function buildHomeDemoCardData(locale: Locale): PageData {
       unlocked: HOME_DEMO_ACHIEVEMENTS,
       total: HOME_DEMO_ACHIEVEMENTS_TOTAL,
       percent: completedPercent,
-      // 2 款全成就来自档案页现有旗舰样本的轨迹派生（ELDEN RING / Subnautica）。
+      // 2 款全成就来自档案页现有旗舰样本的轨迹派生。
       perfect: baseSig.trophies.perfect,
     },
   };

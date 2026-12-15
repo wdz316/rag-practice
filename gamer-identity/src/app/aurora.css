@@ -4188,7 +4188,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   grid-template-columns: 760px minmax(0, 1fr);
   gap: 36px;
   align-content: center;
-  align-items: stretch;
+  align-items: center;
 }
 
 .gi-m7-d-stage {
@@ -4283,7 +4283,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 /* 三块并排的证明块：数字 + 一句说明，随右栏高度纵向拉开。 */
 .gi-m7-d-proof {
-  flex: 1;
+  flex: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
@@ -5830,11 +5830,11 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-grid {
-    grid-template-columns: clamp(980px, 46.1vw, 1180px) minmax(0, 1fr);
-    gap: 72px;
-    margin-left: max(-300px, min(0px, calc((1920px - 100vw) / 2)));
+    grid-template-columns: clamp(1040px, 53.2vw, 1360px) minmax(0, 1fr);
+    gap: 48px;
+    margin-left: max(-328px, min(0px, calc((1920px - 100vw) * 0.5125)));
     align-content: center;
-    align-items: stretch;
+    align-items: center;
   }
 
   .gi-m7-d-stage {
@@ -5863,30 +5863,36 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-kicker {
-    margin-bottom: 20px;
+    margin-bottom: 28px;
     font-size: 13px;
   }
 
   .gi-m7-d-title {
-    font-size: 64px;
+    font-size: 66px;
   }
 
   .gi-m7-d-sub {
-    margin-top: 20px;
+    margin-top: 24px;
     max-width: 680px;
-    font-size: 18px;
+    font-size: 19px;
   }
 
   .gi-m7-d-proof {
-    margin-top: 28px;
-    gap: 18px;
+    display: flex;
+    flex-direction: column;
+    margin-top: 34px;
+    gap: 20px;
   }
 
   .gi-m7-d-proof li {
-    gap: 10px;
-    padding: 20px 18px;
+    gap: 8px;
+    padding: 26px 24px;
     border-radius: 14px;
-    font-size: 14px;
+    font-size: 15px;
+  }
+
+  .gi-m7-d-proof li + li {
+    margin-top: 0;
   }
 
   .gi-m7-d-proof-label {
@@ -5894,16 +5900,16 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-proof-value {
-    font-size: 32px;
+    font-size: 34px;
   }
 
   .gi-m7-d-proof-desc {
-    font-size: 14px;
-    line-height: 1.6;
+    font-size: 15px;
+    line-height: 1.55;
   }
 
   .gi-m7-d-copy .gi-m7-cta {
-    margin-top: 30px;
+    margin-top: 36px;
   }
 
   .gi-m7-cta {
@@ -5912,8 +5918,8 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-trust {
-    margin-top: 16px;
-    font-size: 12px;
+    margin-top: 20px;
+    font-size: 13px;
   }
 
   .gi-m7-d-foot {
