@@ -51,7 +51,45 @@ function fillTemplate(template: string, pct: number) {
   return template.replace('{pct}', String(pct));
 }
 
-/** 单张封面：加载失败时降级为同底色渐变块 + 游戏名首字，不出现裂图图标。 */
+/**
+ * 预加载 + decode 目标封面：resolve(true) 仅当图片真正可绘制；404/解码失败
+ * resolve(false)。结果 Image 保存在 decoded 里，换图时同 URL 走内存缓存不闪空。
+ */
+function loadAndDecodeCover(url: string, decoded: Map<string, HTMLImageElement>): Promise<boolean> {
+  const cached = decoded.get(url);
+  if (cached && cached.complete && cached.naturalWidth > 0) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.decoding = 'async';
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (ok) decoded.set(url, img);
+      else decoded.delete(url);
+      resolve(ok);
+    };
+    const handleLoad = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => finish(true), () => finish(false));
+      } else {
+        finish(true);
+      }
+    };
+    img.onload = handleLoad;
+    img.onerror = () => finish(false);
+    img.src = url;
+    if (img.complete) {
+      if (img.naturalWidth > 0) handleLoad();
+      else finish(false);
+    }
+  });
+}
+
+/**
+ * 单张封面：未加载完成（尚未 complete）或 onError 时都显示同底色渐变占位 +
+ * 游戏名首字；图片就绪后才淡入，任何情况下不留纯黑空洞或裂图图标。
+ */
 function CoverTile({
   game,
   locale,
@@ -73,13 +111,25 @@ function CoverTile({
   onBlur: () => void;
   onClick: (el: HTMLButtonElement) => void;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const name = homeDemoGameName(game, locale);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || status !== 'loading') return;
+    if (img.complete) {
+      if (img.naturalWidth > 0) setStatus('loaded');
+      else setStatus('failed');
+    }
+  }, [status]);
+
   return (
     <button
       type="button"
       className={`gi-m7-tile${hot ? ' is-hot' : ''}`}
       data-gi={HOME_DEMO_GAMES.indexOf(game)}
+      data-ready={status === 'loaded' ? 'true' : 'false'}
       aria-label={`${name} · ${game.hours} ${hoursWord}`}
       onMouseEnter={(event) => onEnter(event.currentTarget)}
       onMouseLeave={onLeave}
@@ -87,22 +137,24 @@ function CoverTile({
       onBlur={onBlur}
       onClick={(event) => onClick(event.currentTarget)}
     >
-      {failed ? (
-        <span className="gi-m7-tile-fallback" aria-hidden="true">
-          {name.slice(0, 1)}
-        </span>
-      ) : (
+      <span className="gi-m7-tile-fallback" aria-hidden="true">
+        {name.slice(0, 1)}
+      </span>
+      {status !== 'failed' ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={imgRef}
           src={homeDemoCoverUrl(game)}
           alt={name}
           width={616}
           height={353}
           loading="lazy"
           draggable={false}
-          onError={() => setFailed(true)}
+          className={status === 'loaded' ? 'is-loaded' : undefined}
+          onLoad={() => setStatus('loaded')}
+          onError={() => setStatus('failed')}
         />
-      )}
+      ) : null}
     </button>
   );
 }
@@ -170,7 +222,8 @@ export function CoverWall({
 
   const [frameGame, setFrameGame] = useState<HomeDemoGame>(DEFAULT_GAME);
   const [imgOut, setImgOut] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  const [frameFailed, setFrameFailed] = useState(false);
   const [hotKey, setHotKey] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
 
@@ -180,7 +233,9 @@ export function CoverWall({
   const stickyRef = useRef(false);
   const homeTimer = useRef<number | null>(null);
   const fillTimer = useRef<number | null>(null);
-  const fadeTimer = useRef<number | null>(null);
+  const fillSeq = useRef(0);
+  const decodedRef = useRef(new Map<string, HTMLImageElement>());
+  const frameImgRef = useRef<HTMLImageElement | null>(null);
   const mouseRef = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const reducedRef = useRef(false);
 
@@ -227,18 +282,32 @@ export function CoverWall({
     placeFrame(clamp(HOME_POS.x, b.loX, Math.max(b.loX, b.width - b.frameW - b.loX)), clamp(HOME_POS.y, b.loY, b.hiY));
   }, [frameBounds, placeFrame]);
 
-  /** 换图节奏：先淡出 110ms，再换 src；加载完成或 450ms 超时后淡入，避免闪白。 */
+  /**
+   * 换图节奏：先预加载并 decode 目标图，完成前保持上一张不动；decode 完成后
+   * 才淡出 110ms 再切换。目标图 404/解码失败时切到该游戏并显示首字占位，
+   * 全程都有占位兜底，不闪白、不留空洞框。
+   */
   const fill = useCallback((index: number) => {
     const game = HOME_DEMO_GAMES[index];
     if (!game) return;
     if (fillTimer.current) window.clearTimeout(fillTimer.current);
-    if (fadeTimer.current) window.clearTimeout(fadeTimer.current);
-    setImgOut(true);
-    fillTimer.current = window.setTimeout(() => {
-      setImgFailed(false);
-      setFrameGame(game);
-      fadeTimer.current = window.setTimeout(() => setImgOut(false), 450);
-    }, 110);
+    const seq = ++fillSeq.current;
+    loadAndDecodeCover(homeDemoCoverUrl(game), decodedRef.current).then((ok) => {
+      if (seq !== fillSeq.current) return;
+      setImgOut(true);
+      fillTimer.current = window.setTimeout(() => {
+        if (seq !== fillSeq.current) return;
+        setFrameGame(game);
+        if (ok) {
+          setFrameFailed(false);
+          setFrameLoaded(true);
+        } else {
+          setFrameFailed(true);
+          setFrameLoaded(false);
+        }
+        setImgOut(false);
+      }, 110);
+    });
   }, []);
 
   const goHome = useCallback(() => {
@@ -314,11 +383,11 @@ export function CoverWall({
     };
   }, [placeHome]);
 
-  // 卸载时清掉换图/归位定时器。
+  // 卸载时清掉换图/归位定时器并让在途 decode 失效。
   useEffect(() => () => {
+    fillSeq.current += 1;
     if (homeTimer.current) window.clearTimeout(homeTimer.current);
     if (fillTimer.current) window.clearTimeout(fillTimer.current);
-    if (fadeTimer.current) window.clearTimeout(fadeTimer.current);
   }, []);
 
   // 排漂移 + 鼠标视差 + 展框 gloss 跟随：单条 rAF；reduced-motion 时整段跳过（静止）。
@@ -457,24 +526,30 @@ export function CoverWall({
         </div>
         <div className="gi-m7-frame-box">
           <div className="gi-m7-frame-art">
-            {imgFailed ? (
-              <span className="gi-m7-tile-fallback gi-m7-frame-fallback" aria-hidden="true">
-                {gameName.slice(0, 1)}
-              </span>
-            ) : (
+            <span className="gi-m7-tile-fallback gi-m7-frame-fallback" aria-hidden="true">
+              {gameName.slice(0, 1)}
+            </span>
+            {!frameFailed ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
+                ref={frameImgRef}
                 src={homeDemoCoverUrl(frameGame)}
                 alt={gameName}
                 width={616}
                 height={353}
                 loading="eager"
                 draggable={false}
-                className={imgOut ? 'is-out' : undefined}
-                onLoad={() => setImgOut(false)}
-                onError={() => setImgFailed(true)}
+                className={imgOut || !frameLoaded ? 'is-out' : undefined}
+                onLoad={() => {
+                  setFrameLoaded(true);
+                  setFrameFailed(false);
+                }}
+                onError={() => {
+                  setFrameFailed(true);
+                  setFrameLoaded(false);
+                }}
               />
-            )}
+            ) : null}
             <div ref={glossRef} className="gi-m7-gloss" aria-hidden="true" />
           </div>
         </div>
