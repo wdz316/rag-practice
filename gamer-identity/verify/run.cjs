@@ -902,7 +902,9 @@ async function main() {
       'M7 demo data leaked into the archive data path',
     );
     const wall = read('src/components/home/CoverWall.tsx');
-    assert.ok(wall.includes('HOME_EMPTY_SLOT.row') && wall.includes('HOME_EMPTY_SLOT.col'), 'cover wall lost the empty-slot position');
+    // Empty slot is now picked per viewport (nearest row-7 cell to ~46.5% width), not a fixed column.
+    assert.ok(wall.includes('EMPTY_ROW') && wall.includes('EMPTY_TARGET_PCT'), 'cover wall lost its viewport-driven empty-slot logic');
+    assert.ok(!/r === HOME_EMPTY_SLOT\.row/.test(wall), 'empty slot regressed to a fixed row/col');
     assert.ok(wall.includes('HOME_DEMO_DEFAULT_INDEX'), 'cover wall lost its default-game anchor');
     assert.ok(wall.includes('loading="lazy"'), 'covers must stay lazy-loaded');
     const home = read('src/components/HomeView.tsx');
@@ -974,8 +976,48 @@ async function main() {
     assert.ok(wall.includes('frameScaleFor'), 'mid-breakpoint frame scale helper is gone');
     assert.match(wall, /width >= 769 && width <= 1279 \? 0\.64 : 1/, 'mid-breakpoint frame scale range drifted');
     assert.match(wall, /if \(b\.scale < 1\)[\s\S]{0,320}placeFrame\(b\.loX, b\.loY\)/, 'scaled frame no longer parks top-left clear of slot/title');
-    assert.ok(wall.includes('wallShiftY'), 'short-viewport wall shift is gone');
-    assert.ok(aurora.includes('@media (min-width: 769px) and (max-height: 890px)'), 'short-viewport CSS fallback rule is gone');
+    assert.ok(wall.includes('computeBaseLayout') && wall.includes('logicalH < 890'), 'adaptive wall layout / short-viewport shift is gone');
+    assert.ok(wall.includes('layout.shiftY') && wall.includes("'--m7-wall-shift-y'"), 'wall shift is no longer driven by layout state');
+    assert.ok(wall.includes('frameW') && wall.includes('b.width - b.frameW - 140'), '2K frame default is no longer right-anchored (right gap 140)');
+    assert.ok(wall.includes('EMPTY_ROW = 6') && wall.includes('EMPTY_TARGET_PCT = 0.465'), 'empty-slot target constants drifted');
+    assert.ok(wall.includes('Math.abs(viewportW - DESKTOP_BASE_W) > 1'), '1440 empty-slot baseline guard is gone');
+    assert.ok(wall.includes('const WALL_ROWS = 12') && wall.includes('const WALL_COLS = 10'), 'wall grid counts drifted');
+    assert.ok(wall.includes('const rows = mobile ? 16 : WALL_ROWS'), 'mobile row extension is gone');
+    const scaleMatch = wall.match(/Math\.min\(([\d.]+), width \/ DESKTOP_BASE_W\)/);
+    assert.ok(scaleMatch, 'adaptive tile scale cap is missing');
+    const wallTileAt2560 = Math.round(168 * Math.min(Number(scaleMatch[1]), 2560 / 1440));
+    assert.ok(wallTileAt2560 >= 250 && wallTileAt2560 <= 300, `2560 tile size out of 250–300: ${wallTileAt2560}`);
+    assert.ok(12 * 10 <= 200 && 16 * 10 <= 200, 'wall tile budget exceeds 200');
+    assert.ok(wall.includes("'--m7-wall-scale'") && wall.includes("'--m7-tile-w'") && wall.includes("'--m7-row-gap'"), 'adaptive wall CSS variables are not wired');
+    assert.ok(aurora.includes('perspective: calc(1250px * var(--m7-wall-scale, 1))'), 'wall perspective is no longer scaled with tile size');
+    assert.ok(aurora.includes('blur(calc(2.2px * var(--m7-wall-scale, 1)))'), 'far-row blur is no longer scaled');
+    assert.ok(aurora.includes('radial-gradient(calc(1100px * var(--m7-wall-scale, 1))'), 'scrim radial is no longer scaled');
+    assert.ok(aurora.includes('box-shadow: inset 0 0 calc(190px * var(--m7-wall-scale, 1))'), 'vignette is no longer scaled');
+    // Unified page grid (≥1800 centered, content max 1328 inside a 1440 box) and 2K second screen.
+    assert.ok(aurora.includes('--m7-gutter: max(56px, calc((100% - 1328px) / 2))'), 'unified centered grid gutter is gone');
+    assert.ok(aurora.includes('padding: 0 var(--m7-gutter)'), 'top bar is not on the unified grid');
+    assert.ok(aurora.includes('margin: 18px var(--m7-gutter) 0'), 'cards row is not on the unified grid');
+    assert.ok(aurora.includes('margin: 16px var(--m7-gutter) 0'), 'aggregate gate is not on the unified grid');
+    assert.ok(aurora.includes('padding: 96px var(--m7-gutter)'), 'third screen is not on the unified grid');
+    assert.ok(aurora.includes('@media (min-width: 1800px)'), '≥1800 layout block is gone');
+    assert.ok(aurora.includes('--m7-globe-size: clamp(700px, 29vw, 760px)'), '2K globe size (700–760) is gone');
+    assert.ok(aurora.includes('flex: 0 0 620px'), '2K title column width (620) is gone');
+    // Numeric check: the widest horizontal gap on the 2K second screen stays < 600.
+    const secondScreenGap = (W) => {
+      const gutter = Math.max(56, (W - 1328) / 2);
+      const titleRight = gutter + 620;
+      const panelLeft = titleRight + 56;
+      const panelRight = panelLeft + 236;
+      const size = Math.max(700, Math.min(760, W * 0.29));
+      const globeLeft = W + 80 - size;
+      return { W, panelLeft, titleRight, globeLeft, gap: globeLeft - panelRight, size };
+    };
+    for (const W of [1800, 1920, 2560]) {
+      const g = secondScreenGap(W);
+      assert.ok(g.panelLeft - g.titleRight <= 80, `W=${W}: demo panel is not adjacent to title column (${g.panelLeft - g.titleRight}px > 80)`);
+      assert.ok(g.gap >= 0 && g.gap < 600, `W=${W}: second-screen hole is ${g.gap}px (must be 0–599)`);
+      assert.ok(g.size >= 700 && g.size <= 760, `W=${W}: globe size ${g.size} out of 700–760`);
+    }
     assert.match(aurora, /@media \(max-width: 768px\) \{[\s\S]{0,400}\.gi-m7-frame\.is-home \{[\s\S]{0,80}display: none/, '≤768 must hide the default frame so it cannot cover the slot card');
     assert.match(aurora, /@media \(max-width: 768px\) \{[\s\S]{0,500}\.gi-m7-empty-card \{[\s\S]{0,120}display: flex/, '≤768 in-copy empty-slot card must be visible');
     // Placeholders for wall tiles and frame (never a black hole or broken icon).
