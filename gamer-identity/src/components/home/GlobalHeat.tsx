@@ -210,7 +210,7 @@ type GlobeMode = 'pending' | 'live' | 'fallback';
 
 export function HeatHotspots({
   regions,
-  hint = '拖动旋转 · 点地区查看数据',
+  hint = '拖动旋转 · 点城市查看数据',
 }: {
   regions: HeatRegion[];
   hint?: string;

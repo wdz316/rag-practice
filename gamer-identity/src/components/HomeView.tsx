@@ -6,13 +6,12 @@ import { HomeGlobe } from './home/HomeGlobe';
 import {
   HOME_AGGREGATE_MIN_PLAYERS,
   HOME_AGGREGATE_PLAYERS,
+  HOME_CITY_MIN_PLAYERS,
+  HOME_CITY_STATS,
   HOME_DEMO_NEVER_PLAYED,
-  HOME_DEMO_REGIONS,
   HOME_DEMO_TOTAL_HOURS,
   HOME_WALL_GAMES,
-  homeDemoGameName,
-  homeRegionHours,
-  homeRegionTopGames,
+  filterQualifiedCities,
 } from './home/homeDemoData';
 
 type SearchParams = Promise<{ player?: string }>;
@@ -27,7 +26,7 @@ type SearchParams = Promise<{ player?: string }>;
  * 示例数字都来自 homeDemoData（示例数据，不得进入 /player 或任何档案页
  * 数据源）；本阶段纯前端，不新增接口。
  * 第二屏主视觉为可旋转的地球（HomeGlobe，苔绿大气、延迟挂载 WebGL、2D
- * 降级、5 个地区热点与演示面板）；旧的 GlobalHeat.tsx 文件与旧样式仍保留
+ * 降级、12 座城市点位与演示面板）；旧的 GlobalHeat.tsx 文件与旧样式仍保留
  * 未删未改，现无入口，等负责人决定去处。
  *
  * 文案全部走主题 copy（m7* 键，中英双份）；本组件只负责取玩家参数以便
@@ -55,18 +54,19 @@ export async function HomeView({
 
   const trustItems = [copy.m7Trust1, copy.m7Trust2, copy.m7Trust3, copy.m7Trust4];
 
-  // Globe demo data: regions + top5 derived from the 17 sample titles in
-  // homeDemoData, totals consistent with the 2,486h wall figure. Portal-only.
-  const globeRegions = HOME_DEMO_REGIONS.map((region) => ({
-    id: region.id,
-    name: locale === 'zh' ? region.nameZh : region.nameEn,
-    share: region.share,
-    lat: region.lat,
-    lon: region.lon,
-    hours: homeRegionHours(region),
-    games: homeRegionTopGames(region).map((entry) => ({
-      name: homeDemoGameName(entry.game, locale),
-      share: entry.share,
+  // Globe demo data: 12 cities derived from the 128-title pool; cities under
+  // HOME_CITY_MIN_PLAYERS are filtered out before rendering (never shown as 0).
+  const qualifiedCities = filterQualifiedCities(HOME_CITY_STATS, HOME_CITY_MIN_PLAYERS);
+  const globeCities = qualifiedCities.map((city) => ({
+    id: city.id,
+    name: locale === 'zh' ? city.nameZh : city.nameEn,
+    share: city.share,
+    lat: city.lat,
+    lon: city.lon,
+    players: city.players,
+    games: city.games.map((game) => ({
+      name: locale === 'zh' ? game.nameZh : game.nameEn,
+      share: game.share,
     })),
   }));
 
@@ -186,7 +186,7 @@ export async function HomeView({
             </p>
           </div>
           <HomeGlobe
-            regions={globeRegions}
+            cities={globeCities}
             totalHours={HOME_DEMO_TOTAL_HOURS}
             labels={{
               note: copy.m7GlobeNote,
@@ -195,13 +195,16 @@ export async function HomeView({
               aria: copy.m7GlobeAria,
               global: copy.m7GlobeGlobal,
               share: copy.m7GlobeShare,
-              regionHours: copy.m7GlobeRegionHours,
-              totalHours: copy.m7GlobeTotalHours,
+              cityPlayers: copy.m7GlobeCityPlayers,
+              totalHoursLabel: copy.m7GlobeTotalHours,
               topGames: copy.m7GlobeTopGames,
+              topCities: copy.m7GlobeTopCities,
+              peopleUnit: copy.m7GlobePeopleUnit,
+              threshold: copy.m7GlobeThreshold,
               hint: copy.m7GlobeHint,
               pick: copy.m7GlobePick,
               summary: copy.m7GlobeSummary
-                .replace('{regions}', String(globeRegions.length))
+                .replace('{cities}', String(qualifiedCities.length))
                 .replace('{titles}', formatNumber(HOME_WALL_GAMES.length, tag)),
               hoursUnit: copy.m7StatHours,
               titlesUnit: copy.m7UnitTitles,

@@ -2,19 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export interface GlobeRegionGame {
+export interface GlobeCityGame {
   name: string;
   share: number;
 }
 
-export interface GlobeRegion {
+export interface GlobeCity {
   id: string;
   name: string;
   share: number;
   lat: number;
   lon: number;
-  hours: number;
-  games: GlobeRegionGame[];
+  players: number;
+  games: GlobeCityGame[];
 }
 
 export interface HomeGlobeLabels {
@@ -24,9 +24,12 @@ export interface HomeGlobeLabels {
   aria: string;
   global: string;
   share: string;
-  regionHours: string;
-  totalHours: string;
+  cityPlayers: string;
+  totalHoursLabel: string;
   topGames: string;
+  topCities: string;
+  peopleUnit: string;
+  threshold: string;
   hint: string;
   pick: string;
   summary: string;
@@ -39,17 +42,19 @@ export interface HomeGlobeLabels {
  *
  * - 底图 NASA Black Marble 夜光，城市灯光保留暖色；大气外发光改成苔绿
  *   (#8FC79B → #D9F2DE)，不再偏蓝。
- * - 5 个地区热点是真实 <button>（≥44px、键盘可达），点开演示面板看地区
- *   占比、地区演示时长与 Top5 游戏；面板数据来自 homeDemoData（示例数据，
- *   仅首页引用，不得进入档案页），常驻「演示数据 · 上线后接真实数据」标注。
+ * - 12 座城市点位是真实 <button>（≥44px、键盘可达），点开演示面板看城市
+ *   占比、示例玩家数与 Top 3 游戏；达到 HOME_CITY_MIN_PLAYERS 的城市才会
+ *   被传入渲染；百分点位转到球背面时隐藏（is-far），点城市自动转到正面。
+ *   面板数据来自 homeDemoData（示例数据，仅首页引用，不得进入档案页），
+ *   常驻「演示数据 · 上线后接真实数据」标注与城市级样本门槛说明。
  * - 性能与降级：
  *   1) 首屏不初始化 WebGL：IntersectionObserver 在读者滚动后、第二屏距视口
- *      ≤300px 才挂载 canvas；首屏 1440×900 下 canvas 不存在。文字、热点和
+ *      ≤300px 才挂载 canvas；首屏 1440×900 下 canvas 不存在。文字、点位和
  *      2D 静态球体照常 SSR 可访问。
  *   2) prefers-reduced-motion: reduce：不惯性滑行，只画静态帧，无循环 rAF。
  *   3) 页面隐藏或地球滚出视口时停止 rAF；DPI 上限 2。
  *   4) WebGL 不可用：降级为 2D 球体（静态夜光贴图 + 苔绿渐变光晕），
- *      同样按经纬度投影 5 个热点按钮。
+ *      同样按经纬度投影 12 座城市按钮。
  */
 const GLOBE_LAT0 = 20;
 const GLOBE_LON0 = 105;
@@ -149,11 +154,11 @@ void main() {
 type GlobeMode = 'pending' | 'live' | 'fallback';
 
 export function HomeGlobe({
-  regions,
+  cities,
   totalHours,
   labels,
 }: {
-  regions: GlobeRegion[];
+  cities: GlobeCity[];
   totalHours: number;
   labels: HomeGlobeLabels;
 }) {
@@ -184,15 +189,22 @@ export function HomeGlobe({
 
   const positionDots = useCallback(() => {
     const { lon, lat } = orientation.current;
-    for (const region of regions) {
-      const el = dotRefs.current.get(region.id);
+    const art = artRef.current;
+    if (art) {
+      // 暴露当前视角，便于验证“点击城市后转到正面的角度误差”。
+      art.dataset.lon = lon.toFixed(2);
+      art.dataset.lat = lat.toFixed(2);
+    }
+    for (const city of cities) {
+      const el = dotRefs.current.get(city.id);
       if (!el) continue;
-      const spot = projectGlobePoint(region.lat, region.lon, lat, lon);
+      const spot = projectGlobePoint(city.lat, city.lon, lat, lon);
       el.style.left = `${spot.x.toFixed(2)}%`;
       el.style.top = `${spot.y.toFixed(2)}%`;
       el.classList.toggle('is-far', !spot.visible);
+      el.dataset.z = spot.z.toFixed(3);
     }
-  }, [regions]);
+  }, [cities]);
 
   const startAnimation = useCallback(
     (target: { lon: number; lat: number }) => {
@@ -256,17 +268,17 @@ export function HomeGlobe({
     };
   }, []);
 
-  // Turning toward a selected region (and back to the default view on clear).
+  // Turning toward a selected city (and back to the default view on clear).
   useEffect(() => {
     if (selected === prevSelected.current) return;
     prevSelected.current = selected;
     const target =
       selected === null
         ? { lon: GLOBE_LON0, lat: GLOBE_LAT0 }
-        : regions.find((region) => region.id === selected);
+        : cities.find((city) => city.id === selected);
     if (!target) return;
     startAnimation({ lon: target.lon, lat: target.lat });
-  }, [selected, regions, startAnimation]);
+  }, [selected, cities, startAnimation]);
 
   // WebGL globe: mounts only once `mounted` is true.
   useEffect(() => {
@@ -469,11 +481,11 @@ export function HomeGlobe({
       observer.disconnect();
       resizeObserver.disconnect();
     };
-    // Regions read only the stable prop; positionDots is ref-driven.
+    // Cities read only the stable prop; positionDots is ref-driven.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted]);
 
-  // Keep dots aligned if regions re-render (locale switch).
+  // Keep dots aligned if cities re-render (locale switch).
   useEffect(() => {
     positionDots();
   }, [positionDots]);
@@ -575,7 +587,10 @@ export function HomeGlobe({
     wakeRef.current?.();
   };
 
-  const activeRegion = selected ? regions.find((region) => region.id === selected) ?? null : null;
+  const activeCity = selected ? cities.find((city) => city.id === selected) ?? null : null;
+  const topCities = [...cities]
+    .sort((a, b) => b.share - a.share || a.id.localeCompare(b.id))
+    .slice(0, 8);
   const formatNum = (value: number) => value.toLocaleString('en-US');
 
   return (
@@ -602,30 +617,30 @@ export function HomeGlobe({
         <div className="gi-m7-globe-shade" aria-hidden="true" />
         <div className="gi-m7-globe-rim" aria-hidden="true" />
 
-        {regions.map((region) => {
-          const spot = projectGlobePoint(region.lat, region.lon);
-          const isOn = selected === region.id;
+        {cities.map((city) => {
+          const spot = projectGlobePoint(city.lat, city.lon);
+          const isOn = selected === city.id;
           return (
             <button
-              key={region.id}
+              key={city.id}
               ref={(el) => {
-                if (el) dotRefs.current.set(region.id, el);
-                else dotRefs.current.delete(region.id);
+                if (el) dotRefs.current.set(city.id, el);
+                else dotRefs.current.delete(city.id);
               }}
               type="button"
-              data-region={region.id}
+              data-city={city.id}
               className={`gi-m7-globe-dot${isOn ? ' is-on' : ''}${spot.visible ? '' : ' is-far'}`}
               style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-              aria-label={`${region.name} · ${region.share}% ${labels.share}`}
+              aria-label={`${city.name} · ${city.share}% ${labels.share} · ${formatNum(city.players)} ${labels.peopleUnit}`}
               aria-pressed={isOn}
               onClick={(event) => {
                 event.stopPropagation();
-                setSelected(isOn ? null : region.id);
+                setSelected(isOn ? null : city.id);
               }}
             >
               <span className="gi-m7-globe-dot-core" aria-hidden="true" />
               <span className="gi-m7-globe-dot-label" aria-hidden="true">
-                {region.name}
+                {city.name}
               </span>
             </button>
           );
@@ -645,19 +660,19 @@ export function HomeGlobe({
           <span className="gi-m7-heat-panel-title">{labels.panelTitle}</span>
           <span className="gi-m7-heat-panel-demo">{labels.demo}</span>
         </div>
-        {activeRegion ? (
+        {activeCity ? (
           <>
-            <div className="gi-m7-heat-panel-region">
-              <b>{activeRegion.name}</b>
-              <span>{labels.share} {activeRegion.share}%</span>
+            <div className="gi-m7-heat-panel-city">
+              <b>{activeCity.name}</b>
+              <span>{labels.share} {activeCity.share}%</span>
             </div>
             <div className="gi-m7-heat-panel-fig">
-              <span>{formatNum(activeRegion.hours)}</span>
-              <small>{labels.regionHours}</small>
+              <span>{formatNum(activeCity.players)}</span>
+              <small>{labels.cityPlayers}</small>
             </div>
             <p className="gi-m7-heat-panel-sub">{labels.topGames}</p>
             <ul className="gi-m7-heat-panel-list">
-              {activeRegion.games.map((game) => (
+              {activeCity.games.map((game) => (
                 <li key={game.name}>
                   <span className="gi-m7-heat-panel-game">{game.name}</span>
                   <span className="gi-m7-heat-panel-bar" aria-hidden="true">
@@ -672,20 +687,23 @@ export function HomeGlobe({
           <>
             <div className="gi-m7-heat-panel-fig">
               <span>{formatNum(totalHours)}</span>
-              <small>h · {labels.totalHours}</small>
+              <small>h · {labels.totalHoursLabel}</small>
             </div>
             <p className="gi-m7-heat-panel-sub">{labels.summary}</p>
-            <ul className="gi-m7-heat-panel-regions">
-              {regions.map((region) => (
-                <li key={region.id}>
-                  <span>{region.name}</span>
-                  <b>{region.share}%</b>
+            <p className="gi-m7-heat-panel-sub gi-m7-heat-panel-sub--cities">{labels.topCities}</p>
+            <ul className="gi-m7-heat-panel-cities">
+              {topCities.map((city) => (
+                <li key={city.id}>
+                  <span title={city.name}>{city.name}</span>
+                  <b>{city.share}%</b>
+                  <em>{formatNum(city.players)} {labels.peopleUnit}</em>
                 </li>
               ))}
             </ul>
             <p className="gi-m7-heat-panel-pick">{labels.pick}</p>
           </>
         )}
+        <p className="gi-m7-heat-panel-threshold">{labels.threshold}</p>
         <p className="gi-m7-heat-panel-note">{labels.note}</p>
       </aside>
     </div>
