@@ -26,11 +26,15 @@ export interface CoverWallLabels {
   hoursWord: string;
 }
 
-const ROWS = 12;
-const PER = 10;
+const WALL_ROWS = 12;
+const WALL_COLS = 10;
+const EMPTY_ROW = 6;
+/** 空槽目标横向位置：可视宽度的 46.5%（落在 44–48% 区间内，1440 保持基线 col4）。 */
+const EMPTY_TARGET_PCT = 0.465;
 /** 鼠标悬停同一封面需停留 ≥250ms 且封面图已就绪才移动展框并压暗文案。 */
 const HOVER_DWELL_MS = 250;
 const HOME_POS = { x: 812, y: 150 };
+const DESKTOP_BASE_W = 1440;
 const DEFAULT_GAME = HOME_DEMO_GAMES[HOME_DEMO_DEFAULT_INDEX];
 /**
  * 中间断点（769–1279px）默认展框等比缩到 0.64 并让出标题/空槽/文案卡，
@@ -47,6 +51,64 @@ function clamp(value: number, lo: number, hi: number) {
 /** 排漂移基位：与 M7 设计稿一致的逐排错位（%2 与 %3 组合）。 */
 function rowBase(row: number) {
   return (row % 2 ? -78 : 0) + (row % 3 === 1 ? 34 : 0);
+}
+
+interface WallLayout {
+  width: number;
+  height: number;
+  scale: number;
+  tileW: number;
+  tileH: number;
+  gap: number;
+  pitch: number;
+  offset: number;
+  rows: number;
+  cols: number;
+  shiftX: number;
+  shiftY: number;
+  emptyCol: number;
+  rev: number;
+}
+
+/**
+ * 墙面自适应布局：≤1440 保持设计稿 168×94 / 12×10 / pitch100 不变（1440 基线不漂）；
+ * >1440 按宽度等比放大（2560 下 tile≈299×167、间距 21、透视/虚化同步放大），
+ * 列数仍为 10、排数 12（共 120 格 ≤200），避免加列造成重复与缩小。
+ */
+function computeBaseLayout(
+  width: number,
+  height: number,
+  rev: number,
+  emptyCol: number = HOME_EMPTY_SLOT.col,
+): WallLayout {
+  const mobile = width <= 760;
+  // 上限 1.72：2560 下 CSS tile≈289px（投影后约 269–299px），控制在 250–300 区间。
+  const scale = !mobile && width > DESKTOP_BASE_W ? Math.min(1.72, width / DESKTOP_BASE_W) : 1;
+  const tileW = mobile ? 120 : Math.round(168 * scale);
+  const tileH = mobile ? 68 : Math.round(94 * scale);
+  const gap = mobile ? 12 : Math.round(12 * scale);
+  const pitch = mobile ? 74 : Math.round(100 * scale);
+  const offset = Math.round(64 * scale);
+  const logicalH = height / scale;
+  const shiftY = !mobile && width >= 769 && logicalH < 890 ? -Math.round(110 * scale) : 0;
+  // 手机竖屏更高，多 4 排补足底部（16×10=160 格，仍 ≤200）。
+  const rows = mobile ? 16 : WALL_ROWS;
+  return {
+    width,
+    height,
+    scale,
+    tileW,
+    tileH,
+    gap,
+    pitch,
+    offset,
+    rows,
+    cols: WALL_COLS,
+    shiftX: 0,
+    shiftY,
+    emptyCol,
+    rev,
+  };
 }
 
 function fillTemplate(template: string, pct: number) {
@@ -245,6 +307,9 @@ export function CoverWall({
   const [frameFailed, setFrameFailed] = useState(false);
   const [hotKey, setHotKey] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [layout, setLayout] = useState<WallLayout>(() => computeBaseLayout(1440, 900, 0));
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
 
   const currentRef = useRef(HOME_DEMO_DEFAULT_INDEX);
   const hoverRef = useRef<string | null>(null);
@@ -300,7 +365,12 @@ export function CoverWall({
       placeFrame(b.loX, b.loY);
       return;
     }
-    placeFrame(clamp(HOME_POS.x, b.loX, Math.max(b.loX, b.width - b.frameW - b.loX)), clamp(HOME_POS.y, b.loY, b.hiY));
+    // >1440（1920/2560）：展框默认位改为右缘锚定（距视口右缘 140px，y=150）；
+    // 1440 及以下保持原基线（1440=812,150；1280=788,150）。
+    const defaultX = b.width > DESKTOP_BASE_W
+      ? b.width - b.frameW - 140
+      : clamp(HOME_POS.x, b.loX, Math.max(b.loX, b.width - b.frameW - b.loX));
+    placeFrame(defaultX, clamp(HOME_POS.y, b.loY, b.hiY));
   }, [frameBounds, placeFrame]);
 
   /**
@@ -454,6 +524,63 @@ export function CoverWall({
     };
   }, [placeHome]);
 
+  // 视口尺寸变化 -> 重新计算自适应墙面布局（1440/≤768 保持原比例，>1440 等比放大）。
+  useEffect(() => {
+    const apply = () => {
+      const section = sectionRef.current;
+      const width = section?.clientWidth || window.innerWidth;
+      const height = section?.clientHeight || window.innerHeight;
+      setLayout((prev) => {
+        if (prev.rev > 0 && prev.width === width && prev.height === height) return prev;
+        return computeBaseLayout(width, height, prev.rev + 1, prev.emptyCol);
+      });
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    return () => window.removeEventListener('resize', apply);
+  }, []);
+
+  // 布局生效后按视口定位空槽：在第 7 排找出离 46.5% 视口宽最近的格子；
+  // 若该格中心不在 44–48% 区间，整体横移墙面把它对准目标（1440 保持基线不横移）。
+  useEffect(() => {
+    if (layout.rev === 0) return;
+    const width = layout.width;
+    if (width <= 768) return;
+    const raf = requestAnimationFrame(() => {
+      const row = rowRefs.current[EMPTY_ROW];
+      if (!row) return;
+      const kids = Array.from(row.children) as HTMLElement[];
+      if (kids.length === 0) return;
+      const viewportW = window.innerWidth;
+      const targetX = viewportW * EMPTY_TARGET_PCT;
+      let bestIdx = 0;
+      let bestCenter = 0;
+      let bestDist = Infinity;
+      kids.forEach((el, idx) => {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0) return;
+        const cx = r.left + r.width / 2;
+        const dist = Math.abs(cx - targetX);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+          bestCenter = cx;
+        }
+      });
+      const pct = bestCenter / viewportW;
+      let shiftX = 0;
+      if (Math.abs(viewportW - DESKTOP_BASE_W) > 1 && (pct < 0.44 || pct > 0.48)) {
+        shiftX = Math.round(targetX - bestCenter);
+      }
+      setLayout((prev) => {
+        if (prev.rev !== layout.rev) return prev;
+        if (prev.emptyCol === bestIdx && prev.shiftX === shiftX) return prev;
+        return { ...prev, emptyCol: bestIdx, shiftX };
+      });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [layout.rev, layout.width]);
+
   // 展框首图若在 hydration 前已加载完成或已失败，补一次状态校准，
   // 避免 onLoad/onError 错过导致占位一直盖着已加载图或残留隐藏 img。
   useEffect(() => {
@@ -487,20 +614,20 @@ export function CoverWall({
       m.tx += (m.x - m.tx) * 0.06;
       m.ty += (m.y - m.ty) * 0.06;
       const wall = wallRef.current;
+      const lay = layoutRef.current;
       if (wall) {
-        // 短视口（高 < 890）时整墙随透视上移 110px，避免空槽与下移后的 h1 相交（与 CSS reduced 回退同一规则）。
-        const section = sectionRef.current;
-        const wallShiftY = section && window.innerWidth >= 769 && section.clientHeight < 890 ? -110 : 0;
-        wall.style.transform = `rotateX(${(9 - m.ty * 2.2).toFixed(3)}deg) rotateY(${(-4 + m.tx * 2.6).toFixed(3)}deg) scale(1.04) translate3d(${(m.tx * 14).toFixed(2)}px, ${(wallShiftY + m.ty * 9).toFixed(2)}px, 0)`;
+        const s = lay.scale;
+        wall.style.transform = `rotateX(${(9 - m.ty * 2.2).toFixed(3)}deg) rotateY(${(-4 + m.tx * 2.6).toFixed(3)}deg) scale(1.04) translate3d(${(lay.shiftX + m.tx * 14 * s).toFixed(2)}px, ${(lay.shiftY + m.ty * 9 * s).toFixed(2)}px, 0)`;
       }
       if (glossRef.current) {
         glossRef.current.style.setProperty('--gx', `${(m.tx * 90).toFixed(1)}px`);
       }
       const t = (now - t0) / 1000;
+      const s = lay.scale;
       rowRefs.current.forEach((row, i) => {
         if (!row) return;
-        const d = i / ROWS;
-        const shift = rowBase(i) + Math.sin(t * 0.26 + i * 0.7) * 6 * (0.3 + d) + m.tx * 22 * (0.25 + d);
+        const d = i / lay.rows;
+        const shift = rowBase(i) * s + Math.sin(t * 0.26 + i * 0.7) * 6 * s * (0.3 + d) + m.tx * 22 * s * (0.25 + d);
         row.style.transform = `translate3d(${shift.toFixed(2)}px, 0, 0)`;
       });
       raf = requestAnimationFrame(loop);
@@ -532,6 +659,16 @@ export function CoverWall({
       ref={sectionRef}
       className="gi-m7-s1"
       data-previewing={previewing ? 'true' : 'false'}
+      style={{
+        '--m7-wall-scale': String(layout.scale),
+        '--m7-wall-shift-x': `${layout.shiftX}px`,
+        '--m7-wall-shift-y': `${layout.shiftY}px`,
+        '--m7-tile-w': `${layout.tileW}px`,
+        '--m7-tile-h': `${layout.tileH}px`,
+        '--m7-row-gap': `${layout.gap}px`,
+        '--m7-row-pitch': `${layout.pitch}px`,
+        '--m7-row-offset': `${layout.offset}px`,
+      } as CSSProperties}
       aria-label={locale === 'zh' ? '玩家身份档案首页' : 'Player archive home'}
       onMouseMove={onSectionMouseMove}
       onMouseLeave={() => {
@@ -542,16 +679,16 @@ export function CoverWall({
     >
       <div className="gi-m7-stage" aria-hidden="true">
         <div ref={wallRef} className={`gi-m7-wall${previewing ? ' is-focus' : ''}`}>
-          {Array.from({ length: ROWS }, (_, r) => (
+          {Array.from({ length: layout.rows }, (_, r) => (
             <div
               key={r}
               ref={(el) => { rowRefs.current[r] = el; }}
               className={`gi-m7-row${r < 3 ? ' is-far' : r < 6 ? ' is-mid' : ''}`}
-              style={{ top: `calc(${r} * var(--m7-row-pitch) - 64px)`, opacity: 0 } as CSSProperties}
+              style={{ top: `calc(${r} * var(--m7-row-pitch) - var(--m7-row-offset, 64px))`, opacity: 0 } as CSSProperties}
             >
-              {Array.from({ length: PER }, (_, c) => {
+              {Array.from({ length: WALL_COLS }, (_, c) => {
                 const key = `${r}-${c}`;
-                if (r === HOME_EMPTY_SLOT.row && c === HOME_EMPTY_SLOT.col) {
+                if (r === EMPTY_ROW && c === layout.emptyCol) {
                   return (
                     <button
                       key={key}
