@@ -1030,6 +1030,20 @@ async function main() {
     assert.match(aurora, /\.gi-m7-globe-dot\.is-far \{[^}]*opacity: 0\.25/s, 'back-face dots must be clearly dimmed (25%) in CSS');
     assert.ok(globe.includes('visible: z > 0'), 'back-face visibility criterion must be z > 0');
     assert.ok(globe.includes('activeCity') && globe.includes('gi-m7-heat-panel-cities'), 'panel is not city-based');
+    // Panel Top 8 rows are real buttons with hover/active state and Enter selection;
+    // city point labels exist and points raise z-index + show label on hover/focus;
+    // front dots pulse, back dots are dimmed 25% and never pulse.
+    assert.ok(globe.includes('gi-m7-heat-panel-city-row') && globe.includes("isActive ? ' is-active' : ''"), 'panel city rows are not real active-capable buttons');
+    assert.ok(globe.includes('aria-pressed={isActive}') && globe.includes('setSelected(isActive ? null : city.id)'), 'panel city rows lost aria-pressed or click selection');
+    assert.ok(globe.includes('topCities.map('), 'panel city list is not rendered from Top 8');
+    assert.ok(globe.includes('gi-m7-globe-dot-label'), 'city hover/focus label element is missing');
+    assert.match(aurora, /\.gi-m7-globe-dot:hover,\s*\.gi-m7-globe-dot:focus-visible,\s*\.gi-m7-globe-dot\.is-on \{[^}]*z-index: 30/s, 'hover/focus city point is not raised above neighbors');
+    assert.match(aurora, /\.gi-m7-globe-dot:hover \.gi-m7-globe-dot-label[\s\S]{0,220}opacity: 1/, 'hover/focus label reveal is missing');
+    assert.ok(aurora.includes('@keyframes gi-m7-city-pulse') && aurora.includes('.gi-m7-globe-dot:not(.is-far) .gi-m7-globe-dot-core'), 'front city pulse animation missing');
+    assert.match(aurora, /\.gi-m7-globe-dot\.is-far \.gi-m7-globe-dot-core \{[^}]*animation: none/s, 'back-face city dots must not pulse');
+    assert.ok(aurora.includes('.gi-m7-globe-dot.is-label-left .gi-m7-globe-dot-label'), 'label edge flip rule is missing');
+    assert.ok(globe.includes("classList.toggle('is-label-left', spot.x > 66)"), 'label flip is not updated as the globe rotates');
+    assert.match(aurora, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]{0,260}\.gi-m7-globe-dot-core \{\s*animation: none !important/, 'reduced motion does not stop the city pulse');
     // Permanent demo note + threshold note + panel demo tag; bilingual keys exist.
     assert.ok(home.includes('copy.m7GlobeNote'), 'permanent demo note copy is not wired');
     assert.ok(globe.includes('gi-m7-globe-note') && globe.includes('gi-m7-heat-panel-demo') && globe.includes('gi-m7-heat-panel-threshold') && globe.includes('gi-m7-heat-panel-note'), 'globe lost its demo/threshold labels');
@@ -1052,9 +1066,9 @@ async function main() {
     assert.equal(enCopy.m7GlobeHint, 'Drag to spin · click a city for demo data');
     assert.ok(zhCopy.m7GlobeThreshold.includes('城市级样本门槛高于全站级，未达标的城市不展示'), 'zh threshold note drifted');
     assert.ok(zhCopy.m7GlobeSummary.includes('座城市'), 'zh summary is not city-based');
-    // No Chinese “地区” wording survives anywhere in src.
+    // No Chinese “地区” wording survives anywhere in src (including CSS comments).
     for (const file of walk('src')) {
-      if (!/\.(ts|tsx|js)$/.test(file)) continue;
+      if (!/\.(ts|tsx|js|css)$/.test(file)) continue;
       assert.ok(!read(file).includes('地区'), `${file} still contains 地区 wording`);
     }
     // Lazy mount, reduced motion, rAF pause, DPR cap, 2D fallback, moss shader.
