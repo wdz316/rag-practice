@@ -857,6 +857,7 @@ async function main() {
     const demoAllowed = new Set([
       'src/components/HomeView.tsx',
       'src/components/home/CoverWall.tsx',
+      'src/components/home/HomeGlobe.tsx',
       'src/components/home/homeDemoData.ts',
     ]);
     for (const file of walk('src')) {
@@ -907,6 +908,61 @@ async function main() {
     const home = read('src/components/HomeView.tsx');
     assert.ok((home.match(/gi-m7-card-demo/g) ?? []).length >= 1, 'M7 example cards lost their demo tag hook');
     assert.ok(home.includes('HOME_AGGREGATE_PLAYERS') && home.includes('HOME_AGGREGATE_MIN_PLAYERS'), 'aggregate gate is not wired in HomeView');
+  });
+  check('M7 second screen has the moss globe, 5 hotspot buttons, permanent demo note and still one CTA', () => {
+    const home = read('src/components/HomeView.tsx');
+    const globe = read('src/components/home/HomeGlobe.tsx');
+    const aurora = read('src/app/aurora.css');
+    const demo = read('src/components/home/homeDemoData.ts');
+    const m7Rules = aurora.split('}').filter((chunk) => chunk.includes('.gi-m7')).join('}').toLowerCase();
+    // Second screen = HomeGlobe; old GlobalHeat stays parked and unreferenced.
+    assert.ok(home.includes('<HomeGlobe'), 'second screen lost the globe component');
+    assert.ok(!home.includes('HeatHotspots') && !home.includes('HeatHud'), 'old GlobalHeat came back into HomeView');
+    assert.ok(home.includes('HOME_DEMO_REGIONS') && home.includes('homeRegionTopGames'), 'globe data is not derived from the 17-title sample');
+    // 5 region hotspots: real <button>, aria-pressed, min 44px hit area, derived from homeDemoData.
+    const regionRows = demo.match(/\{ id: '(asia|europe|north-america|south-america|oceania)'/g) ?? [];
+    assert.equal(regionRows.length, 5, 'homeDemoData must define exactly the 5 demo regions');
+    assert.ok(globe.includes('type="button"') && globe.includes('gi-m7-globe-dot'), 'hotspots are not real buttons');
+    assert.ok(globe.includes('aria-pressed={isOn}'), 'hotspot buttons lost aria-pressed');
+    assert.match(aurora, /\.gi-m7-globe-dot \{[^}]*width: 44px[^}]*height: 44px/s, 'hotspot hit area must be 44px');
+    assert.ok(globe.includes('regions.map('), 'hotspots are not rendered from the region list');
+    // Permanent demo note (always visible, not only inside the opened panel) +
+    // panel demo tag and launch note; bilingual keys exist.
+    assert.ok(home.includes('copy.m7GlobeNote'), 'permanent demo note copy is not wired');
+    assert.ok(globe.includes('gi-m7-globe-note') && globe.includes('gi-m7-heat-panel-demo') && globe.includes('gi-m7-heat-panel-note'), 'globe lost its demo labels');
+    for (const locale of LOCALES) {
+      const { copy } = getTheme('cyber-neon', locale);
+      for (const key of ['m7GlobeNote', 'm7GlobeDemo', 'm7GlobePanelTitle', 'm7GlobePick', 'm7GlobeTopGames']) {
+        assert.ok(copy[key] && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
+      }
+      assert.match(copy.m7GlobeNote, /演示数据|Demo data/, `${locale} permanent globe note lost its demo label`);
+    }
+    // Lazy mount, reduced motion, rAF pause, DPR cap, 2D fallback, moss shader.
+    assert.ok(globe.includes('IntersectionObserver') && globe.includes('rootMargin'), 'globe lost its IntersectionObserver lazy mount');
+    assert.ok(globe.includes('prefers-reduced-motion: reduce'), 'globe lost its reduced-motion path');
+    assert.ok(globe.includes('visibilitychange') && globe.includes('inView'), 'globe does not pause rAF off-screen/hidden');
+    assert.ok(globe.includes('Math.min(window.devicePixelRatio || 1, 2)'), 'globe DPR cap is gone');
+    assert.ok(globe.includes("setMode('fallback')") && globe.includes('is-fallback'), 'globe lost its WebGL 2D fallback');
+    assert.ok(globe.includes("getContext('webgl2'") && globe.includes("getContext('webgl'"), 'globe lost its WebGL context paths');
+    assert.ok(globe.includes('/earth-night-equirect.webp'), 'globe lost its night-Earth WebGL texture');
+    assert.ok(m7Rules.includes("/earth-night-americas.webp"), 'globe 2D fallback lost its static night-Earth disc');
+    assert.ok(globe.includes('0.56, 0.78, 0.61') && globe.includes('0.71, 0.86, 0.75'), 'globe shader is no longer moss-green (D palette)');
+    assert.ok(globe.includes('premultipliedAlpha: false'), 'globe must composite unpremultiplied (no dark square box)');
+    assert.ok(!globe.toLowerCase().includes('#8fd3ff') && !globe.includes('0.20, 0.30, 0.40'), 'old ice-blue shader accent came back');
+    // The second screen keeps exactly one CTA in the whole portal (the hero CTA).
+    assert.equal((home.match(/gi-m7-cta/g) ?? []).length, 1, 'portal CTA count drifted from 1');
+    assert.ok(!globe.includes('gi-m7-cta') && !globe.includes('<a '), 'globe/panel added a second link-style CTA');
+    // M7 globe CSS: no ice-blue, moss tokens present.
+    assert.ok(m7Rules.includes('rgba(143, 199, 155') && m7Rules.includes('#d9f2de'), 'globe CSS lost the moss palette');
+    assert.ok(!m7Rules.includes('#8fd3ff') && !m7Rules.includes('143, 211, 255'), 'ice blue leaked into M7 styles');
+    assert.ok(/\.gi-m7-s2 \{[^}]*overflow: clip/.test(aurora), 'second screen must clip the bleeding globe without horizontal scroll');
+    // Demo data stays portal-only.
+    for (const file of walk('src')) {
+      const posix = file.split(path.sep).join('/');
+      if (!posix.startsWith('src/components/home/') && !posix.endsWith('HomeView.tsx')) {
+        assert.ok(!read(file).includes('HOME_DEMO_'), `${file} pulls M7 home demo data outside the portal`);
+      }
+    }
   });
 
   console.log('\n[7] Share cards and link previews');
