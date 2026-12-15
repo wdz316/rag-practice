@@ -4861,7 +4861,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
     0 30px 80px rgba(0, 0, 0, 0.72);
 }
 
-/* 5 个地区热点：真实 button，44×44 点击区，键盘可达。 */
+/* 12 城市点位：真实 button，44×44 命中区，键盘可达；正面点轻脉冲，背面点 25% 不脉冲。 */
 .gi-m7-globe-dot {
   position: absolute;
   z-index: 8;
@@ -4876,6 +4876,14 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   transform: translate(-50%, -50%);
   cursor: pointer;
   font: inherit;
+  transition: opacity 180ms ease;
+}
+
+/* 悬停/聚焦/选中的点提到最上层，标签不会被邻近点盖住。 */
+.gi-m7-globe-dot:hover,
+.gi-m7-globe-dot:focus-visible,
+.gi-m7-globe-dot.is-on {
+  z-index: 30;
 }
 
 .gi-m7-globe-dot-core {
@@ -4889,8 +4897,25 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   pointer-events: none;
 }
 
+@keyframes gi-m7-city-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 4px rgba(143, 199, 155, 0.16),
+      0 0 18px rgba(143, 199, 155, 0.6);
+  }
+  50% {
+    box-shadow:
+      0 0 0 7px rgba(143, 199, 155, 0.07),
+      0 0 24px rgba(143, 199, 155, 0.85);
+  }
+}
+
+.gi-m7-globe-dot:not(.is-far) .gi-m7-globe-dot-core {
+  animation: gi-m7-city-pulse 2.8s ease-in-out infinite;
+}
+
 /* 转到球背面的城市点明显变暗（25%），坐标仍按同一投影留在圆内，
-   不飘到球外；保留键盘可达与可点，聚焦/悬停时恢复亮度。 */
+   不飘到球外；保留键盘可达与可点，聚焦/悬停时恢复亮度，且不脉冲。 */
 .gi-m7-globe-dot.is-far {
   opacity: 0.25;
 }
@@ -4902,31 +4927,45 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-m7-globe-dot.is-far .gi-m7-globe-dot-core {
   box-shadow: 0 0 0 3px rgba(143, 199, 155, 0.08);
+  animation: none;
 }
 
+/* 城市名胶囊标签：默认出现在点右侧，靠近右缘的点翻到左侧，始终不超出地球容器。 */
 .gi-m7-globe-dot-label {
   position: absolute;
-  left: 50%;
-  top: calc(50% + 16px);
+  left: calc(50% + 14px);
+  top: 50%;
+  z-index: 1;
   padding: 3px 9px;
-  border: 1px solid rgba(143, 199, 155, 0.32);
+  border: 1px solid rgba(143, 199, 155, 0.55);
   border-radius: 999px;
-  background: rgba(6, 8, 7, 0.92);
+  background: rgba(6, 8, 7, 0.94);
   color: #d9f2de;
   font-family: 'Noto Sans SC', sans-serif;
   font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
   white-space: nowrap;
   opacity: 0;
-  transform: translateX(-50%) translateY(2px);
+  transform: translateY(-50%) translateX(-2px);
   transition: opacity 160ms ease, transform 160ms ease;
   pointer-events: none;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.55),
+    0 0 12px -4px rgba(143, 199, 155, 0.55);
+}
+
+.gi-m7-globe-dot.is-label-left .gi-m7-globe-dot-label {
+  left: auto;
+  right: calc(50% + 14px);
+  transform: translateY(-50%) translateX(2px);
 }
 
 .gi-m7-globe-dot:hover .gi-m7-globe-dot-label,
 .gi-m7-globe-dot:focus-visible .gi-m7-globe-dot-label,
 .gi-m7-globe-dot.is-on .gi-m7-globe-dot-label {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateY(-50%) translateX(0);
 }
 
 .gi-m7-globe-dot.is-on::after {
@@ -5006,7 +5045,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   flex: none;
 }
 
-/* 全球游戏热度演示面板（点热点看地区占比 + Top5；默认全球概览）。 */
+/* 全球游戏热度演示面板（点城市看占比/示例玩家数 + Top3；默认全站概览 + 城市 Top8）。 */
 .gi-m7-heat-panel {
   position: absolute;
   left: 0;
@@ -5157,22 +5196,55 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-m7-heat-panel-cities li {
+  display: block;
+  padding: 0;
+  margin: 0;
+}
+
+/* 面板城市行 = 真实 button：hover 高亮、当前选中 active、可点击/Enter 选城。 */
+.gi-m7-heat-panel-city-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 34px 64px;
   align-items: baseline;
   gap: 6px;
-  padding: 3px 0;
-  font-size: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
   color: #a6bca9;
+  font: inherit;
+  font-size: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
-.gi-m7-heat-panel-cities li > span {
+.gi-m7-heat-panel-city-row:hover {
+  background: rgba(143, 199, 155, 0.08);
+  border-color: rgba(143, 199, 155, 0.2);
+  color: #e4ede5;
+}
+
+.gi-m7-heat-panel-city-row:focus-visible {
+  outline: 1px solid #d9f2de;
+  outline-offset: 1px;
+}
+
+.gi-m7-heat-panel-city-row.is-active {
+  background: rgba(143, 199, 155, 0.14);
+  border-color: rgba(143, 199, 155, 0.46);
+  color: #eaf4ec;
+}
+
+.gi-m7-heat-panel-city-row > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.gi-m7-heat-panel-cities b {
+.gi-m7-heat-panel-city-row b {
   font-family: 'JetBrains Mono', monospace;
   font-weight: 400;
   font-size: 9.5px;
@@ -5181,7 +5253,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   font-variant-numeric: tabular-nums;
 }
 
-.gi-m7-heat-panel-cities em {
+.gi-m7-heat-panel-city-row em {
   font-style: normal;
   font-family: 'JetBrains Mono', monospace;
   font-size: 8.5px;
@@ -5189,6 +5261,10 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.gi-m7-heat-panel-city-row.is-active em {
+  color: #8fc79b;
 }
 
 .gi-m7-heat-panel-pick {
@@ -5718,6 +5794,10 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 @media (prefers-reduced-motion: reduce) {
   .gi-m7-empty {
     animation: none;
+  }
+
+  .gi-m7-globe-dot-core {
+    animation: none !important;
   }
 
   .gi-m7-frame,

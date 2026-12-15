@@ -202,6 +202,7 @@ export function HomeGlobe({
       el.style.left = `${spot.x.toFixed(2)}%`;
       el.style.top = `${spot.y.toFixed(2)}%`;
       el.classList.toggle('is-far', !spot.visible);
+      el.classList.toggle('is-label-left', spot.x > 66);
       el.dataset.z = spot.z.toFixed(3);
     }
   }, [cities]);
@@ -629,7 +630,7 @@ export function HomeGlobe({
               }}
               type="button"
               data-city={city.id}
-              className={`gi-m7-globe-dot${isOn ? ' is-on' : ''}${spot.visible ? '' : ' is-far'}`}
+              className={`gi-m7-globe-dot${isOn ? ' is-on' : ''}${spot.visible ? '' : ' is-far'}${spot.x > 66 ? ' is-label-left' : ''}`}
               style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
               aria-label={`${city.name} · ${city.share}% ${labels.share} · ${formatNum(city.players)} ${labels.peopleUnit}`}
               aria-pressed={isOn}
@@ -690,19 +691,31 @@ export function HomeGlobe({
               <small>h · {labels.totalHoursLabel}</small>
             </div>
             <p className="gi-m7-heat-panel-sub">{labels.summary}</p>
-            <p className="gi-m7-heat-panel-sub gi-m7-heat-panel-sub--cities">{labels.topCities}</p>
-            <ul className="gi-m7-heat-panel-cities">
-              {topCities.map((city) => (
-                <li key={city.id}>
+          </>
+        )}
+        {/* 城市 Top 8 始终可点（密集簇的可靠入口）；当前选中行 is-active + aria-pressed。 */}
+        <p className="gi-m7-heat-panel-sub gi-m7-heat-panel-sub--cities">{labels.topCities}</p>
+        <ul className="gi-m7-heat-panel-cities">
+          {topCities.map((city) => {
+            const isActive = selected === city.id;
+            return (
+              <li key={city.id}>
+                <button
+                  type="button"
+                  className={`gi-m7-heat-panel-city-row${isActive ? ' is-active' : ''}`}
+                  aria-pressed={isActive}
+                  aria-label={`${city.name} · ${city.share}% ${labels.share} · ${formatNum(city.players)} ${labels.peopleUnit}`}
+                  onClick={() => setSelected(isActive ? null : city.id)}
+                >
                   <span title={city.name}>{city.name}</span>
                   <b>{city.share}%</b>
                   <em>{formatNum(city.players)} {labels.peopleUnit}</em>
-                </li>
-              ))}
-            </ul>
-            <p className="gi-m7-heat-panel-pick">{labels.pick}</p>
-          </>
-        )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {activeCity ? null : <p className="gi-m7-heat-panel-pick">{labels.pick}</p>}
         <p className="gi-m7-heat-panel-threshold">{labels.threshold}</p>
         <p className="gi-m7-heat-panel-note">{labels.note}</p>
       </aside>
