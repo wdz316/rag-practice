@@ -32,15 +32,26 @@ const CJK_FAMILIES = [
 const LATIN_FAMILIES = ['Segoe UI', 'Helvetica Neue', 'Arial'];
 const DISPLAY_FAMILIES = ['Franklin Gothic Heavy', 'Arial Black', 'Segoe UI', 'Arial'];
 
-const BG = '#06050d';
-const VIOLET = '#a78bfa';
-const VIOLET_DEEP = '#7c3aed';
-const MAGENTA = '#ff3d9a';
-const CYAN = '#38bdf8';
+// 苔绿 D：卡底 #0d1b12 → #081009，主色 #8FC79B，正文 #D9F2DE；金色只留给「全成就」勋章。
+const BG_START = '#0d1b12';
+const BG_END = '#081009';
+const MOSS = '#8FC79B';
+const MOSS_MID = '#6FAE7E';
+const MOSS_HI = '#D9F2DE';
+const MOSS_DARK = '#0B1710';
 const GOLD = '#fbbf24';
-const INK = '#f7f4ff';
-const DIM = 'rgba(226, 219, 255, 0.64)';
-const FAINT = 'rgba(226, 219, 255, 0.4)';
+const INK = '#D9F2DE';
+const DIM = 'rgba(217, 242, 222, 0.68)';
+const FAINT = 'rgba(217, 242, 222, 0.42)';
+
+/** 卡片内的轨迹条全部走苔绿深浅层次（不再取旧主题的紫/粉/青）。 */
+const CARD_ARC_COLORS: Record<string, string> = {
+  ARENAS: '#7FB88B',
+  SYSTEMS: '#8FC79B',
+  WORLDS: '#6FAE7E',
+  STORIES: '#558C64',
+  COOP: '#A7D4B2',
+};
 
 function families(): Set<string> {
   return new Set(GlobalFonts.families.map((entry) => entry.family));
@@ -98,7 +109,7 @@ function roundRect(
   ctx.closePath();
 }
 
-/** One cover plate: rounded glass frame, artwork, soft violet glow. */
+/** One cover plate: rounded glass frame, artwork, soft moss glow. */
 function drawCover(
   ctx: SKRSContext2D,
   image: Image | null,
@@ -112,10 +123,10 @@ function drawCover(
   font: string,
 ) {
   ctx.save();
-  ctx.shadowColor = 'rgba(124, 58, 237, 0.55)';
+  ctx.shadowColor = 'rgba(143, 199, 155, 0.32)';
   ctx.shadowBlur = 42;
   ctx.shadowOffsetY = 16;
-  ctx.fillStyle = '#0b0918';
+  ctx.fillStyle = MOSS_DARK;
   roundRect(ctx, x, y, w, h, radius);
   ctx.fill();
   ctx.restore();
@@ -130,11 +141,11 @@ function drawCover(
     ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   } else {
     const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
-    gradient.addColorStop(0, '#1d1738');
-    gradient.addColorStop(1, '#0b0918');
+    gradient.addColorStop(0, '#16281C');
+    gradient.addColorStop(1, MOSS_DARK);
     ctx.fillStyle = gradient;
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = VIOLET;
+    ctx.fillStyle = MOSS;
     ctx.font = `700 ${Math.round(h * 0.18)}px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -142,8 +153,8 @@ function drawCover(
   }
   // Bottom scrim keeps any overlaid label readable on bright art.
   const scrim = ctx.createLinearGradient(0, y + h * 0.55, 0, y + h);
-  scrim.addColorStop(0, 'rgba(6, 5, 13, 0)');
-  scrim.addColorStop(1, 'rgba(6, 5, 13, 0.72)');
+  scrim.addColorStop(0, 'rgba(8, 16, 9, 0)');
+  scrim.addColorStop(1, 'rgba(8, 16, 9, 0.78)');
   ctx.fillStyle = scrim;
   ctx.fillRect(x, y + h * 0.55, w, h * 0.45);
   ctx.restore();
@@ -166,11 +177,11 @@ function drawAvatar(
   font: string,
 ) {
   ctx.save();
-  ctx.shadowColor = 'rgba(167, 139, 250, 0.8)';
+  ctx.shadowColor = 'rgba(143, 199, 155, 0.6)';
   ctx.shadowBlur = 26;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.fillStyle = '#0b0918';
+  ctx.fillStyle = MOSS_DARK;
   ctx.fill();
   ctx.restore();
 
@@ -185,9 +196,9 @@ function drawAvatar(
     const dh = image.height * scale;
     ctx.drawImage(image, cx - dw / 2, cy - dh / 2, dw, dh);
   } else {
-    ctx.fillStyle = '#1a1430';
+    ctx.fillStyle = '#14281B';
     ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-    ctx.fillStyle = VIOLET;
+    ctx.fillStyle = MOSS;
     ctx.font = `700 ${Math.round(radius * 0.78)}px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -196,9 +207,9 @@ function drawAvatar(
   ctx.restore();
 
   const ring = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-  ring.addColorStop(0, VIOLET);
-  ring.addColorStop(0.55, MAGENTA);
-  ring.addColorStop(1, CYAN);
+  ring.addColorStop(0, MOSS_HI);
+  ring.addColorStop(0.55, MOSS);
+  ring.addColorStop(1, MOSS_MID);
   ctx.save();
   ctx.strokeStyle = ring;
   ctx.lineWidth = 3;
@@ -224,12 +235,12 @@ function drawRing(
   ctx.shadowBlur = 22;
   ctx.beginPath();
   ctx.arc(cx, cy, radius + 10, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(8, 6, 18, 0.82)';
+  ctx.fillStyle = 'rgba(8, 16, 9, 0.86)';
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.strokeStyle = 'rgba(217, 242, 222, 0.16)';
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -252,10 +263,29 @@ function drawRing(
   ctx.fillStyle = INK;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${percent}%`, cx, cy - 3);
-  ctx.font = `500 ${Math.round(radius * 0.17)}px ${font}`;
-  ctx.fillStyle = FAINT;
-  ctx.fillText(label.toUpperCase(), cx, cy + radius * 0.42);
+  ctx.fillText(`${percent}%`, cx, cy - 5);
+  const labelText = label.toUpperCase();
+  const maxLabelWidth = radius * 1.42;
+  const words = labelText.split(/\s+/).filter(Boolean);
+  let labelLines = [labelText];
+  let labelSize = Math.max(9, Math.round(radius * 0.24));
+  ctx.font = `500 ${labelSize}px ${font}`;
+  if (words.length > 1 && ctx.measureText(labelText).width > maxLabelWidth) {
+    const mid = Math.ceil(words.length / 2);
+    labelLines = [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
+    labelSize = Math.min(
+      ...labelLines.map((line) => fitFont(ctx, line, maxLabelWidth, Math.max(9, Math.round(radius * 0.26)), 6, 500, font)),
+    );
+  } else {
+    labelSize = fitFont(ctx, labelText, maxLabelWidth, labelSize, 6, 500, font);
+  }
+  ctx.font = `500 ${labelSize}px ${font}`;
+  ctx.fillStyle = 'rgba(143, 199, 155, 0.92)';
+  const baseY = labelLines.length > 1 ? cy + radius * 0.3 : cy + radius * 0.42;
+  const lineHeight = Math.round(labelSize * 1.15);
+  labelLines.forEach((line, index) => {
+    ctx.fillText(line, cx, baseY + index * lineHeight);
+  });
   ctx.restore();
 }
 
@@ -311,7 +341,11 @@ function drawText(
 function initialsOf(name: string): string {
   const clean = String(name ?? '').trim();
   if (!clean) return '??';
-  const parts = clean.split(/\s+/).filter(Boolean);
+  // Split whitespace and CamelCase boundaries so "GameExplorer" gives "GE".
+  const parts = clean
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/\s+/)
+    .filter(Boolean);
   if (parts.length === 1) return Array.from(parts[0]).slice(0, 2).join('').toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
@@ -337,9 +371,9 @@ function drawStats(
     const columnX = x + index * (column + gap);
     ctx.save();
     roundRect(ctx, columnX, y, column, tileHeight, 14);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.fillStyle = 'rgba(143, 199, 155, 0.065)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(167, 139, 250, 0.18)';
+    ctx.strokeStyle = 'rgba(143, 199, 155, 0.2)';
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
@@ -391,30 +425,33 @@ export async function renderCard(
   const title = titles[identity.titleId] ?? titles.INSUFFICIENT;
   const initials = initialsOf(player.personaName);
 
-  // Aurora backdrop: indigo sheet, three colour blooms, faint grid.
-  ctx.fillStyle = BG;
+  // 苔绿 D 背景：#0d1b12 → #081009 渐变 + 苔绿柔光斑 + 极淡网格；紫色/粉/青全部移除。
+  const backdrop = ctx.createLinearGradient(0, 0, width, height);
+  backdrop.addColorStop(0, BG_START);
+  backdrop.addColorStop(1, BG_END);
+  ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, width, height);
 
-  const glowA = arcs[0] ? theme.arcColors[arcs[0].id] : VIOLET;
-  const glowB = arcs[1] ? theme.arcColors[arcs[1].id] : MAGENTA;
+  const glowA = arcs[0] ? CARD_ARC_COLORS[arcs[0].id] ?? MOSS : MOSS;
+  const glowB = arcs[1] ? CARD_ARC_COLORS[arcs[1].id] ?? MOSS_MID : MOSS_MID;
   const leftGlow = ctx.createRadialGradient(width * 0.1, 0, 20, width * 0.1, 0, width * 0.85);
-  leftGlow.addColorStop(0, `${glowA}4d`);
+  leftGlow.addColorStop(0, 'rgba(143, 199, 155, 0.24)');
   leftGlow.addColorStop(1, 'transparent');
   ctx.fillStyle = leftGlow;
   ctx.fillRect(0, 0, width, height);
   const rightGlow = ctx.createRadialGradient(width, height * 0.04, 20, width, height * 0.04, width * 0.7);
-  rightGlow.addColorStop(0, `${glowB}33`);
+  rightGlow.addColorStop(0, 'rgba(111, 174, 126, 0.16)');
   rightGlow.addColorStop(1, 'transparent');
   ctx.fillStyle = rightGlow;
   ctx.fillRect(0, 0, width, height);
-  const lowGlow = ctx.createRadialGradient(width * 0.5, height, 20, width * 0.5, height, width * 0.7);
-  lowGlow.addColorStop(0, `${CYAN}22`);
+  const lowGlow = ctx.createRadialGradient(width * 0.5, height, 20, width * 0.5, height, width * 0.75);
+  lowGlow.addColorStop(0, 'rgba(61, 106, 71, 0.2)');
   lowGlow.addColorStop(1, 'transparent');
   ctx.fillStyle = lowGlow;
   ctx.fillRect(0, 0, width, height);
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(167, 139, 250, 0.06)';
+  ctx.strokeStyle = 'rgba(143, 199, 155, 0.07)';
   ctx.lineWidth = 1;
   for (let gx = 0; gx <= width; gx += 56) {
     ctx.beginPath();
@@ -439,14 +476,14 @@ export async function renderCard(
   ctx.shadowOffsetY = 24;
   roundRect(ctx, inset, inset, width - inset * 2, height - inset * 2, panelRadius);
   const panel = ctx.createLinearGradient(inset, inset, width - inset, height - inset);
-  panel.addColorStop(0, 'rgba(32, 25, 62, 0.94)');
-  panel.addColorStop(0.55, 'rgba(14, 11, 30, 0.96)');
-  panel.addColorStop(1, 'rgba(8, 6, 17, 0.98)');
+  panel.addColorStop(0, 'rgba(22, 43, 30, 0.94)');
+  panel.addColorStop(0.55, 'rgba(13, 27, 18, 0.96)');
+  panel.addColorStop(1, 'rgba(8, 16, 9, 0.98)');
   ctx.fillStyle = panel;
   ctx.fill();
   ctx.restore();
   ctx.save();
-  ctx.strokeStyle = 'rgba(167, 139, 250, 0.28)';
+  ctx.strokeStyle = 'rgba(143, 199, 155, 0.34)';
   ctx.lineWidth = 1.5;
   roundRect(ctx, inset + 0.75, inset + 0.75, width - inset * 2 - 1.5, height - inset * 2 - 1.5, panelRadius);
   ctx.stroke();
@@ -473,7 +510,7 @@ export async function renderCard(
     stats.push({
       value: formatNumber(trophies.unlocked, locale),
       label: copy.statAchievementsLabel,
-      color: VIOLET,
+      color: MOSS,
     });
   }
   if (trophies.perfect.length > 0) {
@@ -595,18 +632,18 @@ export async function renderCard(
       hero.w,
       hero.h,
       size === 'story' ? 30 : 26,
-      `${glowA}80`,
+      `${glowA}99`,
       fonts.body,
     );
     if (trophies.available && trophies.percent != null) {
       drawRing(
         ctx,
         trophies.percent,
-        hero.x + hero.w - 54,
-        hero.y + hero.h - 54,
-        size === 'story' ? 40 : 34,
-        VIOLET,
-        copy.vaultPercent,
+        hero.x + hero.w - 56,
+        hero.y + hero.h - 56,
+        size === 'story' ? 40 : 42,
+        MOSS,
+        copy.cardCompletionLabel,
         fonts.display,
       );
     }
@@ -623,7 +660,7 @@ export async function renderCard(
       tile.w,
       tile.h,
       18,
-      'rgba(167, 139, 250, 0.32)',
+      'rgba(143, 199, 155, 0.36)',
       fonts.body,
     );
   });
@@ -646,7 +683,7 @@ export async function renderCard(
       size: size === 'story' ? 16 : 13,
       weight: 500,
       family: fonts.body,
-      color: VIOLET,
+      color: MOSS,
       align: 'right',
       maxWidth: width * 0.5,
     });
@@ -676,9 +713,9 @@ export async function renderCard(
   );
   const lead = Math.round(Math.min(titleLead, titleSize * 0.96));
   const titleGradient = ctx.createLinearGradient(textX, titleFirst - titleSize, textX + textWidth * 0.8, titleFirst);
-  titleGradient.addColorStop(0, '#ffffff');
-  titleGradient.addColorStop(0.6, '#e6dcff');
-  titleGradient.addColorStop(1, '#c4b5fd');
+  titleGradient.addColorStop(0, '#EAF6EC');
+  titleGradient.addColorStop(0.55, MOSS_HI);
+  titleGradient.addColorStop(1, MOSS);
   titleLines.forEach((line, index) => {
     drawText(ctx, line, textX, titleFirst + index * lead, {
       size: titleSize,
@@ -691,10 +728,10 @@ export async function renderCard(
   const titleBottom = titleFirst + (titleLines.length - 1) * lead;
   const barY = titleBottom + Math.round(titleSize * 0.34);
   const bar = ctx.createLinearGradient(textX, 0, textX + 120, 0);
-  bar.addColorStop(0, VIOLET);
-  bar.addColorStop(1, MAGENTA);
+  bar.addColorStop(0, MOSS);
+  bar.addColorStop(1, MOSS_MID);
   ctx.save();
-  ctx.shadowColor = 'rgba(167, 139, 250, 0.8)';
+  ctx.shadowColor = 'rgba(143, 199, 155, 0.65)';
   ctx.shadowBlur = 16;
   ctx.fillStyle = bar;
   roundRect(ctx, textX, barY, Math.round(titleSize * 0.9), Math.max(6, Math.round(titleSize * 0.08)), 4);
@@ -717,7 +754,7 @@ export async function renderCard(
   let cursor = textX;
   topArcs.forEach((arc) => {
     const barWidth = Math.max(10, (arc.share / shareSum) * stripWidth - 8);
-    const color = theme.arcColors[arc.id];
+    const color = CARD_ARC_COLORS[arc.id] ?? MOSS;
     ctx.save();
     ctx.shadowColor = color;
     ctx.shadowBlur = 10;
@@ -799,11 +836,11 @@ export async function renderCard(
   const footerTop = height - inset - footerH;
   ctx.save();
   roundRect(ctx, inset + 1, footerTop, width - inset * 2 - 2, footerH, 0);
-  ctx.fillStyle = 'rgba(167, 139, 250, 0.08)';
+  ctx.fillStyle = 'rgba(143, 199, 155, 0.08)';
   ctx.fill();
   ctx.restore();
   ctx.save();
-  ctx.strokeStyle = 'rgba(167, 139, 250, 0.22)';
+  ctx.strokeStyle = 'rgba(143, 199, 155, 0.24)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(inset + 1, footerTop);

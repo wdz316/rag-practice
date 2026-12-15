@@ -1056,6 +1056,13 @@ async function main() {
     assert.ok(cardHelper.includes('unlocked: HOME_DEMO_ACHIEVEMENTS'), 'card achievement count not from HOME_DEMO_ACHIEVEMENTS');
     assert.ok(cardHelper.includes('total: HOME_DEMO_ACHIEVEMENTS_TOTAL'), 'card completion denominator not from the pool');
     assert.ok(cardHelper.includes('perfect: baseSig.trophies.perfect'), 'card perfect count not from profile derivation');
+    // Issue 3: card identity must match the homepage; never show flagship persona title 星海战术家.
+    assert.ok(cardHelper.includes("const cardTitleId = 'HOME_DEMO_TOP_ARC';") && cardHelper.includes('name: arcProof.arcName'), 'card title must derive from the homepage top arc name');
+    assert.ok(cardHelper.includes('titleId: cardTitleId'), 'home card still uses flagship persona title id');
+    assert.ok(!/星海战术家|STELLAR_TACTICIAN/.test(cardHelper + home), 'home share card still shows the flagship persona title');
+    assert.ok(/name: arcProof\.arcName/.test(cardHelper) && /cardCompletionLabel/.test(read('src/lib/card.ts')), 'card ring label / identity title wiring missing');
+    assert.equal(zhCopy.cardCompletionLabel, '成就完成度');
+    assert.equal(enCopy.cardCompletionLabel, 'Achievement completion');
     // Headline total is derived (3,771), never hardcoded.
     assert.ok(zhCopy.m7DTitle.includes('{hours}'), 'zh headline lost its derived hours placeholder');
     assert.ok(enCopy.m7DTitle.includes('{hours}'), 'en headline lost its derived hours placeholder');
@@ -1327,14 +1334,18 @@ async function main() {
     const zhCopy = getTheme('cyber-neon', 'zh').copy;
     const enCopy = getTheme('cyber-neon', 'en').copy;
     assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[^}]*height: 100vh;[^}]*overflow: hidden/s, 'first screen must stay a 100vh clipped stage');
-    assert.match(aurora, /\.gi-m7-d-inner \{[^}]*padding: 142px var\(--m7-gutter\) 48px/s, 'direction D content lost its unified centered grid');
+    assert.match(aurora, /\.gi-m7-d-inner \{[^}]*padding: 80px var\(--m7-gutter\) 48px/s, 'direction D content lost its unified centered grid');
     // ≥1800: 版心 = min(1800px, 100vw - 200px)，padding max(100px, (100% - 1800px)/2)。
     assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-profile \.gi-m7-top,\s*\.gi-m7-profile \.gi-m7-d-inner \{[\s\S]{0,220}padding-left: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);[\s\S]{0,160}padding-right: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\)/s, '2K direction D grid must use the min(1800px, 100vw - 200px) centered width');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-grid \{\s*gap: 72px;\s*\}/s, '2K card/copy column gap must scale to 72px');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-inner \{\s*padding-top: 100px;\s*padding-bottom: 64px;\s*\}/s, '2K inner must leave header and footer anchored with centered grid');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-grid \{\s*grid-template-columns: clamp\(980px, 46\.1vw, 1180px\) minmax\(0, 1fr\);[\s\S]{0,220}gap: 72px;[\s\S]{0,220}margin-left: max\(-300px, min\(0px, calc\(\(1920px - 100vw\) \/ 2\)\)\);/s, '2K card must scale to ~1180×619 with allowed left bleed and ≥560px copy column');
     assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-title \{\s*font-size: 64px;\s*\}/s, '2K share-card headline must scale to 64px');
     // Full-bleed moss vignette prevents solid dead-black side bands at 2560.
     assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[\s\S]{0,900}radial-gradient\(920px 1050px at 0% 50%[\s\S]{0,260}radial-gradient\(920px 1050px at 100% 50%[\s\S]{0,300}radial-gradient\(2000px 1300px at 50% 50%, rgba\(var\(--m7-acc-rgb\), 0\.08\), transparent 100%\)/s, '2K full-bleed vignette/edge glow missing on the stage');
-    assert.match(aurora, /\.gi-m7-d-grid \{[^}]*grid-template-columns: minmax\(0, 1\.12fr\) minmax\(0, 1fr\)/s, 'desktop share card / copy must be a 48–52% two-column split');
+    assert.match(aurora, /\.gi-m7-d-grid \{[\s\S]{0,260}grid-template-columns: 760px minmax\(0, 1fr\);[\s\S]{0,160}align-content: center;[\s\S]{0,100}align-items: stretch;/s, 'base stage must use 760×399 card column and vertically centered stretch row');
+    assert.match(aurora, /\.gi-m7-d-copy \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*justify-content: center;/s, 'copy column must center vertically and stretch proof blocks');
+    assert.match(aurora, /\.gi-m7-d-proof \{[^}]*flex: 1;[^}]*display: grid;[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s, 'proof must be three side-by-side blocks that stretch to card height');
+    assert.match(aurora, /\.gi-m7-d-proof li \{[^}]*flex-direction: column;[^}]*border: 1px solid rgba\(var\(--m7-acc-rgb\), 0\.22\);[^}]*border-radius: 12px/s, 'proof block styling missing');
     assert.match(aurora, /\.gi-m7-d-stage \{[^}]*position: relative/s, 'card stage lost its glow positioning context');
     assert.match(aurora, /\.gi-m7-d-card \{[^}]*aspect-ratio: 1200 \/ 630;[^}]*transform: rotate\(-2deg\)/s, 'real card stage lost its 1200×630 ratio / -2° tilt');
     assert.match(aurora, /\.gi-m7-d-glow \{[^}]*radial-gradient\(closest-side, rgba\(var\(--m7-acc-rgb\), 0\.28\)/s, 'real card stage lost its outer glow');
@@ -1342,8 +1353,8 @@ async function main() {
     assert.match(aurora, /\.gi-m7-share-overlay \{[^}]*position: fixed;[^}]*inset: 0/s, 'share overlay is not fixed full viewport');
     assert.match(aurora, /\.gi-m7-share-body \{[^}]*grid-template-columns: minmax\(250px, 320px\) minmax\(0, 1fr\)/s, 'desktop share modal must be preview-left, channels-right');
     // 390: single-column vertical stack, no horizontal overflow, stacked CTA/share, full-screen modal.
-    assert.match(aurora, /@media \(max-width: 900px\) \{[\s\S]*?\.gi-m7-d-grid \{\s*grid-template-columns: 1fr;/s, 'tablet/mobile must stack share card above copy');
-    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-d-inner \{\s*min-height: 0;\s*padding: 64px 16px 14px;\s*\}/s, '390 content must use compact 16px gutters');
+    assert.match(aurora, /@media \(max-width: 900px\) \{[\s\S]*?\.gi-m7-d-grid \{[\s\S]{0,120}grid-template-columns: 1fr;/s, 'tablet/mobile must stack share card above copy');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-d-inner \{\s*min-height: 100svh;\s*justify-content: center;\s*padding: 64px 16px 14px;\s*\}/s, '390 content must use compact 16px gutters and vertical centering');
     assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-d-title \{\s*font-size: 29px;/s, '390 headline must scale to 29px');
     assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-d-foot \{[^}]*flex-direction: column/s, '390 span/share must stack vertically');
     assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-share-dialog \{[^}]*width: 100%;[^}]*height: 100%/s, 'mobile share modal must be fullscreen');
@@ -1367,6 +1378,32 @@ async function main() {
     assert.match(card, /wide: \{ width: 1200, height: 630 \}/);
     assert.match(card, /square: \{ width: 1080, height: 1080 \}/);
     assert.match(card, /story: \{ width: 1080, height: 1920 \}/);
+  });
+  check('share card is moss-green D, gold only for the perfect badge, and labels the completion ring', () => {
+    const cardText = read('src/lib/card.ts');
+    assert.ok(cardText.includes("const BG_START = '#0d1b12';"), 'card background start must be #0d1b12');
+    assert.ok(cardText.includes("const BG_END = '#081009';"), 'card background end must be #081009');
+    assert.ok(cardText.includes("const MOSS = '#8FC79B';"), 'card primary color must be #8FC79B');
+    assert.ok(cardText.includes("const MOSS_HI = '#D9F2DE';"), 'card ink must be #D9F2DE');
+    assert.ok(cardText.includes("const GOLD = '#fbbf24';"), 'perfect badge gold exception missing');
+    assert.ok(cardText.includes('backdrop.addColorStop(0, BG_START)') && cardText.includes('backdrop.addColorStop(1, BG_END)'), 'card backdrop is not the #0d1b12→#081009 gradient');
+    for (const banned of [
+      '#a78bfa', '#7c3aed', '#ff3d9a', '#38bdf8', 'VIOLET', 'MAGENTA', 'CYAN',
+      '167, 139, 250', '124, 58, 237', 'theme.arcColors', 'copy.vaultPercent',
+    ]) {
+      assert.ok(!cardText.includes(banned), `old purple/pink/cyan theme token remains in card.ts: ${banned}`);
+    }
+    // Every hex color in card.ts must be in the moss D palette (or gold for perfect badge).
+    const allowedHex = new Set([
+      '#0d1b12', '#081009', '#8fc79b', '#6fae7e', '#d9f2de', '#0b1710', '#fbbf24',
+      '#7fb88b', '#558c64', '#a7d4b2', '#16281c', '#14281b', '#eaf6ec',
+    ]);
+    const hexColors = [...cardText.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toLowerCase());
+    for (const hex of hexColors) assert.ok(allowedHex.has(hex), `non-moss hex color in card.ts: ${hex}`);
+    assert.ok(cardText.includes('CARD_ARC_COLORS[arc.id]') && cardText.includes('CARD_ARC_COLORS[arcs[0].id]'), 'card progress bars/glows not using moss arc palette');
+    assert.ok(cardText.includes('copy.cardCompletionLabel'), 'completion ring must use the 成就完成度 label');
+    assert.equal(getTheme('cyber-neon', 'zh').copy.cardCompletionLabel, '成就完成度');
+    assert.equal(getTheme('cyber-neon', 'en').copy.cardCompletionLabel, 'Achievement completion');
   });
   check('the card never renders private identifiers', () => {
     const card = read('src/lib/card.ts');

@@ -4178,33 +4178,36 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 142px var(--m7-gutter) 48px;
+  padding: 80px var(--m7-gutter) 48px;
   box-sizing: border-box;
 }
 
 .gi-m7-d-grid {
+  flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  gap: 56px;
-  align-items: start;
+  grid-template-columns: 760px minmax(0, 1fr);
+  gap: 36px;
+  align-content: center;
+  align-items: stretch;
 }
 
 .gi-m7-d-stage {
   position: relative;
   min-width: 0;
-  padding: 10px 8px 0;
+  padding: 10px 0 0;
+  align-self: center;
 }
 
 .gi-m7-d-glow {
   position: absolute;
-  left: -34px;
-  top: 6px;
-  right: -34px;
+  left: -40px;
+  top: 0;
+  right: -40px;
   height: calc(100% - 42px);
   pointer-events: none;
   z-index: 1;
   background: radial-gradient(closest-side, rgba(var(--m7-acc-rgb), 0.28), transparent 72%);
-  filter: blur(18px);
+  filter: blur(20px);
 }
 
 .gi-m7-d-card {
@@ -4214,7 +4217,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   aspect-ratio: 1200 / 630;
   margin: 0;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 18px;
   border: 1px solid rgba(var(--m7-acc-rgb), 0.32);
   background: linear-gradient(120deg, #0d1b12, #0a140e 55%, #081009);
   box-shadow:
@@ -4243,14 +4246,17 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-m7-d-copy {
   min-width: 0;
-  padding-top: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 0;
 }
 
 .gi-m7-d-kicker {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   font-family: 'JetBrains Mono', 'Noto Sans SC', monospace;
   font-size: 11px;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.24em;
   line-height: 1.4;
   color: var(--m7-acc);
 }
@@ -4267,46 +4273,55 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-m7-d-sub {
-  margin: 18px 0 0;
-  max-width: 500px;
-  font-size: 15.5px;
-  line-height: 1.75;
+  margin: 16px 0 0;
+  max-width: 520px;
+  font-size: 15px;
+  line-height: 1.7;
   letter-spacing: 0.02em;
   color: #a8c3ae;
 }
 
+/* 三块并排的证明块：数字 + 一句说明，随右栏高度纵向拉开。 */
 .gi-m7-d-proof {
-  display: flex;
-  flex-direction: column;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin: 26px 0 0;
+  margin: 24px 0 0;
   padding: 0;
   list-style: none;
+  align-items: stretch;
 }
 
 .gi-m7-d-proof li {
-  display: grid;
-  grid-template-columns: 76px 92px minmax(0, 1fr);
-  align-items: baseline;
-  gap: 12px;
-  font-size: 13px;
-  line-height: 1.65;
-  letter-spacing: 0.02em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px 13px;
+  border: 1px solid rgba(var(--m7-acc-rgb), 0.22);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(var(--m7-acc-rgb), 0.07), rgba(var(--m7-acc-rgb), 0.025));
+  font-size: 11.5px;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
   color: #9fb8a5;
 }
 
 .gi-m7-d-proof-label {
   font-family: 'JetBrains Mono', 'Noto Sans SC', monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
   color: var(--m7-acc);
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .gi-m7-d-proof-value {
   font-family: 'Inter', 'Noto Sans SC', sans-serif;
-  font-size: 19px;
+  font-size: 24px;
   font-weight: 500;
+  line-height: 1.1;
   letter-spacing: -0.01em;
   color: var(--m7-acc-hi);
   white-space: nowrap;
@@ -4315,6 +4330,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 .gi-m7-d-proof-desc {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .gi-m7-cta {
@@ -4338,7 +4354,8 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-m7-d-copy .gi-m7-cta {
-  margin-top: 30px;
+  margin-top: 24px;
+  align-self: flex-start;
 }
 
 .gi-m7-cta:hover {
@@ -4358,7 +4375,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-m7-d-trust {
-  margin: 16px 0 0;
+  margin: 14px 0 0;
   font-family: 'JetBrains Mono', 'Noto Sans SC', monospace;
   font-size: 10.5px;
   line-height: 1.6;
@@ -4372,7 +4389,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin-top: auto;
+  margin-top: 0;
   padding-top: 16px;
 }
 
@@ -5808,16 +5825,21 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-inner {
-    padding-top: 176px;
+    padding-top: 100px;
     padding-bottom: 64px;
   }
 
   .gi-m7-d-grid {
+    grid-template-columns: clamp(980px, 46.1vw, 1180px) minmax(0, 1fr);
     gap: 72px;
+    margin-left: max(-300px, min(0px, calc((1920px - 100vw) / 2)));
+    align-content: center;
+    align-items: stretch;
   }
 
   .gi-m7-d-stage {
-    padding: 12px 10px 0;
+    padding: 12px 0 0;
+    align-self: center;
   }
 
   .gi-m7-d-glow {
@@ -5837,11 +5859,11 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-copy {
-    padding-top: 24px;
+    padding-top: 0;
   }
 
   .gi-m7-d-kicker {
-    margin-bottom: 22px;
+    margin-bottom: 20px;
     font-size: 13px;
   }
 
@@ -5850,32 +5872,38 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-sub {
-    margin-top: 22px;
-    max-width: 600px;
+    margin-top: 20px;
+    max-width: 680px;
     font-size: 18px;
   }
 
   .gi-m7-d-proof {
-    margin-top: 34px;
-    gap: 16px;
+    margin-top: 28px;
+    gap: 18px;
   }
 
   .gi-m7-d-proof li {
-    grid-template-columns: 92px 112px minmax(0, 1fr);
-    gap: 16px;
-    font-size: 16px;
+    gap: 10px;
+    padding: 20px 18px;
+    border-radius: 14px;
+    font-size: 14px;
   }
 
   .gi-m7-d-proof-label {
-    font-size: 13px;
+    font-size: 12px;
   }
 
   .gi-m7-d-proof-value {
-    font-size: 24px;
+    font-size: 32px;
+  }
+
+  .gi-m7-d-proof-desc {
+    font-size: 14px;
+    line-height: 1.6;
   }
 
   .gi-m7-d-copy .gi-m7-cta {
-    margin-top: 38px;
+    margin-top: 30px;
   }
 
   .gi-m7-cta {
@@ -5884,7 +5912,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-trust {
-    margin-top: 18px;
+    margin-top: 16px;
     font-size: 12px;
   }
 
@@ -5946,20 +5974,34 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 @media (max-width: 1099px) {
   .gi-m7-d-inner {
-    padding-top: 124px;
+    padding-top: 80px;
   }
 
   .gi-m7-d-grid {
-    gap: 36px;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .gi-m7-d-stage {
+    padding: 8px 0 0;
   }
 
   .gi-m7-d-title {
     font-size: 44px;
   }
 
+  .gi-m7-d-proof {
+    gap: 9px;
+  }
+
   .gi-m7-d-proof li {
-    grid-template-columns: 68px 80px minmax(0, 1fr);
-    gap: 10px;
+    gap: 6px;
+    padding: 12px 10px;
+    font-size: 11px;
+  }
+
+  .gi-m7-d-proof-value {
+    font-size: 20px;
   }
 
   .gi-m7-s2 {
@@ -6050,18 +6092,27 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-grid {
+    flex: none;
     grid-template-columns: 1fr;
     gap: 30px;
+    align-content: start;
+    align-items: start;
   }
 
   .gi-m7-d-stage {
     max-width: 640px;
     margin: 0 auto;
     width: 100%;
+    align-self: auto;
   }
 
   .gi-m7-d-copy {
     padding-top: 0;
+    align-self: auto;
+  }
+
+  .gi-m7-d-proof {
+    flex: none;
   }
 
   .gi-m7-d-foot {
@@ -6123,7 +6174,8 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-inner {
-    min-height: 0;
+    min-height: 100svh;
+    justify-content: center;
     padding: 64px 16px 14px;
   }
 
@@ -6175,24 +6227,30 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-proof {
-    margin-top: 14px;
-    gap: 7px;
+    margin-top: 12px;
+    gap: 6px;
   }
 
   .gi-m7-d-proof li {
-    grid-template-columns: 62px 60px minmax(0, 1fr);
-    gap: 8px;
-    font-size: 10.5px;
-    line-height: 1.5;
+    gap: 4px;
+    padding: 9px 8px;
+    border-radius: 9px;
+    font-size: 9px;
+    line-height: 1.45;
   }
 
   .gi-m7-d-proof-label {
-    font-size: 9px;
-    letter-spacing: 0.06em;
+    font-size: 8px;
+    letter-spacing: 0.02em;
   }
 
   .gi-m7-d-proof-value {
     font-size: 15px;
+  }
+
+  .gi-m7-d-proof-desc {
+    font-size: 9px;
+    line-height: 1.45;
   }
 
   .gi-m7-d-copy .gi-m7-cta {

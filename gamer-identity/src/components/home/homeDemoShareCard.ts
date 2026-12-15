@@ -18,9 +18,11 @@ import {
  * 首页首屏「分享卡当主角」：
  * - 分享卡不是另画的 HTML 假卡，而是直接调用档案页 /api/card/wide 用的同一个
  *   renderCard()（src/lib/card.ts，1200×630）按首页同一套 demo 数据现场生成；
- * - 轨迹占比 / 身份标题 / 全成就款数沿用档案页现有 flagship 签名派生（/player
- *   已标「模拟数据」），首页由「演示数据」标注覆盖；总时长、游戏数、成就数、
- *   Top3 封面全部来自 homeDemoData，保证卡上数字与右侧文案同源。
+ * - 轨迹占比 / 全成就款数沿用档案页现有 flagship 签名派生（/player 已标
+ *   「模拟数据」），首页由「演示数据」标注覆盖；卡面主标题不再使用 /player
+ *   旗舰样本的称号，而是取首页身份标签同源的 top arc 名称（系统与统御 /
+ *   Systems & Command），保证卡与右栏身份一致；总时长、游戏数、成就数、
+ *   Top3 封面全部来自 homeDemoData，卡上四个数字与右栏同源。
  */
 export interface HomeDemoProfileProof {
   arcId: string;
@@ -46,7 +48,16 @@ export function getHomeDemoProfileProof(locale: Locale): HomeDemoProfileProof {
 }
 
 function buildHomeDemoCardData(locale: Locale): PageData {
-  const theme = getTheme('cyber-neon', locale);
+  const baseTheme = getTheme('cyber-neon', locale);
+  const arcProof = getHomeDemoProfileProof(locale);
+  const cardTitleId = 'HOME_DEMO_TOP_ARC';
+  const theme = {
+    ...baseTheme,
+    titles: {
+      ...baseTheme.titles,
+      [cardTitleId]: { name: arcProof.arcName, tagline: '' },
+    },
+  };
   const baseSig = flagshipSignature();
   const signatureGames: SignatureGame[] = HOME_DEMO_TOP_GAMES.slice(0, 3).map((game) => ({
     appId: game.appId,
@@ -60,6 +71,10 @@ function buildHomeDemoCardData(locale: Locale): PageData {
     : 0;
   const signature: Signature = {
     ...baseSig,
+    identity: {
+      ...baseSig.identity,
+      titleId: cardTitleId,
+    },
     analysis: {
       ...baseSig.analysis,
       totalHours: HOME_DEMO_TOTAL_HOURS,

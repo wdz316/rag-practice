@@ -358,6 +358,7 @@ export const cyberNeon = {
     m7DProof3Desc: '{arc} · You plan first, then start the fight',
     m7DTrust: 'Steam read-only access · No password · 30 seconds · Delete anytime',
     m7DSpan: '{start} — {end} (data through {end}) · {games} games · {achievements} achievements · {perfect} perfect games',
+    cardCompletionLabel: 'Achievement completion',
     homeGlobeHint: 'Drag to rotate · tap a city for data',
     homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble.',
     homeMetaTitle: 'GI — Gaming Identity',
