@@ -965,6 +965,38 @@ async function main() {
     }
   });
 
+  check('M7 wall guards: mid-breakpoint frame clearance, cover placeholders, decode-before-swap and dwell-gated hover', () => {
+    const wall = read('src/components/home/CoverWall.tsx');
+    const aurora = read('src/app/aurora.css');
+    // Mid breakpoints: 769–1279 frame scales to 0.64 and sits top-left, so it
+    // cannot overlap the empty slot, h1 or eyebrow; short viewports lift the
+    // wall 110px; ≤768 hides the default frame and shows the in-copy slot card.
+    assert.ok(wall.includes('frameScaleFor'), 'mid-breakpoint frame scale helper is gone');
+    assert.match(wall, /width >= 769 && width <= 1279 \? 0\.64 : 1/, 'mid-breakpoint frame scale range drifted');
+    assert.match(wall, /if \(b\.scale < 1\)[\s\S]{0,320}placeFrame\(b\.loX, b\.loY\)/, 'scaled frame no longer parks top-left clear of slot/title');
+    assert.ok(wall.includes('wallShiftY'), 'short-viewport wall shift is gone');
+    assert.ok(aurora.includes('@media (min-width: 769px) and (max-height: 890px)'), 'short-viewport CSS fallback rule is gone');
+    assert.match(aurora, /@media \(max-width: 768px\) \{[\s\S]{0,400}\.gi-m7-frame\.is-home \{[\s\S]{0,80}display: none/, '≤768 must hide the default frame so it cannot cover the slot card');
+    assert.match(aurora, /@media \(max-width: 768px\) \{[\s\S]{0,500}\.gi-m7-empty-card \{[\s\S]{0,120}display: flex/, '≤768 in-copy empty-slot card must be visible');
+    // Placeholders for wall tiles and frame (never a black hole or broken icon).
+    assert.ok(wall.includes('gi-m7-tile-fallback') && wall.includes('gi-m7-frame-fallback'), 'cover placeholders are gone');
+    assert.ok(wall.includes("data-ready={status === 'loaded' ? 'true' : 'false'}"), 'tiles lost their image-ready state');
+    assert.ok(wall.includes("status !== 'failed'"), 'failed tile still renders a broken img');
+    assert.match(aurora, /\.gi-m7-tile-fallback \{[^}]*position: absolute/s, 'tile placeholder is not layered under the cover');
+    assert.match(aurora, /\.gi-m7-frame-fallback \{[^}]*position: absolute[^}]*z-index: 0/s, 'frame placeholder is not layered under the frame image');
+    // Frame swaps only after target image decode(); failed swap falls back to the character placeholder.
+    assert.ok(wall.includes('loadAndDecodeCover') && wall.includes('img.decode()'), 'frame no longer waits for decode() before swapping');
+    assert.ok(wall.includes('decodedRef'), 'decoded cover cache is gone');
+    assert.ok(wall.includes('setFrameFailed(true)'), 'failed frame cover no longer degrades to placeholder');
+    // Hover dwell 250ms + image ready; fast passes do not preview or dim; copy dims to 48%, CTA stays ≥85%.
+    assert.ok(wall.includes('const HOVER_DWELL_MS = 250'), 'hover dwell constant drifted from 250ms');
+    assert.ok(wall.includes('armHoverPreview') && wall.includes("el.dataset.ready !== 'true'"), 'hover preview is no longer gated on dwell + image readiness');
+    assert.ok(wall.includes('onReady={(el) => handleTileReady(gi, key, el)}'), 'tiles no longer notify ready for pending hover');
+    assert.match(aurora, /\.gi-m7-s1\[data-previewing='true'\] \.gi-m7-hero \.gi-m7-title[\s\S]{0,420}opacity: 0\.48/, 'preview copy dim drifted from 48%');
+    assert.match(aurora, /\.gi-m7-s1\[data-previewing='true'\] \.gi-m7-hero \.gi-m7-cta \{[\s\S]{0,80}opacity: 0\.9/, 'CTA opacity must stay at 90% (≥85%) during preview');
+    assert.ok(!/\.gi-m7-s1\[data-previewing='true'\] \.gi-m7-hero \{[^}]*opacity: 0\.22/.test(aurora), 'old 22% whole-hero dim is back');
+  });
+
   console.log('\n[7] Share cards and link previews');
   check('three card sizes match the brief', () => {
     const card = read('src/lib/card.ts');
