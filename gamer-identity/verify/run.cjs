@@ -83,6 +83,7 @@ async function main() {
   const { parseSteamInput } = await import('../scripts/lib/steam-input.mjs');
   const { buildShareStats } = await import('../src/domain/share.js');
   const { buildWallTileMap } = await import('../src/components/home/wallTileMap.js');
+  const { CITY_SEEDS, deriveCityDemoStats, filterQualifiedCities } = await import('../src/components/home/cityDemoData.js');
 
   const flagship = buildSignature(MOCK_PLAYERS.flagship);
   const sparse = buildSignature(MOCK_PLAYERS.sparse);
@@ -1009,7 +1010,7 @@ async function main() {
     assert.ok(wall.includes('const gi = wallTileMap.get(key) ?? 0'), 'wall tiles are not mapped through the unique cover map');
   });
 
-  check('M7 second screen has the moss globe, 5 hotspot buttons, permanent demo note and still one CTA', () => {
+  check('M7 second screen has the moss globe, 12 city buttons, permanent demo note and still one CTA', () => {
     const home = read('src/components/HomeView.tsx');
     const globe = read('src/components/home/HomeGlobe.tsx');
     const aurora = read('src/app/aurora.css');
@@ -1018,24 +1019,43 @@ async function main() {
     // Second screen = HomeGlobe; old GlobalHeat stays parked and unreferenced.
     assert.ok(home.includes('<HomeGlobe'), 'second screen lost the globe component');
     assert.ok(!home.includes('HeatHotspots') && !home.includes('HeatHud'), 'old GlobalHeat came back into HomeView');
-    assert.ok(home.includes('HOME_DEMO_REGIONS') && home.includes('homeRegionTopGames'), 'globe data is not derived from the 17-title sample');
-    // 5 region hotspots: real <button>, aria-pressed, min 44px hit area, derived from homeDemoData.
-    const regionRows = demo.match(/\{ id: '(asia|europe|north-america|south-america|oceania)'/g) ?? [];
-    assert.equal(regionRows.length, 5, 'homeDemoData must define exactly the 5 demo regions');
-    assert.ok(globe.includes('type="button"') && globe.includes('gi-m7-globe-dot'), 'hotspots are not real buttons');
-    assert.ok(globe.includes('aria-pressed={isOn}'), 'hotspot buttons lost aria-pressed');
-    assert.match(aurora, /\.gi-m7-globe-dot \{[^}]*width: 44px[^}]*height: 44px/s, 'hotspot hit area must be 44px');
-    assert.ok(globe.includes('regions.map('), 'hotspots are not rendered from the region list');
-    // Permanent demo note (always visible, not only inside the opened panel) +
-    // panel demo tag and launch note; bilingual keys exist.
+    assert.ok(home.includes('HOME_CITY_STATS') && home.includes('filterQualifiedCities') && home.includes('HOME_CITY_MIN_PLAYERS'), 'globe data is not filtered city data');
+    assert.equal(CITY_SEEDS.length, 12, 'city seeds must contain exactly 12 cities');
+    // 12 city buttons: real <button>, aria-pressed, min 44px hit area, back-face hidden.
+    assert.ok(globe.includes('type="button"') && globe.includes('gi-m7-globe-dot'), 'city dots are not real buttons');
+    assert.ok(globe.includes('aria-pressed={isOn}'), 'city buttons lost aria-pressed');
+    assert.match(aurora, /\.gi-m7-globe-dot \{[^}]*width: 44px[^}]*height: 44px/s, 'city dot hit area must be 44px');
+    assert.ok(globe.includes('cities.map(') && globe.includes('data-city='), 'city dots are not rendered from the city list');
+    assert.ok(globe.includes("classList.toggle('is-far', !spot.visible)"), 'back-face city dots are not dimmed');
+    assert.match(aurora, /\.gi-m7-globe-dot\.is-far \{[^}]*opacity: 0\.25/s, 'back-face dots must be clearly dimmed (25%) in CSS');
+    assert.ok(globe.includes('visible: z > 0'), 'back-face visibility criterion must be z > 0');
+    assert.ok(globe.includes('activeCity') && globe.includes('gi-m7-heat-panel-cities'), 'panel is not city-based');
+    // Permanent demo note + threshold note + panel demo tag; bilingual keys exist.
     assert.ok(home.includes('copy.m7GlobeNote'), 'permanent demo note copy is not wired');
-    assert.ok(globe.includes('gi-m7-globe-note') && globe.includes('gi-m7-heat-panel-demo') && globe.includes('gi-m7-heat-panel-note'), 'globe lost its demo labels');
+    assert.ok(globe.includes('gi-m7-globe-note') && globe.includes('gi-m7-heat-panel-demo') && globe.includes('gi-m7-heat-panel-threshold') && globe.includes('gi-m7-heat-panel-note'), 'globe lost its demo/threshold labels');
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);
-      for (const key of ['m7GlobeNote', 'm7GlobeDemo', 'm7GlobePanelTitle', 'm7GlobePick', 'm7GlobeTopGames']) {
+      for (const key of [
+        'm7GlobeNote', 'm7GlobeDemo', 'm7GlobePanelTitle', 'm7GlobePick', 'm7GlobeTopGames',
+        'm7GlobeCityPlayers', 'm7GlobeTopCities', 'm7GlobePeopleUnit', 'm7GlobeThreshold', 'm7GlobeHint', 'm7GlobeSummary',
+      ]) {
         assert.ok(copy[key] && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
       }
       assert.match(copy.m7GlobeNote, /演示数据|Demo data/, `${locale} permanent globe note lost its demo label`);
+      assert.match(copy.m7GlobeSummary, /\{cities\}/, `${locale} globe summary lost {cities}`);
+    }
+    const zhCopy = getTheme('cyber-neon', 'zh').copy;
+    const enCopy = getTheme('cyber-neon', 'en').copy;
+    assert.equal(zhCopy.m7GlobePick, '点地球上的城市，看占比与 Top 3 游戏');
+    assert.equal(zhCopy.m7GlobeHint, '拖动旋转 · 点城市看演示数据');
+    assert.equal(enCopy.m7GlobePick, 'Click a city on the globe for its share and top 3 games');
+    assert.equal(enCopy.m7GlobeHint, 'Drag to spin · click a city for demo data');
+    assert.ok(zhCopy.m7GlobeThreshold.includes('城市级样本门槛高于全站级，未达标的城市不展示'), 'zh threshold note drifted');
+    assert.ok(zhCopy.m7GlobeSummary.includes('座城市'), 'zh summary is not city-based');
+    // No Chinese “地区” wording survives anywhere in src.
+    for (const file of walk('src')) {
+      if (!/\.(ts|tsx|js)$/.test(file)) continue;
+      assert.ok(!read(file).includes('地区'), `${file} still contains 地区 wording`);
     }
     // Lazy mount, reduced motion, rAF pause, DPR cap, 2D fallback, moss shader.
     assert.ok(globe.includes('IntersectionObserver') && globe.includes('rootMargin'), 'globe lost its IntersectionObserver lazy mount');
@@ -1061,6 +1081,78 @@ async function main() {
       const posix = file.split(path.sep).join('/');
       if (!posix.startsWith('src/components/home/') && !posix.endsWith('HomeView.tsx')) {
         assert.ok(!read(file).includes('HOME_DEMO_'), `${file} pulls M7 home demo data outside the portal`);
+      }
+    }
+  });
+
+  check('M7 city demo data: 12 real cities, shares sum 100, top 8 overview and threshold filter', () => {
+    const expectedSeeds = [
+      ['shanghai', 31.23, 121.47], ['beijing', 39.9, 116.4], ['chengdu', 30.57, 104.07],
+      ['tokyo', 35.68, 139.69], ['seoul', 37.57, 126.98], ['singapore', 1.35, 103.82],
+      ['los-angeles', 34.05, -118.24], ['new-york', 40.71, -74.01], ['london', 51.51, -0.13],
+      ['paris', 48.86, 2.35], ['berlin', 52.52, 13.4], ['sao-paulo', -23.55, -46.63],
+    ];
+    assert.equal(CITY_SEEDS.length, 12, 'must define exactly 12 cities');
+    expectedSeeds.forEach(([id, lat, lon], index) => {
+      const seed = CITY_SEEDS[index];
+      assert.equal(seed.id, id);
+      assert.equal(seed.lat, lat);
+      assert.equal(seed.lon, lon);
+      assert.ok(seed.nameZh.trim() && seed.nameEn.trim(), `${id} missing name`);
+    });
+    const demo = read('src/components/home/homeDemoData.ts');
+    assert.match(demo, /export const HOME_CITY_MIN_PLAYERS = 30/, 'HOME_CITY_MIN_PLAYERS placeholder missing');
+    assert.ok(demo.includes('HOME_CITY_TOTAL_PLAYERS = HOME_WALL_GAMES.length * 12'), 'city player base is not derived from the 128 pool');
+    assert.ok(demo.includes('deriveCityDemoStats('), 'city stats are not derived from the 128 pool');
+    const seg = demo.slice(demo.indexOf('export const HOME_CORE_GAMES'), demo.indexOf('export const HOME_WALL_GAMES'));
+    const games = [...seg.matchAll(/^\s*\{ appId: (\d+), nameZh: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'), nameEn: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'), hours: (\d+)/gm)].map((m) => ({
+      appId: Number(m[1]), nameZh: m[2] ?? m[3], nameEn: m[4] ?? m[5], hours: Number(m[6]),
+    }));
+    assert.equal(games.length, 128, 'pool parser did not see 128 games');
+    const totalPlayers = games.length * 12;
+    const minPlayers = 30;
+    const cities = deriveCityDemoStats(games, totalPlayers, minPlayers);
+    assert.equal(cities.length, 12);
+    const shareSum = cities.reduce((sum, city) => sum + city.share, 0);
+    assert.equal(shareSum, 100, `city shares must sum to 100, got ${shareSum}`);
+    assert.ok(cities.every((city) => city.share > 0 && city.players > 0), 'city share/players must be positive');
+    assert.ok(cities.every((city) => city.players >= minPlayers && city.qualified), 'all 12 demo cities should meet the 30-player threshold');
+    // Top 3 games per city come from the pool's top-8 by hours, sorted by hours, shares sum 100.
+    const top8Pool = [...games].filter((g) => g.hours > 0).sort((a, b) => b.hours - a.hours || a.appId - b.appId).slice(0, 8);
+    const top8Ids = new Set(top8Pool.map((g) => g.appId));
+    const hoursById = new Map(games.map((g) => [g.appId, g.hours]));
+    for (const city of cities) {
+      assert.equal(city.games.length, 3, `${city.id} top games must be 3`);
+      assert.equal(city.games.reduce((sum, g) => sum + g.share, 0), 100, `${city.id} game shares must sum to 100`);
+      let prev = Infinity;
+      for (const game of city.games) {
+        assert.ok(top8Ids.has(game.appId), `${city.id} top game ${game.appId} is outside the pool top 8`);
+        assert.ok(game.nameZh.trim() && game.nameEn.trim(), `${city.id} game missing name`);
+        const h = hoursById.get(game.appId);
+        assert.ok(h <= prev, `${city.id} games not sorted by pool hours`);
+        prev = h;
+      }
+    }
+    // Default overview Top 8 sorted by share; threshold filter hides under-threshold cities (never shows 0).
+    const top8 = [...cities].sort((a, b) => b.share - a.share || a.id.localeCompare(b.id)).slice(0, 8);
+    assert.equal(top8.length, 8);
+    for (let i = 1; i < top8.length; i += 1) assert.ok(top8[i - 1].share >= top8[i].share, 'Top 8 not sorted by share');
+    assert.ok(top8[0].players >= minPlayers);
+    const synthetic = [
+      { id: 'qualified', share: 10, players: 30, qualified: true },
+      { id: 'under', share: 1, players: 29, qualified: false },
+      { id: 'zero', share: 0, players: 0, qualified: false },
+    ];
+    const filtered = filterQualifiedCities(synthetic, minPlayers);
+    assert.deepEqual(filtered.map((c) => c.id), ['qualified'], 'threshold filter must drop under-threshold and zero-player cities');
+    assert.equal(filterQualifiedCities(cities, minPlayers).length, 12, 'all 12 current cities should pass threshold 30');
+    assert.ok(read('src/components/HomeView.tsx').includes('filterQualifiedCities(HOME_CITY_STATS, HOME_CITY_MIN_PLAYERS)'), 'HomeView does not apply the city threshold filter');
+    // Demo city data stays portal-only.
+    for (const file of walk('src')) {
+      const posix = file.split(path.sep).join('/');
+      if (!posix.startsWith('src/components/home/') && !posix.endsWith('HomeView.tsx')) {
+        const text = read(file);
+        assert.ok(!text.includes('HOME_CITY_STATS') && !text.includes('cityDemoData'), `${file} pulls city demo data outside the portal`);
       }
     }
   });
