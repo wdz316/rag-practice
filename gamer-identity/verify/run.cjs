@@ -1129,24 +1129,36 @@ async function main() {
     assert.equal(cities.length, 12);
     const shareSum = cities.reduce((sum, city) => sum + city.share, 0);
     assert.equal(shareSum, 100, `city shares must sum to 100, got ${shareSum}`);
+    const shareKinds = new Set(cities.map((city) => city.share));
+    assert.ok(shareKinds.size >= 6, `city shares need spread (distinct values: ${shareKinds.size}, need >= 6)`);
     assert.ok(cities.every((city) => city.share > 0 && city.players > 0), 'city share/players must be positive');
     assert.ok(cities.every((city) => city.players >= minPlayers && city.qualified), 'all 12 demo cities should meet the 30-player threshold');
-    // Top 3 games per city come from the pool's top-8 by hours, sorted by hours, shares sum 100.
+    // Deterministic: same pool + params -> identical stats (refresh/SSR/CSR consistent).
+    assert.deepEqual(deriveCityDemoStats(games, totalPlayers, minPlayers), cities, 'city derivation is not deterministic');
+    // Every city has its own Top 3 combination (pairwise distinct), no repeats inside
+    // a city, shares descending and summing to 100, all from the pool top 8 by hours.
     const top8Pool = [...games].filter((g) => g.hours > 0).sort((a, b) => b.hours - a.hours || a.appId - b.appId).slice(0, 8);
     const top8Ids = new Set(top8Pool.map((g) => g.appId));
     const hoursById = new Map(games.map((g) => [g.appId, g.hours]));
+    const combos = [];
     for (const city of cities) {
       assert.equal(city.games.length, 3, `${city.id} top games must be 3`);
+      assert.equal(new Set(city.games.map((g) => g.appId)).size, 3, `${city.id} repeats a game inside Top 3`);
       assert.equal(city.games.reduce((sum, g) => sum + g.share, 0), 100, `${city.id} game shares must sum to 100`);
-      let prev = Infinity;
+      let prevShare = Infinity;
+      let prevHours = Infinity;
       for (const game of city.games) {
         assert.ok(top8Ids.has(game.appId), `${city.id} top game ${game.appId} is outside the pool top 8`);
         assert.ok(game.nameZh.trim() && game.nameEn.trim(), `${city.id} game missing name`);
         const h = hoursById.get(game.appId);
-        assert.ok(h <= prev, `${city.id} games not sorted by pool hours`);
-        prev = h;
+        assert.ok(h <= prevHours, `${city.id} games not sorted by pool hours`);
+        assert.ok(game.share <= prevShare, `${city.id} game shares not descending (${city.games.map((g) => g.share).join(',')})`);
+        prevHours = h;
+        prevShare = game.share;
       }
+      combos.push(city.games.map((g) => g.appId).sort((a, b) => a - b).join('-'));
     }
+    assert.equal(new Set(combos).size, 12, `city Top 3 combos must be pairwise distinct (unique ${new Set(combos).size}/12)`);
     // Default overview Top 8 sorted by share; threshold filter hides under-threshold cities (never shows 0).
     const top8 = [...cities].sort((a, b) => b.share - a.share || a.id.localeCompare(b.id)).slice(0, 8);
     assert.equal(top8.length, 8);
