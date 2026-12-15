@@ -82,6 +82,7 @@ async function main() {
   const { fill, formatDate, formatDateCompact, formatNumber } = await import('../src/domain/format.js');
   const { parseSteamInput } = await import('../scripts/lib/steam-input.mjs');
   const { buildShareStats } = await import('../src/domain/share.js');
+  const { buildWallTileMap } = await import('../src/components/home/wallTileMap.js');
 
   const flagship = buildSignature(MOCK_PLAYERS.flagship);
   const sparse = buildSignature(MOCK_PLAYERS.sparse);
@@ -911,6 +912,103 @@ async function main() {
     assert.ok((home.match(/gi-m7-card-demo/g) ?? []).length >= 1, 'M7 example cards lost their demo tag hook');
     assert.ok(home.includes('HOME_AGGREGATE_PLAYERS') && home.includes('HOME_AGGREGATE_MIN_PLAYERS'), 'aggregate gate is not wired in HomeView');
   });
+  check('M7 cover pool has ~128 real games, long-tail hours add up and three totals stay in sync', () => {
+    const demo = read('src/components/home/homeDemoData.ts');
+    const coreStart = demo.indexOf('export const HOME_CORE_GAMES');
+    const supStart = demo.indexOf('export const HOME_WALL_SUPPLEMENT');
+    const wallStart = demo.indexOf('export const HOME_WALL_GAMES');
+    assert.ok(coreStart > 0 && supStart > coreStart && wallStart > supStart, 'cover pool arrays are missing');
+    const parseEntries = (text) => [...text.matchAll(/^\s*\{ appId: (\d+), nameZh: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'), nameEn: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'), hours: (\d+), achievements: (\d+), achievementsTotal: (\d+), from: '([^']*)', to: '([^']*)', artType: '([^']*)' \},?$/gm)].map((m) => ({
+      appId: Number(m[1]), nameZh: m[2] ?? m[3], nameEn: m[4] ?? m[5], hours: Number(m[6]),
+      achievements: Number(m[7]), achievementsTotal: Number(m[8]), from: m[9], to: m[10], artType: m[11],
+    }));
+    const core = parseEntries(demo.slice(coreStart, supStart));
+    const sup = parseEntries(demo.slice(supStart, wallStart));
+    assert.equal(core.length, 17, 'main 17 games drifted');
+    assert.equal(sup.length, 111, 'supplement should hold 111 long-tail titles');
+    const pool = [...core, ...sup];
+    assert.ok(pool.length >= 100, `cover pool too small: ${pool.length}`);
+    assert.equal(pool.length, 128, 'cover pool should match the 128-title copy');
+    assert.equal(new Set(pool.map((g) => g.appId)).size, pool.length, 'duplicate appIds in cover pool');
+    for (const g of pool) {
+      assert.ok(g.nameZh.trim() && g.nameEn.trim(), `game ${g.appId} is missing a real name`);
+      assert.ok(['capsule_616x353', 'header'].includes(g.artType), `game ${g.appId} has bad cover type`);
+    }
+    // The 17 main hours/order and Top5 are locked.
+    const expectedCore = {
+      292030: 174, 413150: 196, 367520: 71, 105600: 96, 646570: 128, 814380: 88, 501300: 6,
+      632470: 62, 1091500: 133, 1145360: 58, 588650: 61, 1426210: 22, 1245620: 612,
+      1086940: 241, 2358720: 388, 1030300: 34, 2622380: 22,
+    };
+    for (const g of core) assert.equal(g.hours, expectedCore[g.appId], `core game ${g.appId} hours changed`);
+    const top5 = [...pool].sort((a, b) => b.hours - a.hours || a.appId - b.appId).slice(0, 5).map((g) => [g.appId, g.hours]);
+    assert.deepEqual(top5, [[1245620, 612], [2358720, 388], [1086940, 241], [413150, 196], [292030, 174]], 'Top5 changed');
+    // Long-tail shape: 37 unplayed (not counted), most played 1–30h, few 31–80h, none above 80.
+    const zero = pool.filter((g) => g.hours === 0);
+    assert.equal(zero.length, 37, 'unplayed count must stay 37');
+    assert.ok(zero.every((g) => sup.some((s) => s.appId === g.appId)), 'unplayed games must come from the supplement');
+    const playedSup = sup.filter((g) => g.hours > 0);
+    assert.equal(playedSup.length, 74, 'played supplement count drifted');
+    const shortTail = playedSup.filter((g) => g.hours >= 1 && g.hours <= 30).length;
+    const midTail = playedSup.filter((g) => g.hours > 30 && g.hours <= 80).length;
+    assert.ok(shortTail > playedSup.length / 2, 'most long-tail games should be 1–30h');
+    assert.ok(midTail > 0 && midTail <= 15, 'only a few long-tail games should be 31–80h');
+    assert.ok(Math.max(...sup.map((g) => g.hours)) <= 80, 'supplement hours must stay <= 80');
+    // Total is derived, not hardcoded, and flows to card + globe + frame plaque.
+    const totalHours = pool.reduce((sum, g) => sum + g.hours, 0);
+    assert.ok(totalHours > 2486, 'total hours should grow after adding the long tail');
+    assert.ok(demo.includes('export const HOME_DEMO_TOTAL_HOURS = HOME_WALL_GAMES.reduce((sum, game) => sum + game.hours, 0)'), 'total hours is no longer derived from the 128 pool');
+    assert.ok(demo.includes('export const HOME_DEMO_NEVER_PLAYED = HOME_WALL_GAMES.filter((game) => game.hours === 0).length'), 'unplayed count is no longer derived');
+    assert.ok(demo.includes('export const HOME_DEMO_LIBRARY_GAMES = HOME_WALL_GAMES.length'), 'library count is no longer derived');
+    assert.ok(demo.includes('Math.round((game.hours / HOME_DEMO_TOTAL_HOURS) * 100)'), 'frame plaque percentage is not based on the same total');
+    const homeView = read('src/components/HomeView.tsx');
+    assert.ok(homeView.includes('totalHours={HOME_DEMO_TOTAL_HOURS}'), 'globe demo total is not the shared total');
+    assert.ok(homeView.includes('formatNumber(HOME_DEMO_TOTAL_HOURS, tag)'), 'TOTAL HOURS card is not the shared total');
+    assert.ok(homeView.includes('formatNumber(HOME_DEMO_NEVER_PLAYED, tag)'), 'NEVER PLAYED card lost its derived count');
+    assert.ok(homeView.includes('HOME_WALL_GAMES'), 'portal is not reading the 128 cover pool');
+    assert.ok(read('src/components/home/HomeGlobe.tsx').includes('{formatNum(totalHours)}'), 'globe panel no longer renders the shared total');
+    // Portal-only guarantee: pool data must not enter archive pages/data path.
+    for (const file of walk('src')) {
+      const posix = file.split('/').join('/');
+      if (!posix.startsWith('src/components/home/') && !posix.endsWith('HomeView.tsx')) {
+        assert.ok(!read(file).includes('HOME_WALL_GAMES'), `${file} pulls the M7 cover pool outside the portal`);
+      }
+    }
+  });
+  check('M7 cover wall maps unique covers across every visible viewport', () => {
+    const poolSize = 128;
+    for (let emptyCol = 0; emptyCol < 10; emptyCol += 1) {
+      // Desktop / 2K: 12×10-1=119 tiles, all covers unique.
+      const desk = buildWallTileMap(12, 10, 6, emptyCol, poolSize);
+      assert.equal(desk.size, 119);
+      assert.equal(new Set(desk.values()).size, 119, `desktop has duplicate covers (emptyCol=${emptyCol})`);
+      // Mobile: 16×10-1=159 tiles > 128 pool; the initial viewport across all
+      // phone widths ≤760 (rows 2–14, cols 0–7) must still be unique, and no row may repeat.
+      const mob = buildWallTileMap(16, 10, 6, emptyCol, poolSize);
+      assert.equal(mob.size, 159);
+      const visible = [];
+      for (let r = 2; r <= 14; r += 1) {
+        for (let c = 0; c <= 7; c += 1) {
+          if (r === 6 && c === emptyCol) continue;
+          visible.push(mob.get(`${r}-${c}`));
+        }
+      }
+      assert.equal(new Set(visible).size, visible.length, `mobile visible viewport has duplicate covers (emptyCol=${emptyCol})`);
+      for (let r = 0; r < 16; r += 1) {
+        const row = [];
+        for (let c = 0; c < 10; c += 1) {
+          if (r === 6 && c === emptyCol) continue;
+          row.push(mob.get(`${r}-${c}`));
+        }
+        assert.equal(new Set(row).size, row.length, `row ${r} repeats a cover (emptyCol=${emptyCol})`);
+      }
+    }
+    const wall = read('src/components/home/CoverWall.tsx');
+    assert.ok(wall.includes("from './wallTileMap'") && wall.includes('HOME_WALL_GAMES'), 'cover wall is not using the 128-pool tile map');
+    assert.ok(!/% HOME_DEMO_GAMES\.length/.test(wall), 'old modulo-17 cover mapping came back');
+    assert.ok(wall.includes('const gi = wallTileMap.get(key) ?? 0'), 'wall tiles are not mapped through the unique cover map');
+  });
+
   check('M7 second screen has the moss globe, 5 hotspot buttons, permanent demo note and still one CTA', () => {
     const home = read('src/components/HomeView.tsx');
     const globe = read('src/components/home/HomeGlobe.tsx');
