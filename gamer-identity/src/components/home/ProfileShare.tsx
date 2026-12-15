@@ -40,14 +40,13 @@ type CopyStatus = 'copied' | 'failed' | null;
 /**
  * 首屏底部「分享这份档案」入口与弹层：
  * - 左：竖版分享卡预览（头像、昵称、三项数字、Top3 封面小图、域名 + 昵称）；
- * - 右：复制档案链接真实调用 navigator.clipboard，成功显示「已复制」；
+ * - 右：复制网站链接真实调用 navigator.clipboard 写入站点根地址，成功显示「已复制」；
  *   微信/朋友圈、微博上线前明确标注「即将开放」并 aria-disabled，不做假按钮；
  * - 弹层支持 Esc、遮罩点击关闭、Tab 焦点锁定，关闭后焦点回到触发按钮。
  */
 export function ProfileShare({
   labels,
   locale,
-  sharePath,
   totalHours,
   gameCount,
   achievements,
@@ -55,7 +54,6 @@ export function ProfileShare({
 }: {
   labels: ProfileShareLabels;
   locale: 'en' | 'zh';
-  sharePath: string;
   totalHours: number;
   gameCount: number;
   achievements: number;
@@ -72,9 +70,10 @@ export function ProfileShare({
   const noteId = useId();
 
   const resolveShareUrl = useCallback(() => {
-    if (typeof window === 'undefined') return sharePath;
-    return new URL(sharePath, window.location.origin).toString();
-  }, [sharePath]);
+    if (typeof window === 'undefined') return '';
+    // 文案是「复制网站链接」：实际复制站点根地址（origin），不是首页路径。
+    return window.location.origin;
+  }, []);
 
   const openDialog = useCallback(() => {
     const url = resolveShareUrl();

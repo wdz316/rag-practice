@@ -1049,7 +1049,7 @@ async function main() {
       for (const key of [
         'm7ProfileDemoNote', 'm7ProfileKicker', 'm7ProfileTitleA', 'm7ProfileTitleHi', 'm7ProfileName',
         'm7ProfileSignature', 'm7ProfileStatHours', 'm7ProfileStatGames', 'm7ProfileStatAchievements',
-        'm7ProfileFavLabel', 'm7ProfileHoursShort', 'm7ProfileTimelineLabel',
+        'm7ProfileFavLabel', 'm7ProfileHoursShort', 'm7ProfileTimelineLabel', 'm7ProfileSwipeHint',
         'm7ProfileShareOpen', 'm7ProfileShareDialogTitle', 'm7ProfileShareDialogNote', 'm7ProfileShareClose',
         'm7ProfileSharePreviewLabel', 'm7ProfileShareCopyLink', 'm7ProfileShareCopy', 'm7ProfileShareCopied',
         'm7ProfileShareCopyFailed', 'm7ProfileShareWechat', 'm7ProfileShareWeibo', 'm7ProfileShareSoon',
@@ -1261,17 +1261,37 @@ async function main() {
     const share = read('src/components/home/ProfileShare.tsx');
     assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[^}]*height: 100vh;[^}]*overflow: hidden/s, 'first screen must stay a 100vh clipped stage');
     assert.match(aurora, /\.gi-m7-pf-inner \{[^}]*padding: 86px var\(--m7-gutter\) 84px/s, 'profile content lost the unified centered grid');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]{0,700}\.gi-m7-profile \.gi-m7-pf-inner \{[\s\S]{0,180}max\(56px, calc\(\(100% - 1440px\) \/ 2\)\)/s, '2K profile grid must stay centered with a 1440px max width');
-    assert.match(aurora, /\.gi-m7-pf-avatar \{[^}]*width: 108px;[^}]*height: 108px/s, 'avatar must stay 104–120px on desktop');
+    // ≥1800: 版心 = min(1800px, 100vw - 200px)，用左右 padding max(100px, (100% - 1800px)/2) 实现。
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-profile \.gi-m7-top,\s*\.gi-m7-profile \.gi-m7-pf-inner \{[\s\S]{0,220}padding-left: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);[\s\S]{0,160}padding-right: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\)/s, '2K profile grid must use the min(1800px, 100vw - 200px) centered width');
+    assert.match(aurora, /\.gi-m7-pf-avatar \{[^}]*width: 120px;[^}]*height: 120px/s, 'desktop avatar must stay 104–120px (120px baseline)');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-pf-avatar \{\s*width: 150px;\s*height: 150px;\s*\}/s, '2K avatar must scale from 120 to 150px');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-pf-name \{\s*font-size: 38px/s, '2K nickname must scale from 30 to 38px');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-pf-stat strong \{\s*font-size: clamp\(48px, 2\.2vw, 56px\)/s, '2K stat numbers must scale into 48–56px');
     assert.match(aurora, /\.gi-m7-pf-cards \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/s, 'desktop favorite games must be a 5-card row');
-    assert.match(aurora, /\.gi-m7-pf-card \{[^}]*height: clamp\(190px, 23\.5vh, 250px\)/s, 'desktop favorite cards lost their one-screen height');
+    assert.match(aurora, /\.gi-m7-pf-card \{[^}]*aspect-ratio: 616 \/ 505/s, 'favorite cards must use the 1.22 ratio (height ≈ width × 0.82)');
+    assert.match(aurora, /\.gi-m7-pf-card\[data-app="2358720"\] img \{\s*object-position: 30% 50%/s, 'Wukong card crop position missing');
+    assert.match(aurora, /\.gi-m7-pf-card\[data-app="1086940"\] img \{\s*object-position: 100% 50%/s, 'BG3 card crop position missing');
+    assert.match(aurora, /\.gi-m7-pf-card\[data-app="413150"\] img \{\s*object-position: 30% 50%/s, 'Stardew card crop position missing');
     assert.match(aurora, /\.gi-m7-pf-actions \{[^}]*justify-content: space-between/s, 'bottom action row lost CTA-left/share-right split');
+    // Issue 1 bleed: 100vw banner + 100vw timeline axis + page-level edge glow.
+    assert.match(aurora, /\.gi-m7-pf-banner \{[^}]*width: 100vw/s, 'header band must bleed to 100vw');
+    assert.match(aurora, /\.gi-m7-pf-tl::before \{[^}]*left: calc\(50% - 50vw\);[^}]*width: 100vw/s, 'timeline axis must bleed to 100vw');
+    assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[\s\S]{0,700}radial-gradient\(920px 1050px at 0% 50%[\s\S]{0,240}radial-gradient\(920px 1050px at 100% 50%[\s\S]{0,260}radial-gradient\(1500px 1000px at 50% 42%/s, 'page-level edge glow missing on the profile stage');
+    // Issue 3 mobile: taller cards + right-edge fade + swipe hint.
+    assert.match(aurora, /\.gi-m7-pf-cards-fade \{[\s\S]{0,420}linear-gradient\(90deg, transparent/s, 'mobile card scroller lost its right-edge fade');
+    assert.match(aurora, /\.gi-m7-pf-swipe \{\s*display: block;/s, 'mobile swipe hint is not shown');
+    assert.ok(home.includes('copy.m7ProfileSwipeHint') && home.includes('gi-m7-pf-cards-fade'), 'swipe hint/fade not wired in HomeView');
+    const zhCopy = getTheme('cyber-neon', 'zh').copy;
+    const enCopy = getTheme('cyber-neon', 'en').copy;
+    assert.equal(zhCopy.m7ProfileSwipeHint, '左右滑动看更多');
+    assert.ok(enCopy.m7ProfileSwipeHint.length > 0);
     assert.match(aurora, /\.gi-m7-share-overlay \{[^}]*position: fixed;[^}]*inset: 0/s, 'share overlay is not fixed full viewport');
     assert.match(aurora, /\.gi-m7-share-body \{[^}]*grid-template-columns: minmax\(250px, 320px\) minmax\(0, 1fr\)/s, 'desktop share modal must be preview-left, channels-right');
     // Mobile: vertical stack, 3-column small stats, horizontal-scroll favorites, compact timeline, stacked CTA/share, fullscreen modal.
     assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-stats \{[^}]*width: 100%;[\s\S]*?\.gi-m7-pf-stat strong \{\s*font-size: 22px/s, 'mobile stats must become a compact 3-column row');
     assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-cards \{[^}]*display: flex;[\s\S]{0,220}overflow-x: auto/s, 'mobile favorite games must become a horizontal scroller');
-    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-tl \{\s*height: 25px/s, 'mobile timeline must compress');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-card \{\s*flex: 0 0 216px;\s*width: 216px;\s*height: 177px;/s, 'mobile favorite cards must be enlarged to 216×177');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-tl \{\s*height: 27px/s, 'mobile timeline must compress');
     assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-actions \{[^}]*flex-direction: column/s, 'mobile CTA and share row must stack vertically');
     assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-share-dialog \{[^}]*width: 100%;[^}]*height: 100%/s, 'mobile share modal must be fullscreen');
     assert.match(aurora, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.gi-m7-globe-dot-core \{\s*animation: none !important/s, 'reduced motion must keep the city pulse disabled');
@@ -1279,6 +1299,14 @@ async function main() {
     assert.ok(home.includes('gi-m7-pf-demo') && home.includes('copy.m7ProfileDemoNote'), 'permanent demo note is not inside the first-screen header');
     assert.ok(share.includes("navigator.clipboard?.writeText") && share.includes("Escape") && share.includes("Tab"), 'share interactions guard drifted');
     assert.ok(!share.includes('window.open(') && !share.includes('posted to'), 'share UI fakes an external share');
+    // Issue 4: button says Copy site link and actually copies the site origin (not the /zh homepage path).
+    assert.equal(zhCopy.m7ProfileShareCopyLink, '复制网站链接');
+    assert.equal(zhCopy.m7ProfileShareCopy, '复制网站链接');
+    assert.equal(enCopy.m7ProfileShareCopyLink, 'Copy site link');
+    assert.equal(enCopy.m7ProfileShareCopy, 'Copy site link');
+    assert.ok(zhCopy.m7ProfileShareCopyLink.includes('网站') && !zhCopy.m7ProfileShareCopyLink.includes('档案'), 'zh copy wording must match site link');
+    assert.ok(share.includes('window.location.origin') && !share.includes('sharePath'), 'share copy must write the site origin, not a homepage path');
+    assert.ok(!share.includes('复制档案链接') && !share.includes('Copy profile link'), 'old archive-link wording remains');
   });
 
   console.log('\n[7] Share cards and link previews');

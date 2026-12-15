@@ -172,26 +172,30 @@ export async function HomeView({
             <h2 className="gi-m7-pf-sec" id="gi-m7-pf-fav-title">
               {copy.m7ProfileFavLabel}
             </h2>
-            <ul className="gi-m7-pf-cards">
-              {favoriteGames.map((game) => (
-                <li className="gi-m7-pf-card" key={game.appId}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={game.coverUrl}
-                    alt={fill(copy.coverAlt, { name: game.name })}
-                    width={616}
-                    height={353}
-                    loading="eager"
-                    draggable={false}
-                  />
-                  <span className="gi-m7-pf-card-hrs">
-                    {fill(copy.m7ProfileHoursShort, { hours: formatNumber(game.hours, tag) })}
-                  </span>
-                  <span className="gi-m7-pf-card-shade" aria-hidden="true" />
-                  <span className="gi-m7-pf-card-name">{game.name}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="gi-m7-pf-cards-wrap">
+              <ul className="gi-m7-pf-cards">
+                {favoriteGames.map((game) => (
+                  <li className="gi-m7-pf-card" key={game.appId} data-app={game.appId}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={game.coverUrl}
+                      alt={fill(copy.coverAlt, { name: game.name })}
+                      width={616}
+                      height={353}
+                      loading="eager"
+                      draggable={false}
+                    />
+                    <span className="gi-m7-pf-card-hrs">
+                      {fill(copy.m7ProfileHoursShort, { hours: formatNumber(game.hours, tag) })}
+                    </span>
+                    <span className="gi-m7-pf-card-shade" aria-hidden="true" />
+                    <span className="gi-m7-pf-card-name">{game.name}</span>
+                  </li>
+                ))}
+              </ul>
+              <span className="gi-m7-pf-cards-fade" aria-hidden="true" />
+              <span className="gi-m7-pf-swipe">{copy.m7ProfileSwipeHint}</span>
+            </div>
           </section>
 
           <section className="gi-m7-pf-timeline" aria-labelledby="gi-m7-pf-timeline-title">
@@ -222,7 +226,6 @@ export async function HomeView({
             </div>
             <ProfileShare
               locale={locale}
-              sharePath={homePath(locale, playerParam)}
               totalHours={HOME_DEMO_TOTAL_HOURS}
               gameCount={HOME_DEMO_LIBRARY_GAMES}
               achievements={HOME_DEMO_ACHIEVEMENTS}

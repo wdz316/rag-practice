@@ -4010,19 +4010,25 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   height: 100vh;
   min-height: 720px;
   overflow: hidden;
-  background: var(--m7-bg);
+  background-color: var(--m7-bg);
+  /* 页面级极淡边缘光：2K 居中版心两侧的留白不再是纯 #060807 死黑。 */
+  background-image:
+    radial-gradient(920px 1050px at 0% 50%, rgba(var(--m7-acc-rgb), 0.14), transparent 72%),
+    radial-gradient(920px 1050px at 100% 50%, rgba(var(--m7-acc-rgb), 0.14), transparent 72%),
+    radial-gradient(1500px 1000px at 50% 42%, rgba(var(--m7-acc-rgb), 0.075), transparent 76%);
 }
 
 .gi-m7-pf-banner {
   position: absolute;
   top: 0;
   left: 0;
-  right: 0;
+  width: 100vw;
   height: 250px;
   pointer-events: none;
+  /* 横向出血到 100vw：两层大半径 radial + 线性底，2560 两侧不再截断成黑边。 */
   background:
-    radial-gradient(760px 360px at 20% 30%, rgba(var(--m7-acc-rgb), 0.3), transparent 66%),
-    radial-gradient(620px 320px at 76% 0%, rgba(var(--m7-acc-rgb), 0.16), transparent 70%),
+    radial-gradient(1400px 520px at 24% 30%, rgba(var(--m7-acc-rgb), 0.3), transparent 72%),
+    radial-gradient(1300px 500px at 78% 0%, rgba(var(--m7-acc-rgb), 0.18), transparent 74%),
     linear-gradient(160deg, #0c1c12, #08110b 72%);
 }
 
@@ -4082,8 +4088,8 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 .gi-m7-pf-avatar {
   position: relative;
   display: block;
-  width: 108px;
-  height: 108px;
+  width: 120px;
+  height: 120px;
   flex: none;
   border-radius: 50%;
   border: 2px solid var(--m7-acc);
@@ -4168,6 +4174,11 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   color: var(--m7-acc-dim);
 }
 
+.gi-m7-pf-cards-wrap {
+  position: relative;
+  min-width: 0;
+}
+
 .gi-m7-pf-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -4177,9 +4188,16 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   list-style: none;
 }
 
+.gi-m7-pf-swipe,
+.gi-m7-pf-cards-fade {
+  display: none;
+}
+
 .gi-m7-pf-card {
   position: relative;
-  height: clamp(190px, 23.5vh, 250px);
+  width: 100%;
+  aspect-ratio: 616 / 505; /* 高 ≈ 宽 × 0.82（比例约 1.22），不再把 616×353 大幅横裁 */
+  height: auto;
   overflow: hidden;
   border-radius: 11px;
   border: 1px solid rgba(var(--m7-acc-rgb), 0.2);
@@ -4192,6 +4210,24 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 50%;
+}
+
+/* 逐张校准横向裁切窗口，保证 616×353 封面在 1.22 卡内标题文字完整：
+   - 巫师 3 / 艾尔登法环：标题居中，50% 即可；
+   - 黑神话：悟空：标题偏左，向左多保留（object-position 30%）；
+   - 博德之门 3：标题在右侧，贴右保留（object-position 100%）；
+   - 星露谷物语：标题偏左上，向左保留（object-position 30%）。 */
+.gi-m7-pf-card[data-app="2358720"] img {
+  object-position: 30% 50%;
+}
+
+.gi-m7-pf-card[data-app="1086940"] img {
+  object-position: 100% 50%;
+}
+
+.gi-m7-pf-card[data-app="413150"] img {
+  object-position: 30% 50%;
 }
 
 .gi-m7-pf-card-hrs {
@@ -4256,11 +4292,11 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 .gi-m7-pf-tl::before {
   content: '';
   position: absolute;
-  left: 2%;
-  right: 2%;
+  left: calc(50% - 50vw);
   top: 6px;
+  width: 100vw;
   height: 1px;
-  background: rgba(var(--m7-acc-rgb), 0.22);
+  background: linear-gradient(90deg, transparent, rgba(var(--m7-acc-rgb), 0.22) 7%, rgba(var(--m7-acc-rgb), 0.22) 93%, transparent);
 }
 
 .gi-m7-pf-tl li {
@@ -5868,58 +5904,215 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 /* --------------------------------------------------------------- 响应式 */
 
-/* ≥1800（1920/2K）：内容居中到 1328 栅格，地球放大到 700–760 仍右缘出血，
-   标题列加宽到 620，演示面板紧贴标题列右侧（间隔 56 ≤ 80），
-   面板右缘到地球左缘的空洞在 2K 约 370px（<600）。 */
+/* ≥1800（1920/2K）：首屏版心宽 = min(1800px, 100vw - 200px)（用左右 padding
+   max(100px, (100% - 1800px)/2) 实现，2560 下即 1800 居中、两侧各 380 由
+   100vw 出血头图带 + 时间轴 + 页面边缘光填满）；档案元素同步放大。
+   第二屏地球仍放大到 700–760 右缘出血，标题列 620、面板紧贴标题列。 */
 @media (min-width: 1800px) {
   .gi-m7-profile .gi-m7-top,
   .gi-m7-profile .gi-m7-pf-inner {
-    padding-left: max(56px, calc((100% - 1440px) / 2));
-    padding-right: max(56px, calc((100% - 1440px) / 2));
+    padding-left: max(100px, calc((100% - 1800px) / 2));
+    padding-right: max(100px, calc((100% - 1800px) / 2));
+  }
+
+  .gi-m7-profile .gi-m7-top {
+    height: 100px;
+    gap: 40px;
+  }
+
+  .gi-m7-profile .gi-m7-brand-name {
+    font-size: 14px;
+  }
+
+  .gi-m7-profile .gi-m7-brand-name i {
+    font-size: 11px;
+  }
+
+  .gi-m7-profile .gi-m7-nav {
+    gap: 28px;
+    font-size: 14px;
+  }
+
+  .gi-m7-profile .gi-m7-tag {
+    padding: 5px 12px;
+    font-size: 10.5px;
+  }
+
+  .gi-m7-profile .gi-m7-lang {
+    gap: 16px;
+  }
+
+  .gi-m7-profile .gi-m7-lang a {
+    font-size: 12px;
   }
 
   .gi-m7-pf-inner {
     justify-content: space-between;
-    padding-top: 108px;
-    padding-bottom: 72px;
+    padding-top: 190px;
+    padding-bottom: 64px;
   }
 
   .gi-m7-pf-intro {
-    gap: 12px;
+    gap: 10px;
+  }
+
+  .gi-m7-pf-kicker {
+    font-size: 12px;
+    letter-spacing: 0.26em;
+  }
+
+  .gi-m7-pf-title {
+    font-size: 30px;
   }
 
   .gi-m7-pf-identity {
+    gap: 24px;
     margin-top: 0;
   }
 
   .gi-m7-pf-avatar {
-    width: 116px;
-    height: 116px;
+    width: 150px;
+    height: 150px;
   }
 
   .gi-m7-pf-name {
-    font-size: 33px;
+    font-size: 38px;
+  }
+
+  .gi-m7-pf-sign {
+    margin-top: 10px;
+    max-width: 720px;
+    font-size: 15px;
+  }
+
+  .gi-m7-pf-stats {
+    gap: 64px;
   }
 
   .gi-m7-pf-stat strong {
-    font-size: 40px;
+    font-size: clamp(48px, 2.2vw, 56px);
+  }
+
+  .gi-m7-pf-stat span {
+    margin-top: 10px;
+    font-size: 13px;
   }
 
   .gi-m7-pf-fav {
     margin-top: 0;
   }
 
+  .gi-m7-pf-sec {
+    margin-bottom: 14px;
+    font-size: 13px;
+    letter-spacing: 0.22em;
+  }
+
+  .gi-m7-pf-cards {
+    gap: 18px;
+  }
+
   .gi-m7-pf-card {
-    height: 300px;
+    height: auto;
+  }
+
+  .gi-m7-pf-card-hrs {
+    top: 12px;
+    right: 12px;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+
+  .gi-m7-pf-card-name {
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    font-size: 15px;
   }
 
   .gi-m7-pf-timeline {
     margin-top: 0;
   }
 
+  .gi-m7-pf-timeline .gi-m7-pf-sec {
+    margin-bottom: 16px;
+  }
+
+  .gi-m7-pf-tl {
+    height: 44px;
+  }
+
+  .gi-m7-pf-tl::before {
+    top: 9px;
+  }
+
+  .gi-m7-pf-tl i {
+    width: 12px;
+    height: 12px;
+    margin-top: 3px;
+  }
+
+  .gi-m7-pf-tl span {
+    margin-top: 14px;
+    font-size: 12px;
+  }
+
   .gi-m7-pf-actions {
+    gap: 24px;
     margin-top: 0;
     padding-top: 0;
+  }
+
+  .gi-m7-pf-actions-l {
+    position: relative;
+  }
+
+  .gi-m7-cta {
+    padding: 17px 32px;
+    font-size: 17px;
+  }
+
+  /* CTA 与分享行底边贴齐距底 64px；信任小字挂在 CTA 下方，不把主按钮顶高。 */
+  .gi-m7-trust {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 10px);
+    margin-top: 0;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .gi-m7-trust span {
+    padding: 0 12px;
+  }
+
+  .gi-m7-pf-share {
+    max-width: 920px;
+    gap: 12px 16px;
+  }
+
+  .gi-m7-pf-share-open {
+    font-size: 12.5px;
+  }
+
+  .gi-m7-pf-channel {
+    padding: 11px 17px;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .gi-m7-pf-channel i {
+    width: 18px;
+    height: 18px;
+  }
+
+  .gi-m7-pf-channel em {
+    font-size: 10px;
+  }
+
+  .gi-m7-pf-share-status {
+    bottom: -22px;
+    font-size: 11px;
   }
 
   .gi-m7-s2 {
@@ -6135,19 +6328,19 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-pf-avatar {
-    width: 64px;
-    height: 64px;
+    width: 72px;
+    height: 72px;
     border-width: 1.5px;
   }
 
   .gi-m7-pf-name {
-    font-size: 21px;
+    font-size: 22px;
   }
 
   .gi-m7-pf-sign {
     margin-top: 4px;
-    max-width: 230px;
-    font-size: 10.5px;
+    max-width: 240px;
+    font-size: 11px;
   }
 
   .gi-m7-pf-stats {
@@ -6175,12 +6368,16 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-pf-fav {
-    margin-top: 12px;
+    margin-top: 16px;
   }
 
   .gi-m7-pf-sec {
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     font-size: 9px;
+  }
+
+  .gi-m7-pf-cards-wrap {
+    position: relative;
   }
 
   .gi-m7-pf-cards {
@@ -6198,10 +6395,34 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-pf-card {
-    flex: 0 0 196px;
-    height: 112px;
+    flex: 0 0 216px;
+    width: 216px;
+    height: 177px;
     border-radius: 9px;
     scroll-snap-align: start;
+  }
+
+  .gi-m7-pf-cards-fade {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 46px;
+    height: 177px;
+    z-index: 4;
+    pointer-events: none;
+    border-radius: 0 9px 9px 0;
+    background: linear-gradient(90deg, transparent, rgba(6, 8, 7, 0.9) 66%, var(--m7-bg));
+  }
+
+  .gi-m7-pf-swipe {
+    display: block;
+    margin-top: 6px;
+    text-align: right;
+    font-family: 'JetBrains Mono', 'Noto Sans SC', monospace;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    color: var(--m7-acc-dim);
   }
 
   .gi-m7-pf-card-hrs {
@@ -6219,11 +6440,11 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-pf-timeline {
-    margin-top: 12px;
+    margin-top: 16px;
   }
 
   .gi-m7-pf-tl {
-    height: 25px;
+    height: 27px;
   }
 
   .gi-m7-pf-tl::before {
