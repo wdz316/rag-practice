@@ -1,7 +1,8 @@
 import { buildSignature } from '@/domain/signature';
-import { formatNumber } from '@/domain/format';
+import { fill, formatNumber } from '@/domain/format';
 import { MOCK_PLAYERS } from '@/data/mock-player';
 import { renderCard } from '@/lib/card';
+import type { CardHonor } from '@/lib/card';
 import type { PageData } from '@/lib/page-data';
 import { getTheme } from '@/themes/registry';
 import type { Locale, Player, Signature, SignatureGame } from '@/types/player';
@@ -11,8 +12,10 @@ import {
   HOME_DEMO_LIBRARY_GAMES,
   HOME_DEMO_TOP_GAMES,
   HOME_DEMO_TOTAL_HOURS,
+  HOME_WALL_GAMES,
   homeDemoCoverUrl,
   homeDemoGameName,
+  homeDemoPercent,
 } from './homeDemoData';
 
 /**
@@ -20,9 +23,10 @@ import {
  * - 分享卡不是另画的 HTML 假卡，而是直接调用档案页 /api/card/wide 用的同一个
  *   renderCard()（src/lib/card.ts，1200×630）按首页同一套 demo 数据现场生成；
  * - 轨迹占比 / 全成就款数沿用档案页现有 flagship 签名派生（/player 已标
- *   「模拟数据」），首页由「演示数据」标注覆盖；卡面主标题不再使用 /player
- *   旗舰样本的称号，而是取首页 128 池时长第一名（封神单品）的游戏名 + 小时数
- *   两行派生；右侧 hero 用该游戏 header 图，两张小图保留池内第 2/3 名封面；
+ *   「模拟数据」），首页由「演示数据」标注覆盖；卡面主标题取池内时长第一名
+ *   （封神单品）的游戏名 + 小时数两行派生；头像旁的可炫耀称号 / 名次 / 占比
+ *   全部现算（按时长降序排序取下标、池长度、homeDemoPercent），昵称降级为
+ *   顶部小字；右侧 hero 用该游戏 header 图，两张小图保留池内第 2/3 名封面；
  *   总时长、游戏数、成就数、四个数字全部来自 homeDemoData，与右栏同源。
  */
 export interface HomeDemoProfileProof {
@@ -48,12 +52,23 @@ export function getHomeDemoProfileProof(locale: Locale): HomeDemoProfileProof {
   };
 }
 
-function buildHomeDemoCardData(locale: Locale): PageData {
+function buildHomeDemoCardData(locale: Locale): PageData & { cardHonor: CardHonor } {
   const baseTheme = getTheme('cyber-neon', locale);
   const topGame = HOME_DEMO_TOP_GAMES[0];
   const hoursLabel = locale === 'zh'
     ? `${formatNumber(topGame.hours, locale)} 小时`
     : `${formatNumber(topGame.hours, locale)} hours`;
+  // 名次不写死：池内按时长降序实际排序后找 topGame 的下标 + 1；总款数取池长度。
+  const rankedGames = [...HOME_WALL_GAMES].sort(
+    (a, b) => b.hours - a.hours || a.appId - b.appId,
+  );
+  const topRank = rankedGames.findIndex((game) => game.appId === topGame.appId) + 1;
+  const topSharePct = homeDemoPercent(topGame);
+  const honorDetail = fill(baseTheme.copy.cardHonorDetail, {
+    rank: formatNumber(topRank, locale),
+    total: formatNumber(HOME_DEMO_LIBRARY_GAMES, locale),
+    pct: formatNumber(topSharePct, locale),
+  });
   const cardTitleId = 'HOME_DEMO_TOP_GAME';
   const theme = {
     ...baseTheme,
@@ -114,6 +129,11 @@ function buildHomeDemoCardData(locale: Locale): PageData {
     isLive: false,
     importedOn: null,
     playerParam: 'home-demo',
+    cardHonor: {
+      nickname: theme.copy.m7ProfileName,
+      title: baseTheme.copy.cardHonorTitle,
+      detail: honorDetail,
+    },
   };
 }
 

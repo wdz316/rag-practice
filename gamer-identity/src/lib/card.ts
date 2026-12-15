@@ -405,13 +405,23 @@ function drawStats(
  * Draws one card. Returns null when there is no identity to show: an
  * insufficient profile must not produce a highlight card.
  */
+export interface CardHonor {
+  /** 小字昵称，拼在 GAMER IDENTITY 后保留「这是谁的卡」。 */
+  nickname: string;
+  /** 派生的大字称号，例如池内时长榜首。 */
+  title: string;
+  /** 派生的小字说明：名次 / 总款数 / 占你总时长百分比。 */
+  detail: string;
+}
+
 export async function renderCard(
-  data: PageData,
+  data: PageData & { cardHonor?: CardHonor },
   size: CardSize,
 ): Promise<Buffer | null> {
-  const { theme, player, signature, isLive, importedOn } = data;
+  const { theme, player, signature, isLive, importedOn, cardHonor } = data;
   const { identity, arcs, analysis, signatureGames, trophies } = signature;
   if (identity.kind === 'none' || arcs.length === 0) return null;
+  const honorWide = Boolean(cardHonor && size === 'wide');
 
   const { copy, titles, arcs: arcCopy } = theme;
   const locale = theme.locale;
@@ -567,6 +577,21 @@ export async function renderCard(
       { x: 712, y: 342, w: 206, h: 148 },
       { x: 932, y: 342, w: 206, h: 148 },
     ];
+    if (honorWide) {
+      // 首页真卡：昵称降级为顶部小字，头像旁改放派生称号（时长榜首）+ 名次说明，
+      // 主标题（封神单品 / 小时）继续保留两行。
+      brandY = 66;
+      brandSize = 19;
+      subY = 88;
+      avatar = { cx: 94, cy: 138, r: 30 };
+      titleFirst = 244;
+      titleMax = 62;
+      titleLead = 52;
+      statsY = 436;
+      statTileH = 64;
+      statValue = 26;
+      statLabel = 10;
+    }
   } else if (size === 'square') {
     textX = 64;
     textWidth = 952;
@@ -666,11 +691,15 @@ export async function renderCard(
   });
 
   // Header: brand left, import date right.
-  drawText(ctx, copy.brand.toUpperCase(), textX, brandY, {
+  const brandLine = honorWide && cardHonor
+    ? `${copy.brand.toUpperCase()} · ${cardHonor.nickname}`
+    : copy.brand.toUpperCase();
+  drawText(ctx, brandLine, textX, brandY, {
     size: brandSize,
     weight: 700,
     family: fonts.display,
     color: INK,
+    maxWidth: textWidth,
   });
   drawText(ctx, copy.brandSub.toUpperCase(), textX, subY, {
     size: size === 'story' ? 14 : 12,
@@ -690,13 +719,31 @@ export async function renderCard(
   }
 
   if (avatar) drawAvatar(ctx, avatarImage, initials, avatar.cx, avatar.cy, avatar.r, fonts.body);
-  drawText(ctx, player.personaName, nameX, nameY, {
-    size: nameSize,
-    weight: 700,
-    family: fonts.display,
-    color: INK,
-    maxWidth: textWidth - (nameX - textX),
-  });
+  if (honorWide && cardHonor) {
+    // 头像旁不再放大字昵称，改为派生称号 + 名次说明。
+    drawText(ctx, cardHonor.title, 144, 148, {
+      size: 42,
+      weight: 700,
+      family: fonts.display,
+      color: INK,
+      maxWidth: textWidth - (144 - textX),
+    });
+    drawText(ctx, cardHonor.detail, 144, 173, {
+      size: 14,
+      weight: 500,
+      family: fonts.body,
+      color: MOSS,
+      maxWidth: textWidth - (144 - textX),
+    });
+  } else {
+    drawText(ctx, player.personaName, nameX, nameY, {
+      size: nameSize,
+      weight: 700,
+      family: fonts.display,
+      color: INK,
+      maxWidth: textWidth - (nameX - textX),
+    });
+  }
 
   // Identity title: white-to-lavender gradient, split into words so it can be
   // set at poster scale instead of shrinking to fit one line.

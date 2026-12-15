@@ -359,6 +359,8 @@ export const cyberNeon = {
     m7DTrust: 'Steam read-only access · No password · 30 seconds · Delete anytime',
     m7DSpan: '{start} — {end} (data through {end}) · {games} games · {achievements} achievements · {perfect} perfect games',
     cardCompletionLabel: 'Achievement completion',
+    cardHonorTitle: 'MOST PLAYED',
+    cardHonorDetail: '#{rank} of {total} games · {pct}% of your total',
     homeGlobeHint: 'Drag to rotate · tap a city for data',
     homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble.',
     homeMetaTitle: 'GI — Gaming Identity',
