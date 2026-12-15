@@ -188,7 +188,6 @@ export async function HomeView({
           <HomeGlobe
             regions={globeRegions}
             totalHours={HOME_DEMO_TOTAL_HOURS}
-            totalTitles={HOME_DEMO_GAMES.length}
             labels={{
               note: copy.m7GlobeNote,
               demo: copy.m7GlobeDemo,
@@ -201,6 +200,9 @@ export async function HomeView({
               topGames: copy.m7GlobeTopGames,
               hint: copy.m7GlobeHint,
               pick: copy.m7GlobePick,
+              summary: copy.m7GlobeSummary
+                .replace('{regions}', String(globeRegions.length))
+                .replace('{titles}', formatNumber(HOME_DEMO_GAMES.length, tag)),
               hoursUnit: copy.m7StatHours,
               titlesUnit: copy.m7UnitTitles,
             }}

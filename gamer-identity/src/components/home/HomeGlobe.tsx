@@ -29,6 +29,7 @@ export interface HomeGlobeLabels {
   topGames: string;
   hint: string;
   pick: string;
+  summary: string;
   hoursUnit: string;
   titlesUnit: string;
 }
@@ -150,12 +151,10 @@ type GlobeMode = 'pending' | 'live' | 'fallback';
 export function HomeGlobe({
   regions,
   totalHours,
-  totalTitles,
   labels,
 }: {
   regions: GlobeRegion[];
   totalHours: number;
-  totalTitles: number;
   labels: HomeGlobeLabels;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -675,9 +674,7 @@ export function HomeGlobe({
               <span>{formatNum(totalHours)}</span>
               <small>h · {labels.totalHours}</small>
             </div>
-            <p className="gi-m7-heat-panel-sub">
-              {regions.length} · {formatNum(totalTitles)} {labels.titlesUnit}
-            </p>
+            <p className="gi-m7-heat-panel-sub">{labels.summary}</p>
             <ul className="gi-m7-heat-panel-regions">
               {regions.map((region) => (
                 <li key={region.id}>

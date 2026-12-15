@@ -314,6 +314,7 @@ export const cyberNeon = {
     m7GlobeTopGames: 'Top games in this region',
     m7GlobeHint: 'Drag to rotate · tap a region',
     m7GlobePick: 'Pick a region on the globe for its share and top 5 games.',
+    m7GlobeSummary: '{regions} regions · {titles} demo titles',
     homeGlobeHint: 'Drag to rotate · tap a region for data',
     homeEarthCredit: 'Earth at night: NASA Earth Observatory, Black Marble.',
     homeMetaTitle: 'GI — Gaming Identity',
