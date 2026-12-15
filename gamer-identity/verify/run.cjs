@@ -789,8 +789,8 @@ async function main() {
     // their CSS is retained below for the parked GlobalHeat, unreferenced.)
     assert.match(
       aurora,
-      /\.gi-m7-hero \{[^}]*bottom: 78px/,
-      'M7 hero lost its left-bottom anchor',
+      /\.gi-m7-hero \{[^}]*bottom: clamp\(78px, calc\(42\.78vh - 307px\), 340px\)/s,
+      'M7 hero lost its proportional bottom anchor (78px at 1440×900)',
     );
     assert.match(
       aurora,
