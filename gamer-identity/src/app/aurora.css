@@ -5860,10 +5860,16 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
   .gi-m7-d-copy {
     padding-top: 0;
+    justify-content: space-between;
+    min-height: min(856px, calc(100vh - 584px));
+  }
+
+  .gi-m7-d-copy > * {
+    margin-top: 0;
+    margin-bottom: 0;
   }
 
   .gi-m7-d-kicker {
-    margin-bottom: 28px;
     font-size: 13px;
   }
 
@@ -5872,27 +5878,22 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-sub {
-    margin-top: 24px;
     max-width: 680px;
     font-size: 19px;
   }
 
   .gi-m7-d-proof {
-    display: flex;
-    flex-direction: column;
-    margin-top: 34px;
-    gap: 20px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 0;
   }
 
   .gi-m7-d-proof li {
     gap: 8px;
-    padding: 26px 24px;
+    padding: 20px 16px;
     border-radius: 14px;
-    font-size: 15px;
-  }
-
-  .gi-m7-d-proof li + li {
-    margin-top: 0;
+    font-size: 14px;
   }
 
   .gi-m7-d-proof-label {
@@ -5900,16 +5901,16 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-proof-value {
-    font-size: 34px;
+    font-size: 30px;
   }
 
   .gi-m7-d-proof-desc {
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.55;
   }
 
   .gi-m7-d-copy .gi-m7-cta {
-    margin-top: 36px;
+    margin-top: 0;
   }
 
   .gi-m7-cta {
@@ -5918,7 +5919,6 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   }
 
   .gi-m7-d-trust {
-    margin-top: 20px;
     font-size: 13px;
   }
 

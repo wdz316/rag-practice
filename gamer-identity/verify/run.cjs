@@ -1350,8 +1350,9 @@ async function main() {
     assert.match(aurora, /\.gi-m7-d-grid \{[\s\S]{0,260}grid-template-columns: 760px minmax\(0, 1fr\);[\s\S]{0,160}align-content: center;[\s\S]{0,100}align-items: center;/s, 'base stage must use 760×399 card column and vertically centered row');
     assert.match(aurora, /\.gi-m7-d-copy \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*justify-content: center;/s, 'copy column must center vertically against the card centerline');
     assert.match(aurora, /\.gi-m7-d-proof \{[^}]*flex: none;[^}]*display: grid;[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s, '1440/390 proof must be three side-by-side auto-height blocks (no flex stretch)');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-proof \{\s*display: flex;\s*flex-direction: column;[\s\S]{0,160}gap: 20px;\s*\}/s, '2K proof blocks must stack vertically with auto height to fill the right column');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-proof li \{\s*gap: 8px;\s*padding: 26px 24px;/s, '2K proof blocks must auto-size by padding/content, not stretch');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-proof \{\s*display: grid;\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);\s*gap: 16px;[\s\S]{0,120}margin-top: 0;\s*\}/s, '2K proof blocks must return to three side-by-side auto-height columns');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-copy \{\s*padding-top: 0;\s*justify-content: space-between;\s*min-height: min\(856px, calc\(100vh - 584px\)\);\s*\}/s, '2K right column must keep ≤180px top/bottom gaps with distributed spacing');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-proof li \{\s*gap: 8px;\s*padding: 20px 16px;/s, '2K proof blocks must auto-size (~150px) by padding/content, not stretch');
     assert.match(aurora, /\.gi-m7-d-proof li \{[^}]*flex-direction: column;[^}]*border: 1px solid rgba\(var\(--m7-acc-rgb\), 0\.22\);[^}]*border-radius: 12px/s, 'proof block styling missing');
     assert.match(aurora, /\.gi-m7-d-stage \{[^}]*position: relative/s, 'card stage lost its glow positioning context');
     assert.match(aurora, /\.gi-m7-d-card \{[^}]*aspect-ratio: 1200 \/ 630;[^}]*transform: rotate\(-2deg\)/s, 'real card stage lost its 1200×630 ratio / -2° tilt');
