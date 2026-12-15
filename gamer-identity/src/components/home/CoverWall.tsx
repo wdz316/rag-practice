@@ -28,6 +28,8 @@ export interface CoverWallLabels {
 
 const ROWS = 12;
 const PER = 10;
+/** 鼠标悬停同一封面需停留 ≥250ms 且封面图已就绪才移动展框并压暗文案。 */
+const HOVER_DWELL_MS = 250;
 const HOME_POS = { x: 812, y: 150 };
 const DEFAULT_GAME = HOME_DEMO_GAMES[HOME_DEMO_DEFAULT_INDEX];
 /**
@@ -100,6 +102,7 @@ function CoverTile({
   onFocus,
   onBlur,
   onClick,
+  onReady,
 }: {
   game: HomeDemoGame;
   locale: Locale;
@@ -110,9 +113,12 @@ function CoverTile({
   onFocus: (el: HTMLButtonElement) => void;
   onBlur: () => void;
   onClick: (el: HTMLButtonElement) => void;
+  onReady: (el: HTMLButtonElement) => void;
 }) {
   const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const notifiedRef = useRef(false);
   const name = homeDemoGameName(game, locale);
 
   useEffect(() => {
@@ -124,8 +130,20 @@ function CoverTile({
     }
   }, [status]);
 
+  useEffect(() => {
+    if (status === 'loaded') {
+      if (!notifiedRef.current && btnRef.current) {
+        notifiedRef.current = true;
+        onReady(btnRef.current);
+      }
+    } else {
+      notifiedRef.current = false;
+    }
+  }, [status, onReady]);
+
   return (
     <button
+      ref={btnRef}
       type="button"
       className={`gi-m7-tile${hot ? ' is-hot' : ''}`}
       data-gi={HOME_DEMO_GAMES.indexOf(game)}
@@ -198,10 +216,11 @@ export function EmptySlotCard({
  * → 展框 → 顶栏/左下文案（children，服务端渲染，CTA 保持可点）。
  * 装饰层全部 pointer-events:none，只有封面、空槽和 CTA 可交互。
  *
- * 交互（与 M7 设计稿逐条对应）：悬停/聚焦/点按任意封面时展框 translate3d
- * 滑到该封面附近并放大展示名、时间、成就、占总时长百分比与大字小时数，
- * 整墙压暗（.focus），左下文案淡到 22%；移开 180ms 后归位到默认游戏
- * 「艾尔登法环」。换图先淡出（110ms）再换 src。空槽（第 7 排第 6 列）
+ * 交互：鼠标在同一封面停留 ≥250ms 且封面图已就绪，展框才 translate3d 滑到
+ * 该封面附近并放大展示名、时间、成就、占总时长百分比与大字小时数，整墙
+ * 压暗（.focus），文案淡到 48%、CTA 保持 90%；快速划过不触发、不压暗。
+ * 键盘聚焦/触屏点按立即预览；移开 180ms 后归位到默认游戏「艾尔登法环」。
+ * 换图先等目标图 decode() 完成再淡出 110ms 切换。空槽（第 7 排第 5 列）
  * 是可聚焦元素，聚焦时同样高亮但不搬展框。
  */
 export function CoverWall({
@@ -232,6 +251,8 @@ export function CoverWall({
   const focusRef = useRef<string | null>(null);
   const stickyRef = useRef(false);
   const homeTimer = useRef<number | null>(null);
+  const hoverTimer = useRef<number | null>(null);
+  const hoverEnteredAt = useRef(0);
   const fillTimer = useRef<number | null>(null);
   const fillSeq = useRef(0);
   const decodedRef = useRef(new Map<string, HTMLImageElement>());
@@ -310,8 +331,16 @@ export function CoverWall({
     });
   }, []);
 
+  const clearHoverTimer = useCallback(() => {
+    if (hoverTimer.current) {
+      window.clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+  }, []);
+
   const goHome = useCallback(() => {
     if (homeTimer.current) window.clearTimeout(homeTimer.current);
+    clearHoverTimer();
     setHotKey(null);
     setPreviewing(false);
     stickyRef.current = false;
@@ -320,7 +349,7 @@ export function CoverWall({
       currentRef.current = HOME_DEMO_DEFAULT_INDEX;
       fill(HOME_DEMO_DEFAULT_INDEX);
     }
-  }, [fill, placeHome]);
+  }, [clearHoverTimer, fill, placeHome]);
 
   const scheduleHome = useCallback(() => {
     if (stickyRef.current) return;
@@ -357,6 +386,48 @@ export function CoverWall({
     setPreviewing(true);
   }, []);
 
+  /** 鼠标悬停停留判定：同一封面满 250ms（封面图还需 ready）才真正启动预览。 */
+  const armHoverPreview = useCallback(
+    (key: string, el: HTMLButtonElement, readyGate: boolean, run: () => void) => {
+      clearHoverTimer();
+      hoverRef.current = key;
+      hoverEnteredAt.current = performance.now();
+      hoverTimer.current = window.setTimeout(() => {
+        hoverTimer.current = null;
+        if (hoverRef.current !== key) return;
+        if (readyGate && el.dataset.ready !== 'true') return;
+        run();
+      }, HOVER_DWELL_MS);
+    },
+    [clearHoverTimer],
+  );
+
+  /** 封面图在悬停/聚焦期间才就绪时补触发；未满 250ms 则只补足剩余时间。 */
+  const handleTileReady = useCallback(
+    (index: number, key: string, el: HTMLButtonElement) => {
+      if (el.dataset.ready !== 'true') return;
+      if (focusRef.current === key) {
+        previewTile(index, key, el);
+        return;
+      }
+      if (hoverRef.current !== key) return;
+      const elapsed = performance.now() - hoverEnteredAt.current;
+      if (elapsed >= HOVER_DWELL_MS) {
+        clearHoverTimer();
+        previewTile(index, key, el);
+        return;
+      }
+      clearHoverTimer();
+      hoverTimer.current = window.setTimeout(() => {
+        hoverTimer.current = null;
+        if (hoverRef.current === key && el.dataset.ready === 'true') {
+          previewTile(index, key, el);
+        }
+      }, HOVER_DWELL_MS - elapsed);
+    },
+    [clearHoverTimer, previewTile],
+  );
+
   const isTouch = useCallback(
     () => window.matchMedia('(hover: none)').matches,
     [],
@@ -383,10 +454,26 @@ export function CoverWall({
     };
   }, [placeHome]);
 
-  // 卸载时清掉换图/归位定时器并让在途 decode 失效。
+  // 展框首图若在 hydration 前已加载完成或已失败，补一次状态校准，
+  // 避免 onLoad/onError 错过导致占位一直盖着已加载图或残留隐藏 img。
+  useEffect(() => {
+    const img = frameImgRef.current;
+    if (!img || frameFailed) return;
+    if (img.complete) {
+      if (img.naturalWidth > 0) {
+        setFrameLoaded(true);
+      } else {
+        setFrameFailed(true);
+        setFrameLoaded(false);
+      }
+    }
+  }, [frameFailed, frameGame]);
+
+  // 卸载时清掉换图/归位/停留定时器并让在途 decode 失效。
   useEffect(() => () => {
     fillSeq.current += 1;
     if (homeTimer.current) window.clearTimeout(homeTimer.current);
+    if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
     if (fillTimer.current) window.clearTimeout(fillTimer.current);
   }, []);
 
@@ -447,7 +534,11 @@ export function CoverWall({
       data-previewing={previewing ? 'true' : 'false'}
       aria-label={locale === 'zh' ? '玩家身份档案首页' : 'Player archive home'}
       onMouseMove={onSectionMouseMove}
-      onMouseLeave={() => goHome()}
+      onMouseLeave={() => {
+        clearHoverTimer();
+        hoverRef.current = null;
+        goHome();
+      }}
     >
       <div className="gi-m7-stage" aria-hidden="true">
         <div ref={wallRef} className={`gi-m7-wall${previewing ? ' is-focus' : ''}`}>
@@ -467,9 +558,21 @@ export function CoverWall({
                       type="button"
                       className={`gi-m7-empty${hotKey === key ? ' is-hot' : ''}`}
                       aria-label={labels.slotAria}
-                      onMouseEnter={() => { hoverRef.current = key; previewSlot(key); }}
-                      onMouseLeave={() => { hoverRef.current = null; scheduleHome(); }}
-                      onFocus={() => { focusRef.current = key; previewSlot(key); }}
+                      onMouseEnter={(event) => {
+                        if (isTouch()) return;
+                        const el = event.currentTarget;
+                        armHoverPreview(key, el, false, () => previewSlot(key));
+                      }}
+                      onMouseLeave={() => {
+                        clearHoverTimer();
+                        hoverRef.current = null;
+                        scheduleHome();
+                      }}
+                      onFocus={() => {
+                        clearHoverTimer();
+                        focusRef.current = key;
+                        previewSlot(key);
+                      }}
                       onBlur={() => { focusRef.current = null; scheduleHome(); }}
                       onClick={() => { if (isTouch()) { stickyRef.current = true; previewSlot(key); } }}
                     >
@@ -487,10 +590,22 @@ export function CoverWall({
                     locale={locale}
                     hoursWord={labels.hoursWord}
                     hot={hotKey === key}
-                    onEnter={(el) => { hoverRef.current = key; previewTile(gi, key, el); }}
-                    onLeave={() => { hoverRef.current = null; scheduleHome(); }}
-                    onFocus={(el) => { focusRef.current = key; previewTile(gi, key, el); }}
+                    onEnter={(el) => {
+                      if (isTouch()) return;
+                      armHoverPreview(key, el, true, () => previewTile(gi, key, el));
+                    }}
+                    onLeave={() => {
+                      clearHoverTimer();
+                      hoverRef.current = null;
+                      scheduleHome();
+                    }}
+                    onFocus={(el) => {
+                      clearHoverTimer();
+                      focusRef.current = key;
+                      if (el.dataset.ready === 'true') previewTile(gi, key, el);
+                    }}
                     onBlur={() => { focusRef.current = null; scheduleHome(); }}
+                    onReady={(el) => handleTileReady(gi, key, el)}
                     onClick={(el) => {
                       if (isTouch()) {
                         if (stickyRef.current && currentRef.current === gi) goHome();

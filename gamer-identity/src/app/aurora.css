@@ -4515,11 +4515,25 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   max-width: calc(100% - 112px);
   z-index: 30;
   pointer-events: none;
+}
+
+/* 预览态只压文案（48%），CTA 保持 90% 可点可读。 */
+.gi-m7-hero .gi-m7-eyebrow,
+.gi-m7-hero .gi-m7-title,
+.gi-m7-hero .gi-m7-sub,
+.gi-m7-hero .gi-m7-trust {
   transition: opacity 0.3s ease;
 }
 
-.gi-m7-s1[data-previewing='true'] .gi-m7-hero {
-  opacity: 0.22;
+.gi-m7-s1[data-previewing='true'] .gi-m7-hero .gi-m7-eyebrow,
+.gi-m7-s1[data-previewing='true'] .gi-m7-hero .gi-m7-title,
+.gi-m7-s1[data-previewing='true'] .gi-m7-hero .gi-m7-sub,
+.gi-m7-s1[data-previewing='true'] .gi-m7-hero .gi-m7-trust {
+  opacity: 0.48;
+}
+
+.gi-m7-s1[data-previewing='true'] .gi-m7-hero .gi-m7-cta {
+  opacity: 0.9;
 }
 
 .gi-m7-eyebrow {
@@ -4649,7 +4663,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-m7-s1[data-previewing='true'] .gi-m7-caption {
-  opacity: 0.25;
+  opacity: 0.48;
 }
 
 .gi-m7-down {
