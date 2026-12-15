@@ -786,8 +786,8 @@ async function main() {
       (aurora.match(/top: -64px/g) ?? []).length >= 2,
       'globe/hotspot boxes no longer share the raised centre offset',
     );
-    // M7 first-screen regression guards (direction C): 100vh profile stage,
-    // moss gradient banner, 29px title and a 250px header band.
+    // M7 first-screen regression guards (direction D: share card hero): 100vh
+    // stage, full-bleed moss vignette, rotated real card and 52px headline.
     assert.match(
       aurora,
       /\.gi-m7-s1,\s*\.gi-m7-profile \{[^}]*height: 100vh/s,
@@ -795,24 +795,21 @@ async function main() {
     );
     assert.match(
       aurora,
-      /\.gi-m7-pf-banner \{[^}]*height: 250px/s,
-      'M7 first-screen banner lost its ~250px height',
+      /\.gi-m7-s1,\s*\.gi-m7-profile \{[\s\S]{0,900}radial-gradient\(1100px 800px at 18% 38%[\s\S]{0,260}radial-gradient\(900px 650px at 90% 12%[\s\S]{0,300}radial-gradient\(2000px 1300px at 50% 50%/s,
+      'M7 first-screen full-bleed moss vignette gradients are missing',
     );
     assert.match(
       aurora,
-      /\.gi-m7-pf-banner \{[\s\S]{0,420}radial-gradient[\s\S]{0,260}radial-gradient[\s\S]{0,260}linear-gradient/s,
-      'M7 first-screen banner needs two radial gradients + a linear base',
+      /\.gi-m7-d-card \{[^}]*aspect-ratio: 1200 \/ 630;[^}]*transform: rotate\(-2deg\)/s,
+      'M7 real share card lost its 1200×630 ratio or -2° tilt',
     );
     assert.match(
       aurora,
-      /\.gi-m7-pf-banner::after \{[^}]*linear-gradient\(180deg, transparent 48%, rgba\(6, 8, 7, 0\.98\)\)/s,
-      'M7 banner lost its bottom fade into page background',
+      /\.gi-m7-d-title \{[^}]*font-size: 52px/s,
+      'M7 share-card headline lost its 52px scale',
     );
-    assert.match(
-      aurora,
-      /\.gi-m7-pf-title \{[^}]*font-size: 29px/s,
-      'M7 profile title must stay 28–30px, below the profile content',
-    );
+    assert.ok(!aurora.includes('.gi-m7-pf-banner'), 'old direction-C header band CSS should be retired');
+    assert.ok(!aurora.includes('.gi-m7-pf-tl'), 'old homepage timeline CSS should be retired');
     assert.ok(aurora.includes('font-variant-numeric: tabular-nums'), 'portal numbers lost tabular figures');
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);
@@ -874,6 +871,7 @@ async function main() {
       'src/components/home/CoverWall.tsx',
       'src/components/home/HomeGlobe.tsx',
       'src/components/home/homeDemoData.ts',
+      'src/components/home/homeDemoShareCard.ts',
     ]);
     for (const file of walk('src')) {
       const posix = file.split(path.sep).join('/');
@@ -987,14 +985,30 @@ async function main() {
     const coreAchievements = core.reduce((sum, g) => sum + g.achievements, 0);
     assert.equal(coreAchievements, 634, `17 core achievements sum drifted: ${coreAchievements} (expected 634)`);
     assert.match(demo, /export const HOME_DEMO_TOP_GAMES: HomeDemoGame\[\] = \[\.\.\.HOME_WALL_GAMES\]/, 'profile Top5 is not derived from the 128 pool');
-    assert.ok(demo.includes('export const HOME_DEMO_TIMELINE_YEARS = [2020, 2021, 2023, 2024, 2026] as const'), 'profile timeline years drifted');
+    assert.ok(
+      demo.includes('export const HOME_DEMO_ACHIEVEMENTS_TOTAL = HOME_CORE_GAMES.reduce('),
+      'HOME_DEMO_ACHIEVEMENTS_TOTAL must be derived from the core pool',
+    );
+    const coreAchievementsTotal = core.reduce((sum, g) => sum + g.achievementsTotal, 0);
+    assert.equal(coreAchievementsTotal, 813, `17 core achievement totals drifted: ${coreAchievementsTotal}`);
+    assert.ok(demo.includes('export const HOME_DEMO_DATE_RANGE = {'), 'HOME_DEMO_DATE_RANGE must be derived from pool dates');
+    const dated = pool.filter((g) => g.from && g.to);
+    const derivedStart = dated.map((g) => g.from).sort()[0];
+    const derivedEnd = dated.map((g) => g.to).sort().at(-1);
+    assert.equal(derivedStart, '2016.01', 'earliest pool date drifted');
+    assert.equal(derivedEnd, '2026.06', 'latest pool date drifted');
+    assert.ok(demo.includes('start: [...HOME_DEMO_DATED_GAMES].map((game) => game.from).sort()[0]'), 'span start is not derived from pool from dates');
+    assert.ok(demo.includes('end: [...HOME_DEMO_DATED_GAMES].map((game) => game.to).sort().at(-1)'), 'span end is not derived from pool to dates');
+    assert.ok(!demo.includes('HOME_DEMO_TIMELINE_YEARS'), 'old timeline constant should be removed');
     const homeView = read('src/components/HomeView.tsx');
     assert.ok(homeView.includes('totalHours={HOME_DEMO_TOTAL_HOURS}'), 'globe demo total is not the shared total');
-    assert.ok(homeView.includes('formatNumber(HOME_DEMO_TOTAL_HOURS, tag)'), 'profile total is not the shared total');
-    assert.ok(homeView.includes('formatNumber(HOME_DEMO_LIBRARY_GAMES, tag)'), 'profile game count is not the derived 128-title pool size');
-    assert.ok(homeView.includes('formatNumber(HOME_DEMO_ACHIEVEMENTS, tag)'), 'profile achievement number is not using the derived constant');
+    assert.ok(homeView.includes('formatNumber(HOME_DEMO_TOTAL_HOURS, tag)'), 'share-card headline total is not the derived total');
+    assert.ok(homeView.includes('formatNumber(HOME_DEMO_LIBRARY_GAMES, tag)'), 'share-card game count is not the derived 128-title pool size');
+    assert.ok(homeView.includes('formatNumber(HOME_DEMO_ACHIEVEMENTS, tag)'), 'share-card achievement number is not using the derived constant');
     assert.ok(!/\b312\b/.test(homeView), 'profile hardcodes the placeholder 312 achievement number');
-    assert.ok(homeView.includes('HOME_DEMO_TOP_GAMES') && homeView.includes('HOME_DEMO_TIMELINE_YEARS'), 'profile does not wire derived Top5/timeline');
+    assert.ok(homeView.includes('HOME_DEMO_TOP_GAMES') && homeView.includes('HOME_DEMO_DATE_RANGE'), 'direction D does not wire derived Top games/date range');
+    assert.ok(homeView.includes('homeDemoPercent(longest)'), '16% proof is not computed from 612/3,771');
+    assert.ok(read('src/components/home/homeDemoShareCard.ts').includes('HOME_DEMO_ACHIEVEMENTS_TOTAL'), 'card completion denominator is not derived from the pool');
     assert.ok(homeView.includes('formatNumber(HOME_DEMO_NEVER_PLAYED, tag)'), 'NEVER PLAYED card lost its derived count');
     assert.ok(homeView.includes('HOME_WALL_GAMES'), 'portal is not reading the 128 cover pool');
     assert.ok(read('src/components/home/HomeGlobe.tsx').includes('{formatNum(totalHours)}'), 'globe panel no longer renders the shared total');
@@ -1011,75 +1025,126 @@ async function main() {
       }
     }
   });
-  check('M7 profile first screen: no cover-wall DOM (.gi-m7-tile count 0), derived numbers and share modal', () => {
+  check('M7 direction D first screen: real renderCard share card, derived proof numbers, no timeline, one CTA', () => {
     const home = read('src/components/HomeView.tsx');
     const share = read('src/components/home/ProfileShare.tsx');
+    const cardHelper = read('src/components/home/homeDemoShareCard.ts');
     const aurora = read('src/app/aurora.css');
-    // Requirement gate: the first screen must not render any cover-wall tiles.
-    // Source-level count is 0 across HomeView + its first-screen share component;
-    // runtime DOM count is separately verified in the layout report.
-    assert.equal((home.match(/gi-m7-tile/g) ?? []).length, 0, 'HomeView still renders .gi-m7-tile');
-    assert.equal((share.match(/gi-m7-tile/g) ?? []).length, 0, 'ProfileShare renders .gi-m7-tile');
-    assert.equal((aurora.match(/\.gi-m7-tile\b/g) ?? []).length, 0, 'cover-wall tile CSS remains in aurora.css');
-    assert.ok(!home.includes('CoverWall') && !home.includes('EmptySlotCard'), 'HomeView still references the retired wall');
-    assert.ok(!home.includes('gi-m7-frame') && !home.includes('gi-m7-empty'), 'HomeView still references frame/empty slot');
-    // First screen structure: header band, intro, identity, stats, 5 favorite cards, timeline, actions, one CTA.
-    assert.match(home, /className="gi-m7-s1 gi-m7-profile"/, 'first screen lost its profile stage class');
-    assert.ok(home.includes('className="gi-m7-pf-banner"'), 'first screen lost the moss header band');
-    assert.ok(home.includes('copy.m7ProfileKicker') && home.includes('copy.m7ProfileTitleA') && home.includes('copy.m7ProfileTitleHi'), 'headline/kicker not wired');
-    assert.ok(home.includes('copy.m7ProfileName') && home.includes('copy.m7ProfileSignature'), 'nickname/signature not wired (no LV/title fields allowed)');
-    assert.ok(!/LV\.|\bLv\.|level|冒险家|Adventurer/i.test(home), 'profile first screen must not bring back unimplemented level/title fields');
-    assert.ok(home.includes('HOME_DEMO_TOP_GAMES') && home.includes('className="gi-m7-pf-cards"'), 'favorite games Top5 not rendered');
-    assert.ok(home.includes('HOME_DEMO_TIMELINE_YEARS') && home.includes('className="gi-m7-pf-tl"'), 'timeline not rendered');
-    assert.ok(home.includes('homeDemoCoverUrl(game)'), 'favorite cards not using Steam capsule covers');
-    assert.equal((home.match(/gi-m7-cta/g) ?? []).length, 1, 'first screen must keep exactly one CTA');
-    assert.ok(!share.includes('gi-m7-cta'), 'share UI added a second CTA class');
-    assert.ok(!read('src/components/ProfileView.tsx').includes('ProfileShare'), 'share modal leaked into /player');
-    // Copy: exact Chinese sample labels + permanent demo note + bilingual keys.
     const zhCopy = getTheme('cyber-neon', 'zh').copy;
     const enCopy = getTheme('cyber-neon', 'en').copy;
-    assert.equal(zhCopy.m7ProfileKicker, '这是别人的档案 · 示例');
-    assert.equal(zhCopy.m7ProfileTitleA + zhCopy.m7ProfileTitleHi, '你的游戏经历，长这样');
+    // No cover wall / old C profile leftovers; no homepage timeline nodes.
+    assert.equal((home.match(/gi-m7-tile/g) ?? []).length, 0, 'HomeView still renders .gi-m7-tile');
+    assert.ok(!home.includes('CoverWall') && !home.includes('EmptySlotCard'), 'HomeView still references the retired wall');
+    assert.ok(!home.includes('gi-m7-pf-card') && !home.includes('gi-m7-pf-identity'), 'old C profile cards/identity still in HomeView');
+    assert.ok(!home.includes('gi-m7-pf-tl') && !home.includes('gi-m7-pf-timeline') && !home.includes('HOME_DEMO_TIMELINE_YEARS'), 'homepage timeline is still rendered');
+    assert.ok(!aurora.includes('.gi-m7-pf-tl') && !aurora.includes('.gi-m7-pf-timeline'), 'old timeline CSS remains');
+    // Share card is the real 1200×630 ProfileView card: same renderCard() function,
+    // not a hand-built HTML replica; main stage is a figure/img only.
+    assert.ok(cardHelper.includes("import { renderCard } from '@/lib/card'"), 'home share card does not import the real card renderer');
+    assert.ok(cardHelper.includes("renderCard(buildHomeDemoCardData(locale), 'wide')"), 'home share card is not calling renderCard(..., wide)');
+    assert.ok(cardHelper.includes('data:image/png;base64,'), 'home share card is not the rendered PNG buffer');
+    assert.ok(!cardHelper.includes('createCanvas') && !cardHelper.includes('ProfileShare'), 'home share card looks like a hand-drawn fake card');
+    assert.ok(read('src/app/api/card/[size]/route.ts').includes("renderCard(data, size as CardSize)"), 'profile card route no longer uses renderCard');
+    assert.match(home, /<figure className="gi-m7-d-card">[\s\S]{0,500}<img[\s\S]{0,160}src=\{demoCardUri\}/, 'HomeView stage is not rendering the real card PNG');
+    assert.match(home, /src=\{demoCardUri\}[\s\S]{0,220}width=\{1200\}[\s\S]{0,80}height=\{630\}/, 'home share card lost 1200×630 dimensions');
+    assert.ok(home.includes('getHomeDemoShareCard(locale)') && home.includes('getHomeDemoProfileProof(locale)'), 'HomeView does not fetch the real card/proof derivation');
+    assert.ok(!home.includes('m7DCardFake') && !home.includes('gi-m7-share-card-stats'), 'HomeView contains a second fake card');
+    // Card data and homepage numbers use the same demo source.
+    assert.ok(cardHelper.includes('HOME_DEMO_TOP_GAMES.slice(0, 3)'), 'card Top3 not from the shared Top games');
+    assert.ok(cardHelper.includes('totalHours: HOME_DEMO_TOTAL_HOURS'), 'card hours not from HOME_DEMO_TOTAL_HOURS');
+    assert.ok(cardHelper.includes('analysedGames: HOME_DEMO_LIBRARY_GAMES'), 'card game count not from the 128 pool');
+    assert.ok(cardHelper.includes('unlocked: HOME_DEMO_ACHIEVEMENTS'), 'card achievement count not from HOME_DEMO_ACHIEVEMENTS');
+    assert.ok(cardHelper.includes('total: HOME_DEMO_ACHIEVEMENTS_TOTAL'), 'card completion denominator not from the pool');
+    assert.ok(cardHelper.includes('perfect: baseSig.trophies.perfect'), 'card perfect count not from profile derivation');
+    // Headline total is derived (3,771), never hardcoded.
+    assert.ok(zhCopy.m7DTitle.includes('{hours}'), 'zh headline lost its derived hours placeholder');
+    assert.ok(enCopy.m7DTitle.includes('{hours}'), 'en headline lost its derived hours placeholder');
+    assert.equal(fill(zhCopy.m7DTitle, { hours: formatNumber(3771, 'zh') }), '3,771 小时，一张卡说完');
+    assert.ok(home.includes("fill(copy.m7DTitle, { hours: formatNumber(HOME_DEMO_TOTAL_HOURS, tag) })"), 'headline does not insert derived total hours');
+    // Re-parse the 128 pool locally so this gate computes its own expected values.
+    const demoText = read('src/components/home/homeDemoData.ts');
+    const segText = demoText.slice(demoText.indexOf('export const HOME_CORE_GAMES'), demoText.indexOf('export const HOME_WALL_GAMES'));
+    const parsedGames = [...segText.matchAll(/^\s*\{ appId: (\d+), nameZh: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'), nameEn: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'), hours: (\d+), achievements: (\d+), achievementsTotal: (\d+), from: '([^']*)', to: '([^']*)', artType: '([^']*)' \},?$/gm)].map((m) => ({
+      appId: Number(m[1]), hours: Number(m[6]), achievements: Number(m[7]), achievementsTotal: Number(m[8]),
+    }));
+    const parsedCore = parsedGames.slice(0, 17);
+    const parsedPool = parsedGames;
+    const totalHours = parsedPool.reduce((sum, g) => sum + g.hours, 0);
+    const coreAchievements = parsedCore.reduce((sum, g) => sum + g.achievements, 0);
+    assert.equal(totalHours, 3771, 'pool total hours drifted');
+    // Proof row 1: 612h signature game and 16% computed from 612/3,771.
+    const topGame = [...parsedPool].sort((a, b) => b.hours - a.hours || a.appId - b.appId)[0];
+    assert.equal(topGame.hours, 612);
+    const computedPct = Math.round((topGame.hours / totalHours) * 100);
+    assert.equal(computedPct, 16);
+    assert.ok(home.includes('formatNumber(longest.hours, tag)'), 'proof 612h not derived from the pool top game');
+    assert.ok(home.includes('homeDemoPercent(longest)'), 'proof 16% not computed via homeDemoPercent');
+    assert.ok(!/\b612\b/.test(home) && !home.includes('16%'), 'HomeView hardcodes 612/16% instead of deriving');
+    assert.ok(zhCopy.m7DProof1Desc.includes('{name}') && zhCopy.m7DProof1Desc.includes('{pct}'), 'proof 1 copy lacks derived placeholders');
+    // Proof row 2: 634 achievements (core sum) and 2 perfect games (profile signature derivation).
+    assert.equal(coreAchievements, 634);
+    assert.equal(flagship.trophies.perfect.length, 2, 'flagship signature perfect count drifted');
+    assert.ok(home.includes('formatNumber(HOME_DEMO_ACHIEVEMENTS, tag)'), 'proof 634 not from HOME_DEMO_ACHIEVEMENTS');
+    assert.ok(home.includes('profileProof.perfectCount'), 'proof 2 perfect games not from profile proof');
+    assert.ok(cardHelper.includes('perfectCount: signature.trophies.perfect.length'), 'perfect count not derived from signature');
+    assert.ok(!/全站只有|3% 的玩家|3% of players/i.test(home + JSON.stringify(zhCopy) + JSON.stringify(enCopy)), 'unverifiable 3% claim came back');
+    // Proof row 3: identity share comes from the existing profile arc derivation (39%, not invented 63%).
+    assert.equal(flagship.arcs[0].id, 'SYSTEMS');
+    assert.equal(Math.round(flagship.arcs[0].share * 100), 39);
+    assert.ok(home.includes('profileProof.arcShare'), 'identity tag share not from profile derivation');
+    assert.ok(cardHelper.includes('Math.round(topArc.share * 100)'), 'identity tag share not rounded from arc share');
+    assert.ok(cardHelper.includes('theme.arcs[topArc.id]?.name'), 'identity tag arc name not from theme arc derivation');
+    assert.ok(!home.includes('63%'), 'invented 63% is hardcoded in HomeView');
+    // Bottom span dates derive from pool from/to min/max; as-of date is explicit.
+    assert.ok(home.includes('HOME_DEMO_DATE_RANGE.start') && home.includes('HOME_DEMO_DATE_RANGE.end'), 'span dates not derived from pool date range');
+    assert.ok(home.includes('formatDemoMonth('), 'span months not formatted from derived YYYY.MM values');
+    assert.ok(!/\b2016\b|\b2026 年 6 月\b|\bJanuary 2016\b|\bJune 2026\b/.test(home), 'HomeView hardcodes span dates');
+    assert.ok(zhCopy.m7DSpan.includes('{start}') && zhCopy.m7DSpan.includes('{end}') && zhCopy.m7DSpan.includes('数据截至'), 'zh span copy lost derived date/as-of wording');
+    assert.ok(enCopy.m7DSpan.includes('{start}') && enCopy.m7DSpan.includes('data through'), 'en span copy lost derived date/as-of wording');
+    assert.ok(zhCopy.m7DSpan.includes('{games}') && zhCopy.m7DSpan.includes('{achievements}') && zhCopy.m7DSpan.includes('{perfect}'), 'span copy lost derived counts');
+    // Copy + labels + nav.
+    assert.equal(zhCopy.m7DKicker, '你的游戏经历，值得一张卡');
+    assert.equal(zhCopy.m7DCardCaption, '这是分享出去的那张卡 · 示例');
     assert.equal(zhCopy.m7ProfileDemoNote, '演示数据 · 上线后接真实数据');
-    assert.match(enCopy.m7ProfileDemoNote, /Demo data/);
-    assert.ok(enCopy.m7ProfileKicker.toLowerCase().includes('sample'));
-    assert.ok(zhCopy.m7ProfileName === 'GameExplorer' && enCopy.m7ProfileName === 'GameExplorer');
+    assert.ok(zhCopy.m7DTrust.includes('Steam 只读授权') && zhCopy.m7DTrust.includes('30 秒') && zhCopy.m7DTrust.includes('随时删除'));
+    assert.ok(enCopy.m7DTrust.toLowerCase().includes('steam read-only'));
+    assert.equal(zhCopy.homeNavHome, '首页');
+    assert.equal(enCopy.homeNavHome, 'Home');
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);
       for (const key of [
-        'm7ProfileDemoNote', 'm7ProfileKicker', 'm7ProfileTitleA', 'm7ProfileTitleHi', 'm7ProfileName',
-        'm7ProfileSignature', 'm7ProfileStatHours', 'm7ProfileStatGames', 'm7ProfileStatAchievements',
-        'm7ProfileFavLabel', 'm7ProfileHoursShort', 'm7ProfileTimelineLabel', 'm7ProfileSwipeHint',
-        'm7ProfileShareOpen', 'm7ProfileShareDialogTitle', 'm7ProfileShareDialogNote', 'm7ProfileShareClose',
-        'm7ProfileSharePreviewLabel', 'm7ProfileShareCopyLink', 'm7ProfileShareCopy', 'm7ProfileShareCopied',
-        'm7ProfileShareCopyFailed', 'm7ProfileShareWechat', 'm7ProfileShareWeibo', 'm7ProfileShareSoon',
-        'm7ProfileShareCardDemo', 'm7ProfileShareTop3',
+        'm7DKicker', 'm7DTitle', 'm7DSub', 'm7DCardAlt', 'm7DCardCaption',
+        'm7DProof1Label', 'm7DProof1Desc', 'm7DProof2Label', 'm7DProof2Desc',
+        'm7DProof3Label', 'm7DProof3Desc', 'm7DTrust', 'm7DSpan',
+        'm7ProfileDemoNote', 'm7ProfileShareOpen', 'm7ProfileShareCopyLink', 'm7ProfileShareCopy',
+        'm7ProfileShareCopied', 'm7ProfileShareCopyFailed', 'm7ProfileShareWechat', 'm7ProfileShareWeibo',
+        'm7ProfileShareSoon', 'm7ProfileShareClose', 'm7ProfileShareDialogTitle', 'm7ProfileShareDialogNote',
+        'm7ProfileSharePreviewLabel', 'm7ProfileShareCardDemo', 'm7ProfileShareTop3',
+        'm7ProfileStatHours', 'm7ProfileStatGames', 'm7ProfileStatAchievements', 'm7ProfileName',
+        'm7ProfileSignature',
       ]) {
         assert.ok(copy[key] && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
       }
       assert.match(copy.m7ProfileDemoNote, /演示数据|Demo data/, `${locale} demo note lost its label`);
-      assert.equal(copy.m7ProfileShareWechat.length > 0, true);
-      assert.equal(copy.m7ProfileShareSoon, locale === 'zh' ? '即将开放' : 'Coming soon');
-      assert.equal(copy.m7ProfileHoursShort, '{hours}h');
     }
-    assert.ok(!home.includes('m7Sub2') && !home.includes('m7Caption') && !home.includes('m7DownWord'), 'old wall copy keys still wired in HomeView');
-    // Nav highlight is Home (首页), not Player profile.
-    assert.equal(zhCopy.homeNavHome, '首页', 'zh nav active label must be 首页');
-    assert.equal(enCopy.homeNavHome, 'Home', 'en nav active label must be Home');
-    assert.ok(home.includes('aria-current="page"') && /<a className="is-on"[^>]*>\s*\{copy\.homeNavHome\}/.test(home), 'nav does not mark Home as current page');
-    // Share modal is real: dialog semantics, focus trap, Esc/overlay close, copy clipboard, honest disabled channels.
-    assert.ok(share.includes('createPortal') && share.includes('role="dialog"') && share.includes('aria-modal="true"'), 'share modal is not an accessible portal dialog');
-    assert.ok(share.includes('navigator.clipboard?.writeText') && share.includes('navigator.clipboard.writeText'), 'copy link does not use navigator.clipboard');
-    assert.ok(share.includes("setStatus('copied')") && share.includes('copied'), 'copy link has no copied status');
-    assert.ok(share.includes("event.key === 'Escape'") || share.includes("event.key === 'Escape'"), 'share modal does not close on Escape');
-    assert.ok(share.includes("event.key !== 'Tab'") && share.includes('first.focus()') && share.includes('last.focus()'), 'share modal lost its Tab focus trap');
-    assert.ok(share.includes('triggerRef.current?.focus()'), 'share modal does not return focus to its trigger');
-    assert.match(share, /event\.target === event\.currentTarget[\s\S]{0,80}closeDialog/, 'share modal overlay click does not close');
+    assert.ok(home.includes('gi-m7-pf-demo') && home.includes('copy.m7ProfileDemoNote'), 'permanent demo note is not inside the first-screen header');
+    assert.ok(home.includes('copy.m7DCardCaption'), 'card caption sample label missing');
+    // Accessibility + one CTA: stage is non-interactive figure, share/CTA keyboard reachable.
+    assert.ok(!/<figure[^>]*tabIndex/.test(home) && !/gi-m7-d-card[\s\S]{0,120}role="button"/.test(home), 'display card must not be a fake button');
+    assert.equal((home.match(/gi-m7-cta/g) ?? []).length, 1, 'direction D must keep exactly one CTA');
+    assert.ok(!share.includes('gi-m7-cta'), 'share UI added a second CTA class');
+    // Share row: 微信/微博 still disabled with soon label, copy site link still real.
+    assert.equal(zhCopy.m7ProfileShareCopyLink, '复制网站链接');
+    assert.equal(enCopy.m7ProfileShareCopyLink, 'Copy site link');
+    assert.ok(share.includes('window.location.origin') && !share.includes('sharePath'), 'share copy must write the site origin');
     assert.equal((share.match(/aria-disabled="true"/g) ?? []).length >= 2, true, 'WeChat/Weibo channels must be aria-disabled');
-    assert.ok(share.includes('labels.soon') && share.includes('WeChat') === false, 'soon label not rendered from copy');
+    assert.ok(share.includes('navigator.clipboard.writeText') && share.includes("event.key === 'Escape'") && share.includes("event.key !== 'Tab'"), 'share modal interactions drifted');
     assert.ok(zhCopy.m7ProfileShareWechat.includes('微信') && zhCopy.m7ProfileShareWeibo === '微博');
-    assert.ok(share.includes('topGames.map(') && share.includes('gi-m7-share-card-stats') && share.includes('gi-m7-share-card-games'), 'share card preview missing Top3/stats');
-    assert.ok(share.includes('host') && share.includes('gi-m7-share-card-foot'), 'share card preview missing domain + nickname foot');
+    // Profile pages do not import the home card helper or demo data.
+    for (const playerFile of ['src/components/ProfileView.tsx', 'src/components/PosterHero.tsx', 'src/app/(en)/player/page.tsx', 'src/app/(zh)/zh/player/page.tsx', 'src/lib/page-data.ts']) {
+      const text = read(playerFile);
+      assert.ok(!/homeDemoShareCard|homeDemoData|HOME_DEMO_|ProfileShare/.test(text), `${playerFile} pulls homepage demo/card helper`);
+    }
   });
 
   check('M7 second screen has the moss globe, 12 city buttons, permanent demo note and still one CTA', () => {
@@ -1255,57 +1320,44 @@ async function main() {
     }
   });
 
-  check('M7 profile first-screen layout guards: centered grid, 5-card row, mobile horizontal scroll, fullscreen modal', () => {
+  check('M7 direction D layout guards: 1800 grid/bleed, real-card stage, 390 stack and fullscreen modal', () => {
     const aurora = read('src/app/aurora.css');
     const home = read('src/components/HomeView.tsx');
     const share = read('src/components/home/ProfileShare.tsx');
-    assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[^}]*height: 100vh;[^}]*overflow: hidden/s, 'first screen must stay a 100vh clipped stage');
-    assert.match(aurora, /\.gi-m7-pf-inner \{[^}]*padding: 86px var\(--m7-gutter\) 84px/s, 'profile content lost the unified centered grid');
-    // ≥1800: 版心 = min(1800px, 100vw - 200px)，用左右 padding max(100px, (100% - 1800px)/2) 实现。
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-profile \.gi-m7-top,\s*\.gi-m7-profile \.gi-m7-pf-inner \{[\s\S]{0,220}padding-left: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);[\s\S]{0,160}padding-right: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\)/s, '2K profile grid must use the min(1800px, 100vw - 200px) centered width');
-    assert.match(aurora, /\.gi-m7-pf-avatar \{[^}]*width: 120px;[^}]*height: 120px/s, 'desktop avatar must stay 104–120px (120px baseline)');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-pf-avatar \{\s*width: 150px;\s*height: 150px;\s*\}/s, '2K avatar must scale from 120 to 150px');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-pf-name \{\s*font-size: 38px/s, '2K nickname must scale from 30 to 38px');
-    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-pf-stat strong \{\s*font-size: clamp\(48px, 2\.2vw, 56px\)/s, '2K stat numbers must scale into 48–56px');
-    assert.match(aurora, /\.gi-m7-pf-cards \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/s, 'desktop favorite games must be a 5-card row');
-    assert.match(aurora, /\.gi-m7-pf-card \{[^}]*aspect-ratio: 616 \/ 505/s, 'favorite cards must use the 1.22 ratio (height ≈ width × 0.82)');
-    assert.match(aurora, /\.gi-m7-pf-card\[data-app="2358720"\] img \{\s*object-position: 30% 50%/s, 'Wukong card crop position missing');
-    assert.match(aurora, /\.gi-m7-pf-card\[data-app="1086940"\] img \{\s*object-position: 100% 50%/s, 'BG3 card crop position missing');
-    assert.match(aurora, /\.gi-m7-pf-card\[data-app="413150"\] img \{\s*object-position: 30% 50%/s, 'Stardew card crop position missing');
-    assert.match(aurora, /\.gi-m7-pf-actions \{[^}]*justify-content: space-between/s, 'bottom action row lost CTA-left/share-right split');
-    // Issue 1 bleed: 100vw banner + 100vw timeline axis + page-level edge glow.
-    assert.match(aurora, /\.gi-m7-pf-banner \{[^}]*width: 100vw/s, 'header band must bleed to 100vw');
-    assert.match(aurora, /\.gi-m7-pf-tl::before \{[^}]*left: calc\(50% - 50vw\);[^}]*width: 100vw/s, 'timeline axis must bleed to 100vw');
-    assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[\s\S]{0,700}radial-gradient\(920px 1050px at 0% 50%[\s\S]{0,240}radial-gradient\(920px 1050px at 100% 50%[\s\S]{0,260}radial-gradient\(1500px 1000px at 50% 42%/s, 'page-level edge glow missing on the profile stage');
-    // Issue 3 mobile: taller cards + right-edge fade + swipe hint.
-    assert.match(aurora, /\.gi-m7-pf-cards-fade \{[\s\S]{0,420}linear-gradient\(90deg, transparent/s, 'mobile card scroller lost its right-edge fade');
-    assert.match(aurora, /\.gi-m7-pf-swipe \{\s*display: block;/s, 'mobile swipe hint is not shown');
-    assert.ok(home.includes('copy.m7ProfileSwipeHint') && home.includes('gi-m7-pf-cards-fade'), 'swipe hint/fade not wired in HomeView');
     const zhCopy = getTheme('cyber-neon', 'zh').copy;
     const enCopy = getTheme('cyber-neon', 'en').copy;
-    assert.equal(zhCopy.m7ProfileSwipeHint, '左右滑动看更多');
-    assert.ok(enCopy.m7ProfileSwipeHint.length > 0);
+    assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[^}]*height: 100vh;[^}]*overflow: hidden/s, 'first screen must stay a 100vh clipped stage');
+    assert.match(aurora, /\.gi-m7-d-inner \{[^}]*padding: 142px var\(--m7-gutter\) 48px/s, 'direction D content lost its unified centered grid');
+    // ≥1800: 版心 = min(1800px, 100vw - 200px)，padding max(100px, (100% - 1800px)/2)。
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-profile \.gi-m7-top,\s*\.gi-m7-profile \.gi-m7-d-inner \{[\s\S]{0,220}padding-left: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);[\s\S]{0,160}padding-right: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\)/s, '2K direction D grid must use the min(1800px, 100vw - 200px) centered width');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-grid \{\s*gap: 72px;\s*\}/s, '2K card/copy column gap must scale to 72px');
+    assert.match(aurora, /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-d-title \{\s*font-size: 64px;\s*\}/s, '2K share-card headline must scale to 64px');
+    // Full-bleed moss vignette prevents solid dead-black side bands at 2560.
+    assert.match(aurora, /\.gi-m7-s1,\s*\.gi-m7-profile \{[\s\S]{0,900}radial-gradient\(920px 1050px at 0% 50%[\s\S]{0,260}radial-gradient\(920px 1050px at 100% 50%[\s\S]{0,300}radial-gradient\(2000px 1300px at 50% 50%, rgba\(var\(--m7-acc-rgb\), 0\.08\), transparent 100%\)/s, '2K full-bleed vignette/edge glow missing on the stage');
+    assert.match(aurora, /\.gi-m7-d-grid \{[^}]*grid-template-columns: minmax\(0, 1\.12fr\) minmax\(0, 1fr\)/s, 'desktop share card / copy must be a 48–52% two-column split');
+    assert.match(aurora, /\.gi-m7-d-stage \{[^}]*position: relative/s, 'card stage lost its glow positioning context');
+    assert.match(aurora, /\.gi-m7-d-card \{[^}]*aspect-ratio: 1200 \/ 630;[^}]*transform: rotate\(-2deg\)/s, 'real card stage lost its 1200×630 ratio / -2° tilt');
+    assert.match(aurora, /\.gi-m7-d-glow \{[^}]*radial-gradient\(closest-side, rgba\(var\(--m7-acc-rgb\), 0\.28\)/s, 'real card stage lost its outer glow');
+    assert.match(aurora, /\.gi-m7-d-foot \{[^}]*justify-content: space-between/s, 'bottom span/share row lost its split');
     assert.match(aurora, /\.gi-m7-share-overlay \{[^}]*position: fixed;[^}]*inset: 0/s, 'share overlay is not fixed full viewport');
     assert.match(aurora, /\.gi-m7-share-body \{[^}]*grid-template-columns: minmax\(250px, 320px\) minmax\(0, 1fr\)/s, 'desktop share modal must be preview-left, channels-right');
-    // Mobile: vertical stack, 3-column small stats, horizontal-scroll favorites, compact timeline, stacked CTA/share, fullscreen modal.
-    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-stats \{[^}]*width: 100%;[\s\S]*?\.gi-m7-pf-stat strong \{\s*font-size: 22px/s, 'mobile stats must become a compact 3-column row');
-    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-cards \{[^}]*display: flex;[\s\S]{0,220}overflow-x: auto/s, 'mobile favorite games must become a horizontal scroller');
-    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-card \{\s*flex: 0 0 216px;\s*width: 216px;\s*height: 177px;/s, 'mobile favorite cards must be enlarged to 216×177');
-    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-tl \{\s*height: 27px/s, 'mobile timeline must compress');
-    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-pf-actions \{[^}]*flex-direction: column/s, 'mobile CTA and share row must stack vertically');
+    // 390: single-column vertical stack, no horizontal overflow, stacked CTA/share, full-screen modal.
+    assert.match(aurora, /@media \(max-width: 900px\) \{[\s\S]*?\.gi-m7-d-grid \{\s*grid-template-columns: 1fr;/s, 'tablet/mobile must stack share card above copy');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-d-inner \{\s*min-height: 0;\s*padding: 64px 16px 14px;\s*\}/s, '390 content must use compact 16px gutters');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-d-title \{\s*font-size: 29px;/s, '390 headline must scale to 29px');
+    assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-d-foot \{[^}]*flex-direction: column/s, '390 span/share must stack vertically');
     assert.match(aurora, /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-share-dialog \{[^}]*width: 100%;[^}]*height: 100%/s, 'mobile share modal must be fullscreen');
     assert.match(aurora, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.gi-m7-globe-dot-core \{\s*animation: none !important/s, 'reduced motion must keep the city pulse disabled');
     assert.ok(!aurora.includes('.gi-m7-tile') && !aurora.includes('.gi-m7-empty') && !aurora.includes('.gi-m7-frame') && !aurora.includes('.gi-m7-wall'), 'old wall/frame/empty-slot CSS still exists');
+    assert.ok(!aurora.includes('.gi-m7-pf-tl') && !aurora.includes('.gi-m7-pf-timeline') && !aurora.includes('.gi-m7-pf-cards'), 'old timeline/favorite cards CSS still exists');
     assert.ok(home.includes('gi-m7-pf-demo') && home.includes('copy.m7ProfileDemoNote'), 'permanent demo note is not inside the first-screen header');
     assert.ok(share.includes("navigator.clipboard?.writeText") && share.includes("Escape") && share.includes("Tab"), 'share interactions guard drifted');
     assert.ok(!share.includes('window.open(') && !share.includes('posted to'), 'share UI fakes an external share');
-    // Issue 4: button says Copy site link and actually copies the site origin (not the /zh homepage path).
     assert.equal(zhCopy.m7ProfileShareCopyLink, '复制网站链接');
     assert.equal(zhCopy.m7ProfileShareCopy, '复制网站链接');
     assert.equal(enCopy.m7ProfileShareCopyLink, 'Copy site link');
     assert.equal(enCopy.m7ProfileShareCopy, 'Copy site link');
-    assert.ok(zhCopy.m7ProfileShareCopyLink.includes('网站') && !zhCopy.m7ProfileShareCopyLink.includes('档案'), 'zh copy wording must match site link');
-    assert.ok(share.includes('window.location.origin') && !share.includes('sharePath'), 'share copy must write the site origin, not a homepage path');
+    assert.ok(share.includes('window.location.origin') && !share.includes('sharePath'), 'share copy must write the site origin');
     assert.ok(!share.includes('复制档案链接') && !share.includes('Copy profile link'), 'old archive-link wording remains');
   });
 

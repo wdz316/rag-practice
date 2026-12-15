@@ -3,40 +3,52 @@ import { fill, formatNumber } from '@/domain/format';
 import type { Locale } from '@/types/player';
 import { HomeGlobe } from './home/HomeGlobe';
 import { ProfileShare } from './home/ProfileShare';
+import { getHomeDemoProfileProof, getHomeDemoShareCard } from './home/homeDemoShareCard';
 import {
   HOME_AGGREGATE_MIN_PLAYERS,
   HOME_AGGREGATE_PLAYERS,
   HOME_CITY_MIN_PLAYERS,
   HOME_CITY_STATS,
   HOME_DEMO_ACHIEVEMENTS,
+  HOME_DEMO_DATE_RANGE,
   HOME_DEMO_LIBRARY_GAMES,
   HOME_DEMO_NEVER_PLAYED,
-  HOME_DEMO_TIMELINE_YEARS,
   HOME_DEMO_TOP_GAMES,
   HOME_DEMO_TOTAL_HOURS,
   HOME_WALL_GAMES,
   filterQualifiedCities,
   homeDemoCoverUrl,
   homeDemoGameName,
+  homeDemoPercent,
 } from './home/homeDemoData';
 
 type SearchParams = Promise<{ player?: string }>;
 
+const EN_MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** 'YYYY.MM' -> 中文年月 / 英文月年；只做格式转换，不参与日期来源。 */
+function formatDemoMonth(yearMonth: string, locale: Locale): string {
+  const [year, month] = yearMonth.split('.');
+  if (!year || !month) return yearMonth;
+  if (locale === 'zh') return `${Number(year)} 年 ${Number(month)} 月`;
+  return `${EN_MONTHS[Number(month) - 1] ?? month} ${year}`;
+}
+
 /**
- * 首页 M7 三段式（方向 C）：第一屏整屏就是一份「别人的档案」实拍（头图带、
- * 小字 + 标题、头像/昵称/签名、三项数字、最爱游戏 Top5、时间轴、唯一 CTA 与
- * 分享弹层），第二屏示例数据（12 城地球 + 示例卡 + 聚合下限闸门），第三屏
- * 能做什么 + 愿景。
+ * 首页 M7 三段式（方向 D：分享卡当主角）：第一屏左侧直接展示档案页同一组件
+ * renderCard() 生成的 1200×630 真分享卡，右侧是标题 + 三行可派生证明 + 唯一
+ * CTA，底部是跨度行与分享条；第二屏 12 城地球、第三屏能做什么 + 愿景不变。
  *
  * 红线：全页只有一个转化入口（首屏「开启我的档案」），第二、三屏不放第二个
- * 按钮或链接式入口（地球热点是演示交互按钮，不是转化 CTA；分享弹层里的
- * 渠道按钮是分享操作，不是注册或账户入口）；页内所有示例数字都来自
- * homeDemoData（示例数据，不得进入 /player 或任何档案页数据源）；本阶段纯
- * 前端，不新增接口。旧封面墙与 GlobalHeat 文件保留留档但不再被首页引用，
- * 空槽常量、墙面与展框样式均已下线。
+ * 按钮或链接式入口（地球热点与分享渠道不是注册/账户入口）；页内所有示例
+ * 数字都来自 homeDemoData 或档案页现有 mock 轨迹派生（示例数据，不得进入
+ * /player 或任何档案页数据源）；旧封面墙 / 空槽 / 时间轴已从首页移除。
  *
  * 文案全部走主题 copy（m7* 键，中英双份）；本组件只负责取玩家参数以便
- * CTA / 分享 / 语言切换保留 ?player=，不使用签名数据渲染任何数字。
+ * CTA / 分享 / 语言切换保留 ?player=，演示数字不随 ?player= 变化。
  */
 export async function HomeView({
   locale,
@@ -55,18 +67,35 @@ export async function HomeView({
   const enHome = homePath('en', playerParam);
   const zhHome = homePath('zh', playerParam);
 
-  const longest = HOME_WALL_GAMES.reduce((best, game) => (game.hours > best.hours ? game : best));
+  const longest = HOME_DEMO_TOP_GAMES[0] ?? HOME_WALL_GAMES.reduce((best, game) => (game.hours > best.hours ? game : best));
   const aggregateSufficient = HOME_AGGREGATE_PLAYERS >= HOME_AGGREGATE_MIN_PLAYERS;
 
-  const trustItems = [copy.m7Trust1, copy.m7Trust2, copy.m7Trust3, copy.m7Trust4];
   const profileName = copy.m7ProfileName;
-  const favoriteGames = HOME_DEMO_TOP_GAMES.map((game) => ({
+  const shareTopGames = HOME_DEMO_TOP_GAMES.slice(0, 3).map((game) => ({
     appId: game.appId,
     name: homeDemoGameName(game, locale),
     hours: game.hours,
     coverUrl: homeDemoCoverUrl(game),
   }));
-  const shareTopGames = favoriteGames.slice(0, 3);
+  const demoCardUri = await getHomeDemoShareCard(locale);
+  const profileProof = getHomeDemoProfileProof(locale);
+  const proof1Desc = fill(copy.m7DProof1Desc, {
+    name: homeDemoGameName(longest, locale),
+    pct: homeDemoPercent(longest),
+  });
+  const proof2Desc = fill(copy.m7DProof2Desc, {
+    perfect: formatNumber(profileProof.perfectCount, tag),
+  });
+  const proof3Desc = fill(copy.m7DProof3Desc, { arc: profileProof.arcName });
+  const spanStart = formatDemoMonth(HOME_DEMO_DATE_RANGE.start, locale);
+  const spanEnd = formatDemoMonth(HOME_DEMO_DATE_RANGE.end, locale);
+  const spanText = fill(copy.m7DSpan, {
+    start: spanStart,
+    end: spanEnd,
+    games: formatNumber(HOME_DEMO_LIBRARY_GAMES, tag),
+    achievements: formatNumber(HOME_DEMO_ACHIEVEMENTS, tag),
+    perfect: formatNumber(profileProof.perfectCount, tag),
+  });
 
   // Globe demo data: 12 cities derived from the 128-title pool; cities under
   // HOME_CITY_MIN_PLAYERS are filtered out before rendering (never shown as 0).
@@ -87,8 +116,7 @@ export async function HomeView({
 
   return (
     <div className="gi-m7">
-      <section className="gi-m7-s1 gi-m7-profile" aria-labelledby="gi-m7-profile-title">
-        <div className="gi-m7-pf-banner" aria-hidden="true" />
+      <section className="gi-m7-s1 gi-m7-profile gi-m7-d1" aria-labelledby="gi-m7-d-title">
         <header className="gi-m7-top gi-m7-pf-top">
           <div className="gi-m7-brand">
             <span className="gi-m7-mark" aria-hidden="true">
@@ -133,97 +161,57 @@ export async function HomeView({
           </div>
         </header>
 
-        <div className="gi-m7-pf-inner">
-          <div className="gi-m7-pf-intro">
-            <p className="gi-m7-pf-kicker">{copy.m7ProfileKicker}</p>
-            <h1 className="gi-m7-pf-title" id="gi-m7-profile-title">
-              {copy.m7ProfileTitleA}
-              <b>{copy.m7ProfileTitleHi}</b>
-            </h1>
-          </div>
-
-          <div className="gi-m7-pf-identity">
-            <span
-              className="gi-m7-pf-avatar"
-              role="img"
-              aria-label={fill(copy.avatarAlt, { name: profileName })}
-            />
-            <div className="gi-m7-pf-idtext">
-              <p className="gi-m7-pf-name">{profileName}</p>
-              <p className="gi-m7-pf-sign">{copy.m7ProfileSignature}</p>
+        <div className="gi-m7-d-inner">
+          <div className="gi-m7-d-grid">
+            <div className="gi-m7-d-stage">
+              <div className="gi-m7-d-glow" aria-hidden="true" />
+              <figure className="gi-m7-d-card">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={demoCardUri}
+                  alt={copy.m7DCardAlt}
+                  width={1200}
+                  height={630}
+                  loading="eager"
+                  decoding="async"
+                />
+              </figure>
+              <p className="gi-m7-d-cap">{copy.m7DCardCaption}</p>
             </div>
-            <div className="gi-m7-pf-stats">
-              <div className="gi-m7-pf-stat">
-                <strong>{formatNumber(HOME_DEMO_TOTAL_HOURS, tag)}</strong>
-                <span>{copy.m7ProfileStatHours}</span>
-              </div>
-              <div className="gi-m7-pf-stat">
-                <strong>{formatNumber(HOME_DEMO_LIBRARY_GAMES, tag)}</strong>
-                <span>{copy.m7ProfileStatGames}</span>
-              </div>
-              <div className="gi-m7-pf-stat">
-                <strong>{formatNumber(HOME_DEMO_ACHIEVEMENTS, tag)}</strong>
-                <span>{copy.m7ProfileStatAchievements}</span>
-              </div>
-            </div>
-          </div>
 
-          <section className="gi-m7-pf-fav" aria-labelledby="gi-m7-pf-fav-title">
-            <h2 className="gi-m7-pf-sec" id="gi-m7-pf-fav-title">
-              {copy.m7ProfileFavLabel}
-            </h2>
-            <div className="gi-m7-pf-cards-wrap">
-              <ul className="gi-m7-pf-cards">
-                {favoriteGames.map((game) => (
-                  <li className="gi-m7-pf-card" key={game.appId} data-app={game.appId}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={game.coverUrl}
-                      alt={fill(copy.coverAlt, { name: game.name })}
-                      width={616}
-                      height={353}
-                      loading="eager"
-                      draggable={false}
-                    />
-                    <span className="gi-m7-pf-card-hrs">
-                      {fill(copy.m7ProfileHoursShort, { hours: formatNumber(game.hours, tag) })}
-                    </span>
-                    <span className="gi-m7-pf-card-shade" aria-hidden="true" />
-                    <span className="gi-m7-pf-card-name">{game.name}</span>
-                  </li>
-                ))}
-              </ul>
-              <span className="gi-m7-pf-cards-fade" aria-hidden="true" />
-              <span className="gi-m7-pf-swipe">{copy.m7ProfileSwipeHint}</span>
-            </div>
-          </section>
-
-          <section className="gi-m7-pf-timeline" aria-labelledby="gi-m7-pf-timeline-title">
-            <h2 className="gi-m7-pf-sec" id="gi-m7-pf-timeline-title">
-              {copy.m7ProfileTimelineLabel}
-            </h2>
-            <ol className="gi-m7-pf-tl">
-              {HOME_DEMO_TIMELINE_YEARS.map((year) => (
-                <li key={year}>
-                  <i aria-hidden="true" />
-                  <span>{year}</span>
+            <div className="gi-m7-d-copy">
+              <p className="gi-m7-d-kicker">{copy.m7DKicker}</p>
+              <h1 className="gi-m7-d-title" id="gi-m7-d-title">
+                {fill(copy.m7DTitle, { hours: formatNumber(HOME_DEMO_TOTAL_HOURS, tag) })}
+              </h1>
+              <p className="gi-m7-d-sub">{copy.m7DSub}</p>
+              <ul className="gi-m7-d-proof">
+                <li>
+                  <span className="gi-m7-d-proof-label">{copy.m7DProof1Label}</span>
+                  <b className="gi-m7-d-proof-value">{formatNumber(longest.hours, tag)}h</b>
+                  <span className="gi-m7-d-proof-desc">{proof1Desc}</span>
                 </li>
-              ))}
-            </ol>
-          </section>
-
-          <div className="gi-m7-pf-actions">
-            <div className="gi-m7-pf-actions-l">
+                <li>
+                  <span className="gi-m7-d-proof-label">{copy.m7DProof2Label}</span>
+                  <b className="gi-m7-d-proof-value">{formatNumber(HOME_DEMO_ACHIEVEMENTS, tag)}</b>
+                  <span className="gi-m7-d-proof-desc">{proof2Desc}</span>
+                </li>
+                <li>
+                  <span className="gi-m7-d-proof-label">{copy.m7DProof3Label}</span>
+                  <b className="gi-m7-d-proof-value">{profileProof.arcShare}%</b>
+                  <span className="gi-m7-d-proof-desc">{proof3Desc}</span>
+                </li>
+              </ul>
               <a className="gi-m7-cta" href={profileHref}>
                 <span>{copy.m7Cta}</span>
                 <i aria-hidden="true">→</i>
               </a>
-              <p className="gi-m7-trust">
-                {trustItems.map((item) => (
-                  <span key={item}>{item}</span>
-                ))}
-              </p>
+              <p className="gi-m7-d-trust">{copy.m7DTrust}</p>
             </div>
+          </div>
+
+          <div className="gi-m7-d-foot">
+            <p className="gi-m7-d-span">{spanText}</p>
             <ProfileShare
               locale={locale}
               totalHours={HOME_DEMO_TOTAL_HOURS}

@@ -186,9 +186,8 @@ export const HOME_DEMO_NEVER_PLAYED = HOME_WALL_GAMES.filter((game) => game.hour
 export const HOME_DEMO_DEFAULT_INDEX = HOME_WALL_GAMES.findIndex((game) => game.appId === 1245620);
 
 /**
- * 首屏「最爱的游戏 · 按时间」与分享卡 Top3 的游戏：直接取 128 池内时长
- * Top5（艾尔登法环 612 / 黑神话：悟空 388 / 博德之门 3 241 / 星露谷 196 /
- * 巫师 3 174），不另换一套，也不写死名称或时长。
+ * 128 池内时长 Top5（艾尔登法环 612 / 黑神话：悟空 388 / 博德之门 3 241 /
+ * 星露谷 196 / 巫师 3 174）；首页“封神单品”与分享卡 Top3 直接取这里。
  */
 export const HOME_DEMO_TOP_GAMES: HomeDemoGame[] = [...HOME_WALL_GAMES]
   .sort((a, b) => b.hours - a.hours || a.appId - b.appId)
@@ -197,8 +196,23 @@ export const HOME_DEMO_TOP_GAMES: HomeDemoGame[] = [...HOME_WALL_GAMES]
 /** 演示成就总数：仅从 17 款主力游戏已有的 achievements 字段累加派生，不写死 312。 */
 export const HOME_DEMO_ACHIEVEMENTS = HOME_CORE_GAMES.reduce((sum, game) => sum + game.achievements, 0);
 
-/** 首屏游戏时间轴节点年份（示例档案实拍）。 */
-export const HOME_DEMO_TIMELINE_YEARS = [2020, 2021, 2023, 2024, 2026] as const;
+/** 17 款主力的成就总数（分母）：用于分享卡完成度环，仍由池派生。 */
+export const HOME_DEMO_ACHIEVEMENTS_TOTAL = HOME_CORE_GAMES.reduce(
+  (sum, game) => sum + game.achievementsTotal,
+  0,
+);
+
+/**
+ * 首页底部跨度日期：取自 128 池内游戏 from/to 的最早/最晚月份（不手写日期）。
+ * 37 款未打开的游戏没有日期；91 款有日期的正好是全部玩过的游戏。
+ */
+const HOME_DEMO_DATED_GAMES = HOME_WALL_GAMES.filter((game) => game.from && game.to);
+export const HOME_DEMO_DATE_RANGE = {
+  start: [...HOME_DEMO_DATED_GAMES].map((game) => game.from).sort()[0] ?? '',
+  end: [...HOME_DEMO_DATED_GAMES].map((game) => game.to).sort().at(-1) ?? '',
+  datedGames: HOME_DEMO_DATED_GAMES.length,
+  totalGames: HOME_WALL_GAMES.length,
+} as const;
 
 /**
  * 全站聚合下限（红线集中处）：真实玩家样本未达到该下限时，第二屏只渲染
