@@ -1,20 +1,26 @@
 /**
  * 首页 M7 演示数据 —— 示例数据，不得进入档案页。
  *
- * 这 17 款游戏、2486 小时总量和「买了没打开过」数字只服务于首页第一屏的
- * 封面墙、会走的展框和第二屏示例卡。它们是写死的演示样本，不是任何玩家
- * 的真实记录：不得接入 /player 或 /zh/player 的数据源，不得与 mock/live
- * 玩家数据混用，也不得出现在分享卡里。页面上凡引用这里数字的位置都必须
- * 带「示例」小标签（第二屏卡片右上角、顶栏示例数据胶囊）。
+ * 只服务于首页第一屏封面墙、会走的展框、第二屏示例卡与地球演示面板。
+ * 不是任何玩家的真实记录：不得接入 /player 或 /zh/player 的数据源，不得与
+ * mock/live 玩家数据混用，也不得出现在分享卡里。页面上凡引用这里数字的
+ * 位置都必须带「示例」小标签（第二屏卡片右上角、顶栏示例数据胶囊）。
  *
- * 封面走 Steam CDN capsule_616x353.jpg；2622380（黑夜君临）没有 capsule，
- * 只有 header.jpg，因此单独标记 artType。
+ * 封面池共 128 款真实 Steam 游戏，与副文案「十年 128 款」对齐：
+ * - 17 款主力游戏（HOME_CORE_GAMES）：示例时长保持原值不变，Top5 与展框
+ *   默认游戏（艾尔登法环 612h）都在这 17 款里；
+ * - 111 款长尾游戏（HOME_WALL_SUPPLEMENT）：Steam 商店 API 取得中英文名，
+ *   封面逐个验证 CDN 200（全部 capsule_616x353，404 时退回 header）；
+ *   其中 37 款买了没打开（hours=0，不计入总时长），其余 74 款按长尾给
+ *   1–30h 为主、少数 30–62h 的示例时长。
+ *
+ * 封面走 Steam CDN capsule_616x353.jpg；2622380（黑夜君临）只有 header.jpg。
  */
 export interface HomeDemoGame {
   appId: number;
   nameZh: string;
   nameEn: string;
-  /** 示例累计时长（小时）。 */
+  /** 示例累计时长（小时）；0 表示买了没打开。 */
   hours: number;
   achievements: number;
   achievementsTotal: number;
@@ -23,7 +29,8 @@ export interface HomeDemoGame {
   artType: 'capsule_616x353' | 'header';
 }
 
-export const HOME_DEMO_GAMES: HomeDemoGame[] = [
+/** 17 款主力游戏：时长/成就/时间跨度保持原值不变（Top5 不变）。 */
+export const HOME_CORE_GAMES: HomeDemoGame[] = [
   { appId: 292030, nameZh: '巫师 3', nameEn: 'The Witcher 3', hours: 174, achievements: 78, achievementsTotal: 78, from: '2016.05', to: '2016.09', artType: 'capsule_616x353' },
   { appId: 413150, nameZh: '星露谷物语', nameEn: 'Stardew Valley', hours: 196, achievements: 41, achievementsTotal: 40, from: '2016.10', to: '2021.03', artType: 'capsule_616x353' },
   { appId: 367520, nameZh: '空洞骑士', nameEn: 'Hollow Knight', hours: 71, achievements: 63, achievementsTotal: 63, from: '2018.02', to: '2018.06', artType: 'capsule_616x353' },
@@ -43,17 +50,138 @@ export const HOME_DEMO_GAMES: HomeDemoGame[] = [
   { appId: 2622380, nameZh: '黑夜君临', nameEn: 'Nightreign', hours: 22, achievements: 11, achievementsTotal: 30, from: '2026.03', to: '2026.06', artType: 'header' },
 ];
 
-/** 演示玩家十年总时长（小时）。17 款展示游戏合计 2392h，其余为样本库未上墙部分。 */
-export const HOME_DEMO_TOTAL_HOURS = 2486;
+/** 新增 111 款长尾真实游戏（中英文名来自 Steam 商店 API，封面已验证 200）。 */
+export const HOME_WALL_SUPPLEMENT: HomeDemoGame[] = [
+  { appId: 1468810, nameZh: "鬼谷八荒", nameEn: "鬼谷八荒 Tale of Immortal", hours: 4, achievements: 1, achievementsTotal: 12, from: '2016.01', to: '2016.01', artType: 'capsule_616x353' },
+  { appId: 1366540, nameZh: "戴森球计划", nameEn: "Dyson Sphere Program", hours: 11, achievements: 4, achievementsTotal: 24, from: '2019.06', to: '2019.07', artType: 'capsule_616x353' },
+  { appId: 1203220, nameZh: "永劫无间", nameEn: "NARAKA: BLADEPOINT", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 838350, nameZh: "太吾绘卷：天幕心帷", nameEn: "The Scroll of Taiwu : Beyond The Dome", hours: 25, achievements: 14, achievementsTotal: 48, from: '2025.07', to: '2025.08', artType: 'capsule_616x353' },
+  { appId: 666140, nameZh: "波西亚时光", nameEn: "My Time at Portia", hours: 2, achievements: 4, achievementsTotal: 60, from: '2018.03', to: '2018.03', artType: 'capsule_616x353' },
+  { appId: 1217060, nameZh: "枪火重生", nameEn: "Gunfire Reborn", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1296830, nameZh: "暖雪 Warm Snow", nameEn: "暖雪 Warm Snow", hours: 16, achievements: 3, achievementsTotal: 12, from: '2024.04', to: '2024.04', artType: 'capsule_616x353' },
+  { appId: 1084600, nameZh: "沙石镇时光", nameEn: "My Time at Sandrock", hours: 23, achievements: 7, achievementsTotal: 24, from: '2017.09', to: '2017.10', artType: 'capsule_616x353' },
+  { appId: 730, nameZh: "Counter-Strike 2", nameEn: "Counter-Strike 2", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 570, nameZh: "Dota 2", nameEn: "Dota 2", hours: 7, achievements: 6, achievementsTotal: 48, from: '2023.01', to: '2023.02', artType: 'capsule_616x353' },
+  { appId: 578080, nameZh: "PUBG: BATTLEGROUNDS", nameEn: "PUBG: BATTLEGROUNDS", hours: 62, achievements: 40, achievementsTotal: 60, from: '2016.06', to: '2016.10', artType: 'capsule_616x353' },
+  { appId: 1172470, nameZh: "Apex Legends™", nameEn: "Apex Legends™", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 359550, nameZh: "彩虹六号：围攻", nameEn: "Tom Clancy's Rainbow Six Siege", hours: 28, achievements: 4, achievementsTotal: 12, from: '2022.07', to: '2022.07', artType: 'capsule_616x353' },
+  { appId: 553850, nameZh: "HELLDIVERS™ 绝地潜兵2", nameEn: "HELLDIVERS™ 2", hours: 5, achievements: 2, achievementsTotal: 24, from: '2025.03', to: '2025.04', artType: 'capsule_616x353' },
+  { appId: 271590, nameZh: "Grand Theft Auto V 传承版", nameEn: "Grand Theft Auto V Legacy", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1174180, nameZh: "Red Dead Redemption 2", nameEn: "Red Dead Redemption 2", hours: 19, achievements: 12, achievementsTotal: 48, from: '2021.04', to: '2021.05', artType: 'capsule_616x353' },
+  { appId: 440, nameZh: "Team Fortress 2", nameEn: "Team Fortress 2", hours: 26, achievements: 19, achievementsTotal: 60, from: '2024.09', to: '2024.09', artType: 'capsule_616x353' },
+  { appId: 252950, nameZh: "Rocket League®", nameEn: "Rocket League®", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 550, nameZh: "Left 4 Dead 2", nameEn: "Left 4 Dead 2", hours: 10, achievements: 2, achievementsTotal: 12, from: '2020.01', to: '2020.01', artType: 'capsule_616x353' },
+  { appId: 582010, nameZh: "Monster Hunter: World", nameEn: "Monster Hunter: World", hours: 17, achievements: 5, achievementsTotal: 24, from: '2023.06', to: '2023.07', artType: 'capsule_616x353' },
+  { appId: 4000, nameZh: "Garry's Mod", nameEn: "Garry's Mod", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1446780, nameZh: "MONSTER HUNTER RISE", nameEn: "MONSTER HUNTER RISE", hours: 1, achievements: 3, achievementsTotal: 48, from: '2019.07', to: '2019.08', artType: 'capsule_616x353' },
+  { appId: 2246340, nameZh: "Monster Hunter Wilds", nameEn: "Monster Hunter Wilds", hours: 55, achievements: 36, achievementsTotal: 60, from: '2022.03', to: '2022.07', artType: 'capsule_616x353' },
+  { appId: 1888160, nameZh: "机战佣兵™VI 境界天火™", nameEn: "ARMORED CORE™ VI FIRES OF RUBICON™", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 374320, nameZh: "DARK SOULS™ III", nameEn: "DARK SOULS™ III", hours: 22, achievements: 3, achievementsTotal: 12, from: '2018.04', to: '2018.04', artType: 'capsule_616x353' },
+  { appId: 377160, nameZh: "Fallout 4", nameEn: "Fallout 4", hours: 29, achievements: 8, achievementsTotal: 24, from: '2021.09', to: '2021.10', artType: 'capsule_616x353' },
+  { appId: 22380, nameZh: "Fallout: New Vegas", nameEn: "Fallout: New Vegas", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 489830, nameZh: "The Elder Scrolls V: Skyrim Special Edition", nameEn: "The Elder Scrolls V: Skyrim Special Edition", hours: 13, achievements: 9, achievementsTotal: 48, from: '2017.01', to: '2017.02', artType: 'capsule_616x353' },
+  { appId: 203160, nameZh: "Tomb Raider Game of the Year", nameEn: "Tomb Raider Game of the Year", hours: 20, achievements: 15, achievementsTotal: 60, from: '2020.06', to: '2020.06', artType: 'capsule_616x353' },
+  { appId: 49520, nameZh: "Borderlands 2", nameEn: "Borderlands 2", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 391220, nameZh: "Rise of the Tomb Raider™", nameEn: "Rise of the Tomb Raider™", hours: 4, achievements: 1, achievementsTotal: 12, from: '2016.07', to: '2016.07', artType: 'capsule_616x353' },
+  { appId: 207610, nameZh: "The Walking Dead", nameEn: "The Walking Dead", hours: 11, achievements: 4, achievementsTotal: 24, from: '2019.03', to: '2019.04', artType: 'capsule_616x353' },
+  { appId: 427520, nameZh: "Factorio", nameEn: "Factorio", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 526870, nameZh: "幸福工厂", nameEn: "Satisfactory", hours: 25, achievements: 14, achievementsTotal: 48, from: '2025.04', to: '2025.05', artType: 'capsule_616x353' },
+  { appId: 281990, nameZh: "Stellaris", nameEn: "Stellaris", hours: 49, achievements: 32, achievementsTotal: 60, from: '2018.09', to: '2019.01', artType: 'capsule_616x353' },
+  { appId: 319630, nameZh: "Life is Strange - Episode 1", nameEn: "Life is Strange - Episode 1", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 289070, nameZh: "Sid Meier’s Civilization® VI", nameEn: "Sid Meier’s Civilization® VI", hours: 16, achievements: 3, achievementsTotal: 12, from: '2024.01', to: '2024.01', artType: 'capsule_616x353' },
+  { appId: 236850, nameZh: "Europa Universalis IV", nameEn: "Europa Universalis IV", hours: 23, achievements: 7, achievementsTotal: 24, from: '2017.06', to: '2017.07', artType: 'capsule_616x353' },
+  { appId: 255710, nameZh: "Cities: Skylines", nameEn: "Cities: Skylines", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 949230, nameZh: "《都市：天际线2》", nameEn: "Cities: Skylines II", hours: 7, achievements: 6, achievementsTotal: 48, from: '2023.07', to: '2023.08', artType: 'capsule_616x353' },
+  { appId: 394360, nameZh: "Hearts of Iron IV", nameEn: "Hearts of Iron IV", hours: 14, achievements: 11, achievementsTotal: 60, from: '2016.03', to: '2016.03', artType: 'capsule_616x353' },
+  { appId: 457140, nameZh: "缺氧", nameEn: "Oxygen Not Included", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 323190, nameZh: "冰汽时代", nameEn: "Frostpunk", hours: 28, achievements: 4, achievementsTotal: 12, from: '2022.04', to: '2022.04', artType: 'capsule_616x353' },
+  { appId: 813780, nameZh: "Age of Empires II: Definitive Edition", nameEn: "Age of Empires II: Definitive Edition", hours: 5, achievements: 2, achievementsTotal: 24, from: '2025.09', to: '2025.10', artType: 'capsule_616x353' },
+  { appId: 294100, nameZh: "边缘世界 RimWorld", nameEn: "RimWorld", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1466860, nameZh: "Age of Empires IV: Anniversary Edition", nameEn: "Age of Empires IV: Anniversary Edition", hours: 19, achievements: 12, achievementsTotal: 48, from: '2021.01', to: '2021.02', artType: 'capsule_616x353' },
+  { appId: 220200, nameZh: "Kerbal Space Program", nameEn: "Kerbal Space Program", hours: 45, achievements: 30, achievementsTotal: 60, from: '2024.06', to: '2024.10', artType: 'capsule_616x353' },
+  { appId: 703080, nameZh: "动物园之星", nameEn: "Planet Zoo", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 244850, nameZh: "Space Engineers", nameEn: "Space Engineers", hours: 10, achievements: 2, achievementsTotal: 12, from: '2020.07', to: '2020.07', artType: 'capsule_616x353' },
+  { appId: 493340, nameZh: "过山车之星", nameEn: "Planet Coaster", hours: 17, achievements: 5, achievementsTotal: 24, from: '2023.03', to: '2023.04', artType: 'capsule_616x353' },
+  { appId: 1336490, nameZh: "风暴之城 Against the Storm", nameEn: "Against the Storm", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 264710, nameZh: "Subnautica - 深海迷航", nameEn: "Subnautica", hours: 1, achievements: 3, achievementsTotal: 48, from: '2019.04', to: '2019.05', artType: 'capsule_616x353' },
+  { appId: 275850, nameZh: "No Man's Sky 无人深空", nameEn: "No Man's Sky", hours: 8, achievements: 8, achievementsTotal: 60, from: '2022.09', to: '2022.09', artType: 'capsule_616x353' },
+  { appId: 242760, nameZh: "The Forest", nameEn: "The Forest", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1326470, nameZh: "Sons Of The Forest", nameEn: "Sons Of The Forest", hours: 22, achievements: 3, achievementsTotal: 12, from: '2018.01', to: '2018.01', artType: 'capsule_616x353' },
+  { appId: 848450, nameZh: "深海迷航：冰点之下", nameEn: "Subnautica: Below Zero", hours: 29, achievements: 8, achievementsTotal: 24, from: '2021.06', to: '2021.07', artType: 'capsule_616x353' },
+  { appId: 251570, nameZh: "7 Days to Die", nameEn: "7 Days to Die", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 346110, nameZh: "ARK: Survival Evolved", nameEn: "ARK: Survival Evolved", hours: 13, achievements: 9, achievementsTotal: 48, from: '2017.07', to: '2017.08', artType: 'capsule_616x353' },
+  { appId: 1203620, nameZh: "雾锁王国 (Enshrouded)", nameEn: "Enshrouded", hours: 42, achievements: 28, achievementsTotal: 60, from: '2020.03', to: '2020.07', artType: 'capsule_616x353' },
+  { appId: 892970, nameZh: "Valheim: 英灵神殿", nameEn: "Valheim", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 728880, nameZh: "Overcooked! 2", nameEn: "Overcooked! 2", hours: 4, achievements: 1, achievementsTotal: 12, from: '2016.04', to: '2016.04', artType: 'capsule_616x353' },
+  { appId: 477160, nameZh: "人类一败涂地 / Human Fall Flat", nameEn: "Human Fall Flat", hours: 11, achievements: 4, achievementsTotal: 24, from: '2019.09', to: '2019.10', artType: 'capsule_616x353' },
+  { appId: 1604030, nameZh: "夜族崛起", nameEn: "V Rising", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 548430, nameZh: "深岩银河", nameEn: "Deep Rock Galactic", hours: 25, achievements: 14, achievementsTotal: 48, from: '2025.01', to: '2025.02', artType: 'capsule_616x353' },
+  { appId: 322330, nameZh: "饥荒联机版", nameEn: "Don't Starve Together", hours: 2, achievements: 4, achievementsTotal: 60, from: '2018.06', to: '2018.06', artType: 'capsule_616x353' },
+  { appId: 391540, nameZh: "Undertale", nameEn: "Undertale", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 460950, nameZh: "武士 零", nameEn: "Katana ZERO", hours: 16, achievements: 3, achievementsTotal: 12, from: '2024.07', to: '2024.07', artType: 'capsule_616x353' },
+  { appId: 387290, nameZh: "Ori and the Blind Forest: Definitive Edition", nameEn: "Ori and the Blind Forest: Definitive Edition", hours: 23, achievements: 7, achievementsTotal: 24, from: '2017.03', to: '2017.04', artType: 'capsule_616x353' },
+  { appId: 1057090, nameZh: "Ori and the Will of the Wisps", nameEn: "Ori and the Will of the Wisps", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 311690, nameZh: "挺进地牢", nameEn: "Enter the Gungeon", hours: 7, achievements: 6, achievementsTotal: 48, from: '2023.04', to: '2023.05', artType: 'capsule_616x353' },
+  { appId: 268910, nameZh: "Cuphead", nameEn: "Cuphead", hours: 38, achievements: 26, achievementsTotal: 60, from: '2016.09', to: '2017.01', artType: 'capsule_616x353' },
+  { appId: 1313140, nameZh: "咩咩启示录", nameEn: "Cult of the Lamb", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1868140, nameZh: "潜水员戴夫 DAVE THE DIVER", nameEn: "DAVE THE DIVER", hours: 28, achievements: 4, achievementsTotal: 12, from: '2022.01', to: '2022.01', artType: 'capsule_616x353' },
+  { appId: 753640, nameZh: "Outer Wilds", nameEn: "Outer Wilds", hours: 5, achievements: 2, achievementsTotal: 24, from: '2025.06', to: '2025.07', artType: 'capsule_616x353' },
+  { appId: 972660, nameZh: "《Spiritfarer®》Farewell版", nameEn: "Spiritfarer®: Farewell Edition", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1150690, nameZh: "OMORI", nameEn: "OMORI", hours: 19, achievements: 12, achievementsTotal: 48, from: '2021.07', to: '2021.08', artType: 'capsule_616x353' },
+  { appId: 736260, nameZh: "Baba Is You", nameEn: "Baba Is You", hours: 26, achievements: 19, achievementsTotal: 60, from: '2024.03', to: '2024.03', artType: 'capsule_616x353' },
+  { appId: 306130, nameZh: "《上古卷轴OL》", nameEn: "The Elder Scrolls® Online", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1147560, nameZh: "小骨：英雄杀手(Skul: The Hero Slayer)", nameEn: "Skul: The Hero Slayer", hours: 10, achievements: 2, achievementsTotal: 12, from: '2020.04', to: '2020.04', artType: 'capsule_616x353' },
+  { appId: 1222670, nameZh: "The Sims™ 4", nameEn: "The Sims™ 4", hours: 17, achievements: 5, achievementsTotal: 24, from: '2023.09', to: '2023.10', artType: 'capsule_616x353' },
+  { appId: 1063730, nameZh: "New World: Aeternum", nameEn: "New World: Aeternum", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1551360, nameZh: "极限竞速：地平线 5", nameEn: "Forza Horizon 5", hours: 1, achievements: 3, achievementsTotal: 48, from: '2019.01', to: '2019.02', artType: 'capsule_616x353' },
+  { appId: 945360, nameZh: "Among Us", nameEn: "Among Us", hours: 36, achievements: 25, achievementsTotal: 60, from: '2022.06', to: '2022.10', artType: 'capsule_616x353' },
+  { appId: 244210, nameZh: "神力科莎 Assetto Corsa", nameEn: "Assetto Corsa", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 2073850, nameZh: "THE FINALS", nameEn: "THE FINALS", hours: 22, achievements: 3, achievementsTotal: 12, from: '2018.07', to: '2018.07', artType: 'capsule_616x353' },
+  { appId: 739630, nameZh: "Phasmophobia 恐鬼症", nameEn: "Phasmophobia", hours: 29, achievements: 8, achievementsTotal: 24, from: '2021.03', to: '2021.04', artType: 'capsule_616x353' },
+  { appId: 1966720, nameZh: "Lethal Company", nameEn: "Lethal Company", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 108600, nameZh: "Project Zomboid", nameEn: "Project Zomboid", hours: 13, achievements: 9, achievementsTotal: 48, from: '2017.04', to: '2017.05', artType: 'capsule_616x353' },
+  { appId: 107410, nameZh: "武装突袭3", nameEn: "Arma 3", hours: 20, achievements: 15, achievementsTotal: 60, from: '2020.09', to: '2020.09', artType: 'capsule_616x353' },
+  { appId: 393380, nameZh: "Squad", nameEn: "Squad", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 686810, nameZh: "人间地狱", nameEn: "Hell Let Loose", hours: 4, achievements: 1, achievementsTotal: 12, from: '2016.01', to: '2016.01', artType: 'capsule_616x353' },
+  { appId: 219740, nameZh: "饥荒", nameEn: "Don't Starve", hours: 11, achievements: 4, achievementsTotal: 24, from: '2019.06', to: '2019.07', artType: 'capsule_616x353' },
+  { appId: 594650, nameZh: "猎杀：对决 1896", nameEn: "Hunt: Showdown 1896", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 304930, nameZh: "Unturned", nameEn: "Unturned", hours: 25, achievements: 14, achievementsTotal: 48, from: '2025.07', to: '2025.08', artType: 'capsule_616x353' },
+  { appId: 1237970, nameZh: "Titanfall® 2", nameEn: "Titanfall® 2", hours: 34, achievements: 23, achievementsTotal: 60, from: '2018.03', to: '2018.07', artType: 'capsule_616x353' },
+  { appId: 1593500, nameZh: "God of War", nameEn: "God of War", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1238810, nameZh: "战地风云 5", nameEn: "Battlefield™ V", hours: 16, achievements: 3, achievementsTotal: 12, from: '2024.04', to: '2024.04', artType: 'capsule_616x353' },
+  { appId: 440900, nameZh: "Conan Exiles Enhanced", nameEn: "Conan Exiles Enhanced", hours: 23, achievements: 7, achievementsTotal: 24, from: '2017.09', to: '2017.10', artType: 'capsule_616x353' },
+  { appId: 238960, nameZh: "Path of Exile", nameEn: "Path of Exile", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 214950, nameZh: "全面战争：罗马2 - 帝皇版", nameEn: "Total War: ROME II - Emperor Edition", hours: 7, achievements: 6, achievementsTotal: 48, from: '2023.01', to: '2023.02', artType: 'capsule_616x353' },
+  { appId: 201810, nameZh: "Wolfenstein: The New Order", nameEn: "Wolfenstein: The New Order", hours: 14, achievements: 11, achievementsTotal: 60, from: '2016.06', to: '2016.06', artType: 'capsule_616x353' },
+  { appId: 400, nameZh: "Portal", nameEn: "Portal", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 620, nameZh: "Portal 2", nameEn: "Portal 2", hours: 28, achievements: 4, achievementsTotal: 12, from: '2022.07', to: '2022.07', artType: 'capsule_616x353' },
+  { appId: 1817070, nameZh: "Marvel’s Spider-Man Remastered", nameEn: "Marvel’s Spider-Man Remastered", hours: 5, achievements: 2, achievementsTotal: 24, from: '2025.03', to: '2025.04', artType: 'capsule_616x353' },
+  { appId: 2050650, nameZh: "Resident Evil 4", nameEn: "Resident Evil 4", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 883710, nameZh: "Resident Evil 2", nameEn: "Resident Evil 2", hours: 19, achievements: 12, achievementsTotal: 48, from: '2021.04', to: '2021.05', artType: 'capsule_616x353' },
+  { appId: 990080, nameZh: "霍格沃茨之遗", nameEn: "Hogwarts Legacy", hours: 31, achievements: 22, achievementsTotal: 60, from: '2024.09', to: '2025.01', artType: 'capsule_616x353' },
+  { appId: 1172620, nameZh: "Sea of Thieves: 2026 Edition", nameEn: "Sea of Thieves: 2026 Edition", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+  { appId: 1144200, nameZh: "Ready or Not", nameEn: "Ready or Not", hours: 10, achievements: 2, achievementsTotal: 12, from: '2020.01', to: '2020.01', artType: 'capsule_616x353' },
+  { appId: 311210, nameZh: "Call of Duty®: Black Ops III", nameEn: "Call of Duty®: Black Ops III", hours: 17, achievements: 5, achievementsTotal: 24, from: '2023.06', to: '2023.07', artType: 'capsule_616x353' },
+  { appId: 250900, nameZh: "The Binding of Isaac: Rebirth", nameEn: "The Binding of Isaac: Rebirth", hours: 0, achievements: 0, achievementsTotal: 0, from: '', to: '', artType: 'capsule_616x353' },
+];
+
+/** 完整封面墙池：17 款主力 + 111 款长尾 = 128 款真实游戏。 */
+export const HOME_WALL_GAMES: HomeDemoGame[] = [...HOME_CORE_GAMES, ...HOME_WALL_SUPPLEMENT];
+
+/** 仅 17 款主力样本（用于地球地区 Top5 派生，行为保持不变）。 */
+export const HOME_DEMO_GAMES: HomeDemoGame[] = HOME_CORE_GAMES;
+
+/** 演示玩家十年总时长（小时）：由 128 款池内所有有时长的游戏自动求和；37 款未打开的不计入。 */
+export const HOME_DEMO_TOTAL_HOURS = HOME_WALL_GAMES.reduce((sum, game) => sum + game.hours, 0);
 
 /** 演示样本库规模（副文案「十年 128 款」）。 */
-export const HOME_DEMO_LIBRARY_GAMES = 128;
+export const HOME_DEMO_LIBRARY_GAMES = HOME_WALL_GAMES.length;
 
-/** 演示数字：买了没打开过的款数（第二屏 NEVER PLAYED 卡）。 */
-export const HOME_DEMO_NEVER_PLAYED = 37;
+/** 演示数字：买了没打开过的款数（第二屏 NEVER PLAYED 卡），由池内 0 小时游戏自动统计。 */
+export const HOME_DEMO_NEVER_PLAYED = HOME_WALL_GAMES.filter((game) => game.hours === 0).length;
 
-/** 展框静止时的默认游戏：艾尔登法环（612h，墙上最投入的一款）。 */
-export const HOME_DEMO_DEFAULT_INDEX = 12;
+/** 展框静止时的默认游戏：艾尔登法环（612h，墙上最投入的一款，index=12）。 */
+export const HOME_DEMO_DEFAULT_INDEX = HOME_WALL_GAMES.findIndex((game) => game.appId === 1245620);
 
 /** 封面墙空槽位置（唯一视觉缺口）：第 7 排第 5 列，0 起下标（原第 6 列会被默认态展框盖住，实测后左移一列）。 */
 export const HOME_EMPTY_SLOT = { row: 6, col: 4 } as const;
@@ -83,7 +211,7 @@ export function homeDemoPercent(game: HomeDemoGame): number {
 /**
  * 地球演示区域（示例数据，仅首页第二屏地球与热力面板引用，不得进入档案页）。
  * 地区占比合计 100；每个地区的 Top5 游戏由上面的 17 款样本按小时权重旋转
- * 派生（见 homeRegionTopGames），地区内占比合计 100；地区小时数 = 2486h ×
+ * 派生（见 homeRegionTopGames），地区内占比合计 100；地区小时数 = 演示总时长 ×
  * 地区占比，与墙上示例数字自洽。坐标只取大陆锚点，不标具体城市。
  */
 export interface HomeDemoRegion {
@@ -115,7 +243,7 @@ export interface HomeRegionGame {
  * （四舍五入到整数，最后一个补齐到 100，杜绝浮点尾巴）。
  */
 export function homeRegionTopGames(region: HomeDemoRegion): HomeRegionGame[] {
-  const scored = HOME_DEMO_GAMES.map((game, index) => ({
+  const scored = HOME_CORE_GAMES.map((game, index) => ({
     game,
     // 头部游戏在所有地区都强；focus 让不同地区的 2–5 名轮换。
     score: game.hours * (1 + ((index + region.focus) % 5 === 0 ? 0.35 : 0)) +
@@ -130,7 +258,7 @@ export function homeRegionTopGames(region: HomeDemoRegion): HomeRegionGame[] {
   return scored.map((entry, index) => ({ game: entry.game, share: shares[index] }));
 }
 
-/** 地区示例小时数 = 演示总时长 × 地区占比（与 2,486h 自洽）。 */
+/** 地区示例小时数 = 演示总时长 × 地区占比（与演示总时长自洽）。 */
 export function homeRegionHours(region: HomeDemoRegion): number {
   return Math.round((HOME_DEMO_TOTAL_HOURS * region.share) / 100);
 }

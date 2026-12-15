@@ -6,10 +6,10 @@ import { HomeGlobe } from './home/HomeGlobe';
 import {
   HOME_AGGREGATE_MIN_PLAYERS,
   HOME_AGGREGATE_PLAYERS,
-  HOME_DEMO_GAMES,
   HOME_DEMO_NEVER_PLAYED,
   HOME_DEMO_REGIONS,
   HOME_DEMO_TOTAL_HOURS,
+  HOME_WALL_GAMES,
   homeDemoGameName,
   homeRegionHours,
   homeRegionTopGames,
@@ -50,7 +50,7 @@ export async function HomeView({
   const enHome = homePath('en', playerParam);
   const zhHome = homePath('zh', playerParam);
 
-  const longest = HOME_DEMO_GAMES.reduce((best, game) => (game.hours > best.hours ? game : best));
+  const longest = HOME_WALL_GAMES.reduce((best, game) => (game.hours > best.hours ? game : best));
   const aggregateSufficient = HOME_AGGREGATE_PLAYERS >= HOME_AGGREGATE_MIN_PLAYERS;
 
   const trustItems = [copy.m7Trust1, copy.m7Trust2, copy.m7Trust3, copy.m7Trust4];
@@ -202,7 +202,7 @@ export async function HomeView({
               pick: copy.m7GlobePick,
               summary: copy.m7GlobeSummary
                 .replace('{regions}', String(globeRegions.length))
-                .replace('{titles}', formatNumber(HOME_DEMO_GAMES.length, tag)),
+                .replace('{titles}', formatNumber(HOME_WALL_GAMES.length, tag)),
               hoursUnit: copy.m7StatHours,
               titlesUnit: copy.m7UnitTitles,
             }}
