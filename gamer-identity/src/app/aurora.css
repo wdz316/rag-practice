@@ -5109,6 +5109,9 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
     height: 80px;
     margin-top: 18px;
     pointer-events: auto;
+    /* 加深底色，避免墙面亮色封面透上来压住「你的位置」文字；保留虚线边与呼吸动画。 */
+    background-color: rgba(6, 8, 7, 0.86);
+    background-image: radial-gradient(circle at 50% 46%, rgba(var(--m7-acc-rgb), 0.08), transparent 72%);
   }
 }
 
