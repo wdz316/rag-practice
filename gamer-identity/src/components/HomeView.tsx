@@ -2,12 +2,17 @@ import { buildPageData, homePath, profilePath } from '@/lib/page-data';
 import { formatNumber } from '@/domain/format';
 import type { Locale } from '@/types/player';
 import { CoverWall, EmptySlotCard } from './home/CoverWall';
+import { HomeGlobe } from './home/HomeGlobe';
 import {
   HOME_AGGREGATE_MIN_PLAYERS,
   HOME_AGGREGATE_PLAYERS,
   HOME_DEMO_GAMES,
   HOME_DEMO_NEVER_PLAYED,
+  HOME_DEMO_REGIONS,
   HOME_DEMO_TOTAL_HOURS,
+  homeDemoGameName,
+  homeRegionHours,
+  homeRegionTopGames,
 } from './home/homeDemoData';
 
 type SearchParams = Promise<{ player?: string }>;
@@ -18,10 +23,12 @@ type SearchParams = Promise<{ player?: string }>;
  * + 愿景。权重约 60/25/15。
  *
  * 红线：全页只有一个 CTA（首屏「开启我的档案」），第二、三屏不放第二个
- * 按钮或链接式入口；页内所有示例数字都来自 homeDemoData（示例数据，
- * 不得进入 /player 或任何档案页数据源）；本阶段纯前端，不新增接口。
- * GlobalHeat（地球/热度演示模块）文件与样式保留，但首页不再引用它，
- * 目前是「暂无入口」状态，等负责人决定去处。
+ * 按钮或链接式入口（地球热点是演示交互按钮，不是转化 CTA）；页内所有
+ * 示例数字都来自 homeDemoData（示例数据，不得进入 /player 或任何档案页
+ * 数据源）；本阶段纯前端，不新增接口。
+ * 第二屏主视觉为可旋转的地球（HomeGlobe，苔绿大气、延迟挂载 WebGL、2D
+ * 降级、5 个地区热点与演示面板）；旧的 GlobalHeat.tsx 文件与旧样式仍保留
+ * 未删未改，现无入口，等负责人决定去处。
  *
  * 文案全部走主题 copy（m7* 键，中英双份）；本组件只负责取玩家参数以便
  * CTA 与语言切换保留 ?player=，不使用签名数据渲染任何数字。
@@ -47,6 +54,22 @@ export async function HomeView({
   const aggregateSufficient = HOME_AGGREGATE_PLAYERS >= HOME_AGGREGATE_MIN_PLAYERS;
 
   const trustItems = [copy.m7Trust1, copy.m7Trust2, copy.m7Trust3, copy.m7Trust4];
+
+  // Globe demo data: regions + top5 derived from the 17 sample titles in
+  // homeDemoData, totals consistent with the 2,486h wall figure. Portal-only.
+  const globeRegions = HOME_DEMO_REGIONS.map((region) => ({
+    id: region.id,
+    name: locale === 'zh' ? region.nameZh : region.nameEn,
+    share: region.share,
+    lat: region.lat,
+    lon: region.lon,
+    hours: homeRegionHours(region),
+    games: homeRegionTopGames(region).map((entry) => ({
+      name: homeDemoGameName(entry.game, locale),
+      share: entry.share,
+    })),
+  }));
+
 
   return (
     <div className="gi-m7">
@@ -143,70 +166,90 @@ export async function HomeView({
       </CoverWall>
 
       <section className="gi-m7-s2" aria-labelledby="gi-m7-s2-title">
-        <div className="gi-m7-s2-l">
-          <p className="gi-m7-eyebrow">
-            <s aria-hidden="true" />
-            {copy.m7S2Eyebrow}
-          </p>
-          <h2 className="gi-m7-h2" id="gi-m7-s2-title">
-            {copy.m7S2TitleA}
-            <br />
-            {copy.m7S2TitleB}
-          </h2>
-          <p className="gi-m7-lede">
-            {copy.m7S2Lede1a}
-            <b>{copy.m7S2Lede1b}</b>
-            {copy.m7S2Lede1c}
-            <br />
-            {copy.m7S2Lede2}
-          </p>
-        </div>
-        <div className="gi-m7-s2-r">
-          <div className="gi-m7-cards">
-            <article className="gi-m7-card">
-              <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
-              <p className="gi-m7-card-lab">{copy.m7CardTotalLabel}</p>
-              <p className="gi-m7-card-num">
-                {formatNumber(HOME_DEMO_TOTAL_HOURS, tag)}
-                <small>h</small>
-              </p>
-              <p className="gi-m7-card-note">{copy.m7CardTotalNote}</p>
-            </article>
-            <article className="gi-m7-card">
-              <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
-              <p className="gi-m7-card-lab">{copy.m7CardLongestLabel}</p>
-              <p className="gi-m7-card-num">
-                {formatNumber(longest.hours, tag)}
-                <small>h</small>
-              </p>
-              <p className="gi-m7-card-note">{copy.m7CardLongestNote}</p>
-            </article>
-            <article className="gi-m7-card">
-              <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
-              <p className="gi-m7-card-lab">{copy.m7CardNeverLabel}</p>
-              <p className="gi-m7-card-num">
-                {formatNumber(HOME_DEMO_NEVER_PLAYED, tag)}
-                <small>{copy.m7UnitTitles}</small>
-              </p>
-              <p className="gi-m7-card-note">{copy.m7CardNeverNote}</p>
-            </article>
+        <div className="gi-m7-s2-top">
+          <div className="gi-m7-s2-l">
+            <p className="gi-m7-eyebrow">
+              <s aria-hidden="true" />
+              {copy.m7S2Eyebrow}
+            </p>
+            <h2 className="gi-m7-h2" id="gi-m7-s2-title">
+              {copy.m7S2TitleA}
+              <br />
+              {copy.m7S2TitleB}
+            </h2>
+            <p className="gi-m7-lede">
+              {copy.m7S2Lede1a}
+              <b>{copy.m7S2Lede1b}</b>
+              {copy.m7S2Lede1c}
+              <br />
+              {copy.m7S2Lede2}
+            </p>
           </div>
-          {aggregateSufficient ? (
-            <div className="gi-m7-gate">
-              <span className="gi-m7-gate-dot" aria-hidden="true" />
-              <p>{copy.m7GateOk.replace('{count}', formatNumber(HOME_AGGREGATE_PLAYERS, tag))}</p>
-            </div>
-          ) : (
-            <div className="gi-m7-gate">
-              <span className="gi-m7-gate-dot" aria-hidden="true" />
-              <p>
-                {copy.m7GateA}
-                <b>{copy.m7GateB}</b>
-                {copy.m7GateC}
-              </p>
-            </div>
-          )}
+          <HomeGlobe
+            regions={globeRegions}
+            totalHours={HOME_DEMO_TOTAL_HOURS}
+            totalTitles={HOME_DEMO_GAMES.length}
+            labels={{
+              note: copy.m7GlobeNote,
+              demo: copy.m7GlobeDemo,
+              panelTitle: copy.m7GlobePanelTitle,
+              aria: copy.m7GlobeAria,
+              global: copy.m7GlobeGlobal,
+              share: copy.m7GlobeShare,
+              regionHours: copy.m7GlobeRegionHours,
+              totalHours: copy.m7GlobeTotalHours,
+              topGames: copy.m7GlobeTopGames,
+              hint: copy.m7GlobeHint,
+              pick: copy.m7GlobePick,
+              hoursUnit: copy.m7StatHours,
+              titlesUnit: copy.m7UnitTitles,
+            }}
+          />
         </div>
+        <div className="gi-m7-cards">
+          <article className="gi-m7-card">
+            <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
+            <p className="gi-m7-card-lab">{copy.m7CardTotalLabel}</p>
+            <p className="gi-m7-card-num">
+              {formatNumber(HOME_DEMO_TOTAL_HOURS, tag)}
+              <small>h</small>
+            </p>
+            <p className="gi-m7-card-note">{copy.m7CardTotalNote}</p>
+          </article>
+          <article className="gi-m7-card">
+            <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
+            <p className="gi-m7-card-lab">{copy.m7CardLongestLabel}</p>
+            <p className="gi-m7-card-num">
+              {formatNumber(longest.hours, tag)}
+              <small>h</small>
+            </p>
+            <p className="gi-m7-card-note">{copy.m7CardLongestNote}</p>
+          </article>
+          <article className="gi-m7-card">
+            <span className="gi-m7-card-demo">{copy.m7DemoShort}</span>
+            <p className="gi-m7-card-lab">{copy.m7CardNeverLabel}</p>
+            <p className="gi-m7-card-num">
+              {formatNumber(HOME_DEMO_NEVER_PLAYED, tag)}
+              <small>{copy.m7UnitTitles}</small>
+            </p>
+            <p className="gi-m7-card-note">{copy.m7CardNeverNote}</p>
+          </article>
+        </div>
+        {aggregateSufficient ? (
+          <div className="gi-m7-gate">
+            <span className="gi-m7-gate-dot" aria-hidden="true" />
+            <p>{copy.m7GateOk.replace('{count}', formatNumber(HOME_AGGREGATE_PLAYERS, tag))}</p>
+          </div>
+        ) : (
+          <div className="gi-m7-gate">
+            <span className="gi-m7-gate-dot" aria-hidden="true" />
+            <p>
+              {copy.m7GateA}
+              <b>{copy.m7GateB}</b>
+              {copy.m7GateC}
+            </p>
+          </div>
+        )}
       </section>
 
       <section className="gi-m7-s3" aria-labelledby="gi-m7-s3-title">

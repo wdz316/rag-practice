@@ -277,6 +277,7 @@ export const zh = {
     m7GlobeTotalHours: '演示总时长',
     m7GlobeTopGames: '该地区热门游戏',
     m7GlobeHint: '拖动旋转 · 点地区看演示数据',
+    m7GlobePick: '点地球上的地区，看占比与 Top 5 游戏。',
     homeEarthCredit: '夜间地球：NASA Earth Observatory，Black Marble。',
     homeMetaTitle: 'GI — 游戏身份',
     homeMetaDescription:

@@ -4682,28 +4682,469 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 /* --------------------------------------------------------------- 第二屏 */
 
+/* 第二屏：左列标题 + 右侧苔绿地球主视觉（右缘出血 80px，容器裁掉），
+   下排三张示例卡横跨内容区 56…1384，聚合闸门紧随其下。 */
 .gi-m7-s2 {
+  --m7-globe-size: clamp(560px, 42vw, 620px);
+  position: relative;
+  overflow: clip;
   border-top: 1px solid var(--m7-line);
-  display: flex;
-  gap: 80px;
-  align-items: flex-start;
-  padding: 96px 56px;
+  padding: 28px 0 40px;
   background-color: var(--m7-bg);
   background-image: radial-gradient(900px 420px at 72% 0%, rgba(var(--m7-acc-rgb), 0.06), transparent 70%);
 }
 
-.gi-m7-s2-l {
-  flex: 0 0 520px;
+.gi-m7-s2-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 56px;
+  min-height: calc(var(--m7-globe-size) + 30px);
+  padding-left: 56px;
 }
 
-.gi-m7-s2-r {
+.gi-m7-s2-l {
+  flex: 0 0 520px;
+  min-width: 0;
+}
+
+/* 地球列（HomeGlobe 根节点）：桌面右列，球体绝对定位向右出血。 */
+.gi-m7-globe-col {
+  position: relative;
   flex: 1;
   min-width: 0;
+  align-self: stretch;
+}
+
+.gi-m7-globe-art {
+  position: absolute;
+  top: 0;
+  right: -80px;
+  z-index: 1;
+  width: var(--m7-globe-size);
+  height: var(--m7-globe-size);
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  background: radial-gradient(circle closest-side, rgba(var(--m7-acc-rgb), 0.12), rgba(var(--m7-acc-rgb), 0.04) 56%, transparent 76%);
+}
+
+.gi-m7-globe-art.is-dragging {
+  cursor: grabbing;
+}
+
+.gi-m7-globe-art:focus-visible {
+  outline: 2px solid rgba(var(--m7-acc-rgb), 0.9);
+  outline-offset: 6px;
+}
+
+/* 大气外发光：外圈 #8FC79B 低透明 → 内圈 #D9F2DE，不再偏蓝。 */
+.gi-m7-globe-atmo {
+  position: absolute;
+  inset: -7%;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle closest-side,
+    transparent 63%,
+    rgba(217, 242, 222, 0.46) 80%,
+    rgba(143, 199, 155, 0.3) 88%,
+    rgba(143, 199, 155, 0.08) 95%,
+    transparent 100%
+  );
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 68%, transparent 98%);
+  mask-image: radial-gradient(circle closest-side, #000 68%, transparent 98%);
+  filter: blur(18px);
+}
+
+/* 2D 兜底球体（WebGL 未就绪 / 不可用 / reduced-motion 静态帧前）：静态夜光图 +
+   苔绿渐变，无矩形边界。WebGL live 时让位给 canvas。 */
+.gi-m7-globe-sphere {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: #050807;
+  background-image:
+    radial-gradient(circle at 34% 28%, rgba(217, 242, 222, 0.14), transparent 46%),
+    radial-gradient(circle at 50% 50%, rgba(143, 199, 155, 0.12), transparent 72%),
+    url('/earth-night-americas.webp');
+  background-repeat: no-repeat;
+  background-size: cover, cover, cover;
+  background-position: 50% 50%;
+  box-shadow:
+    inset -26px -20px 70px rgba(0, 0, 0, 0.45),
+    inset 18px 14px 60px rgba(143, 199, 155, 0.14);
+  filter: brightness(1.24) contrast(1.06);
+}
+
+.gi-m7-globe-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.gi-m7-globe-col.is-live .gi-m7-globe-sphere,
+.gi-m7-globe-col.is-live .gi-m7-globe-shade {
+  display: none;
+}
+
+.gi-m7-globe-col.is-fallback .gi-m7-globe-canvas {
+  display: none;
+}
+
+.gi-m7-globe-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(217, 242, 222, 0.16), transparent 46%),
+    radial-gradient(circle at 78% 82%, transparent 46%, rgba(3, 6, 4, 0.82) 78%);
+}
+
+.gi-m7-globe-rim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 1px solid rgba(143, 199, 155, 0.24);
+  box-shadow:
+    0 0 72px 14px rgba(143, 199, 155, 0.16),
+    0 30px 80px rgba(0, 0, 0, 0.72);
+}
+
+/* 5 个地区热点：真实 button，44×44 点击区，键盘可达。 */
+.gi-m7-globe-dot {
+  position: absolute;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  font: inherit;
+}
+
+.gi-m7-globe-dot-core {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #8fc79b;
+  box-shadow:
+    0 0 0 4px rgba(143, 199, 155, 0.16),
+    0 0 18px rgba(143, 199, 155, 0.6);
+  pointer-events: none;
+}
+
+.gi-m7-globe-dot.is-far .gi-m7-globe-dot-core {
+  opacity: 0.55;
+}
+
+.gi-m7-globe-dot-label {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 16px);
+  padding: 3px 9px;
+  border: 1px solid rgba(143, 199, 155, 0.32);
+  border-radius: 999px;
+  background: rgba(6, 8, 7, 0.92);
+  color: #d9f2de;
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%) translateY(2px);
+  transition: opacity 160ms ease, transform 160ms ease;
+  pointer-events: none;
+}
+
+.gi-m7-globe-dot:hover .gi-m7-globe-dot-label,
+.gi-m7-globe-dot:focus-visible .gi-m7-globe-dot-label,
+.gi-m7-globe-dot.is-on .gi-m7-globe-dot-label {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.gi-m7-globe-dot.is-on::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(143, 199, 155, 0.6);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.gi-m7-globe-dot.is-on .gi-m7-globe-dot-core {
+  box-shadow:
+    0 0 0 6px rgba(143, 199, 155, 0.2),
+    0 0 22px rgba(143, 199, 155, 0.85);
+}
+
+.gi-m7-globe-dot:focus-visible {
+  outline: 2px solid #d9f2de;
+  outline-offset: 2px;
+}
+
+.gi-m7-globe-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  z-index: 6;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border: 1px solid rgba(143, 199, 155, 0.24);
+  border-radius: 999px;
+  background: rgba(6, 8, 7, 0.86);
+  color: #8a9a8d;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.gi-m7-globe-art:hover .gi-m7-globe-hint,
+.gi-m7-globe-art:focus-within .gi-m7-globe-hint,
+.gi-m7-globe-art.is-dragging .gi-m7-globe-hint {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .gi-m7-globe-hint {
+    display: none;
+  }
+}
+
+/* 常驻演示数据标注：始终可见，不依赖点开面板。 */
+.gi-m7-globe-note {
+  position: absolute;
+  right: 96px;
+  bottom: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: #709c7b;
+  white-space: nowrap;
+}
+
+.gi-m7-globe-note i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #8fc79b;
+  box-shadow: 0 0 8px rgba(143, 199, 155, 0.7);
+  flex: none;
+}
+
+/* 全球游戏热度演示面板（点热点看地区占比 + Top5；默认全球概览）。 */
+.gi-m7-heat-panel {
+  position: absolute;
+  left: 0;
+  bottom: 24px;
+  z-index: 6;
+  width: 236px;
+  margin: 0;
+  padding: 14px 15px 12px;
+  border: 1px solid rgba(143, 199, 155, 0.24);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(14, 22, 16, 0.94), rgba(8, 13, 9, 0.96));
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 18px 44px -18px rgba(0, 0, 0, 0.9),
+    0 0 34px -18px rgba(143, 199, 155, 0.5);
+  color: #a6bca9;
+}
+
+.gi-m7-heat-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gi-m7-heat-panel-title {
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #e6f0e8;
+}
+
+.gi-m7-heat-panel-demo {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid rgba(143, 199, 155, 0.36);
+  border-radius: 3px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: #709c7b;
+}
+
+.gi-m7-heat-panel-region {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.gi-m7-heat-panel-region b {
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  color: #edf4ee;
+}
+
+.gi-m7-heat-panel-region span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #709c7b;
+  white-space: nowrap;
+}
+
+.gi-m7-heat-panel-fig {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+}
+
+.gi-m7-heat-panel-fig span {
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-weight: 200;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #d9f2de;
+}
+
+.gi-m7-heat-panel-fig small {
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 9.5px;
+  color: #77897a;
+}
+
+.gi-m7-heat-panel-sub {
+  margin: 10px 0 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  color: #6e8a74;
+}
+
+.gi-m7-heat-panel-list,
+.gi-m7-heat-panel-regions {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.gi-m7-heat-panel-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 32px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: #a6bca9;
+}
+
+.gi-m7-heat-panel-game {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gi-m7-heat-panel-bar {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(143, 199, 155, 0.14);
+  overflow: hidden;
+}
+
+.gi-m7-heat-panel-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #8fc79b;
+}
+
+.gi-m7-heat-panel-list b {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 400;
+  font-size: 9.5px;
+  color: #d9f2de;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.gi-m7-heat-panel-regions li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 10.5px;
+  color: #a6bca9;
+}
+
+.gi-m7-heat-panel-regions b {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 400;
+  font-size: 9.5px;
+  color: #d9f2de;
+  font-variant-numeric: tabular-nums;
+}
+
+.gi-m7-heat-panel-pick {
+  margin: 10px 0 0;
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #77897a;
+}
+
+.gi-m7-heat-panel-note {
+  margin: 12px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid rgba(143, 199, 155, 0.14);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  color: #6e8a74;
 }
 
 .gi-m7-cards {
   display: flex;
   gap: 16px;
+  margin: 18px 56px 0;
 }
 
 .gi-m7-card {
@@ -4765,7 +5206,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 }
 
 .gi-m7-gate {
-  margin-top: 18px;
+  margin: 16px 56px 0;
   border: 1px dashed rgba(var(--m7-acc-rgb), 0.3);
   border-radius: 10px;
   padding: 16px 18px;
@@ -4942,15 +5383,21 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
 /* --------------------------------------------------------------- 响应式 */
 
-@media (max-width: 1100px) {
+@media (max-width: 1099px) {
   .gi-m7-hero {
     width: 560px;
   }
 
-  .gi-m7-s2,
-  .gi-m7-s3-top {
+  .gi-m7-s2 {
+    padding: 56px 40px 60px;
+  }
+
+  .gi-m7-s2-top {
     flex-direction: column;
-    gap: 40px;
+    align-items: stretch;
+    gap: 30px;
+    min-height: 0;
+    padding-left: 0;
   }
 
   .gi-m7-s2-l,
@@ -4960,7 +5407,50 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
     max-width: 560px;
   }
 
-  .gi-m7-s2-r,
+  .gi-m7-s3-top {
+    flex-direction: column;
+    gap: 40px;
+  }
+
+  .gi-m7-globe-col {
+    flex: none;
+    width: 100%;
+    align-self: auto;
+  }
+
+  .gi-m7-globe-art {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(100%, 560px);
+    height: auto;
+    aspect-ratio: 1;
+    margin: 0 auto;
+  }
+
+  .gi-m7-globe-note {
+    position: static;
+    justify-content: center;
+    margin-top: 12px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .gi-m7-heat-panel {
+    position: static;
+    width: 100%;
+    max-width: 560px;
+    margin: 14px auto 0;
+  }
+
+  .gi-m7-cards {
+    margin: 28px 0 0;
+  }
+
+  .gi-m7-gate {
+    margin: 16px 0 0;
+  }
+
   .gi-m7-rows {
     width: 100%;
   }
