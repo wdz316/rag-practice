@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   HOME_DEMO_DEFAULT_INDEX,
-  HOME_DEMO_GAMES,
+  HOME_WALL_GAMES,
   HOME_EMPTY_SLOT,
   homeDemoCoverUrl,
   homeDemoGameName,
@@ -11,6 +11,7 @@ import {
   type HomeDemoGame,
 } from './homeDemoData';
 import type { Locale } from '@/types/player';
+import { buildWallTileMap } from './wallTileMap';
 
 export interface CoverWallLabels {
   slotTitle: string;
@@ -35,7 +36,9 @@ const EMPTY_TARGET_PCT = 0.465;
 const HOVER_DWELL_MS = 250;
 const HOME_POS = { x: 812, y: 150 };
 const DESKTOP_BASE_W = 1440;
-const DEFAULT_GAME = HOME_DEMO_GAMES[HOME_DEMO_DEFAULT_INDEX];
+const DEFAULT_GAME = HOME_WALL_GAMES[HOME_DEMO_DEFAULT_INDEX];
+
+
 /**
  * 中间断点（769–1279px）默认展框等比缩到 0.64 并让出标题/空槽/文案卡，
  * 避免 768–1100 默认展框压住空槽或 h1；1440 桌面与 ≤768 移动端不变。
@@ -208,7 +211,7 @@ function CoverTile({
       ref={btnRef}
       type="button"
       className={`gi-m7-tile${hot ? ' is-hot' : ''}`}
-      data-gi={HOME_DEMO_GAMES.indexOf(game)}
+      data-gi={HOME_WALL_GAMES.indexOf(game)}
       data-ready={status === 'loaded' ? 'true' : 'false'}
       aria-label={`${name} · ${game.hours} ${hoursWord}`}
       onMouseEnter={(event) => onEnter(event.currentTarget)}
@@ -310,6 +313,10 @@ export function CoverWall({
   const [layout, setLayout] = useState<WallLayout>(() => computeBaseLayout(1440, 900, 0));
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+  const wallTileMap = useMemo(
+    () => buildWallTileMap(layout.rows, layout.cols, EMPTY_ROW, layout.emptyCol, HOME_WALL_GAMES.length),
+    [layout.rows, layout.cols, layout.emptyCol],
+  );
 
   const currentRef = useRef(HOME_DEMO_DEFAULT_INDEX);
   const hoverRef = useRef<string | null>(null);
@@ -379,7 +386,7 @@ export function CoverWall({
    * 全程都有占位兜底，不闪白、不留空洞框。
    */
   const fill = useCallback((index: number) => {
-    const game = HOME_DEMO_GAMES[index];
+    const game = HOME_WALL_GAMES[index];
     if (!game) return;
     if (fillTimer.current) window.clearTimeout(fillTimer.current);
     const seq = ++fillSeq.current;
@@ -648,7 +655,8 @@ export function CoverWall({
 
   const gameName = homeDemoGameName(frameGame, locale);
   const isTop = frameGame.appId === DEFAULT_GAME.appId;
-  const metaText = `${frameGame.from}—${frameGame.to} · ${
+  const spanText = frameGame.from && frameGame.to ? `${frameGame.from}—${frameGame.to} · ` : '';
+  const metaText = `${spanText}${
     frameGame.achievementsTotal > 0
       ? `${frameGame.achievements}/${frameGame.achievementsTotal} ${labels.achWord}`
       : labels.noAch
@@ -718,8 +726,8 @@ export function CoverWall({
                     </button>
                   );
                 }
-                const gi = (r * 5 + c * 3 + r * c) % HOME_DEMO_GAMES.length;
-                const game = HOME_DEMO_GAMES[gi];
+                const gi = wallTileMap.get(key) ?? 0;
+                const game = HOME_WALL_GAMES[gi];
                 return (
                   <CoverTile
                     key={key}
