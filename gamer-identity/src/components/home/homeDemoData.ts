@@ -1,3 +1,5 @@
+import { CITY_SEEDS, deriveCityDemoStats } from './cityDemoData';
+
 /**
  * 首页 M7 演示数据 —— 示例数据，不得进入档案页。
  *
@@ -168,7 +170,7 @@ export const HOME_WALL_SUPPLEMENT: HomeDemoGame[] = [
 /** 完整封面墙池：17 款主力 + 111 款长尾 = 128 款真实游戏。 */
 export const HOME_WALL_GAMES: HomeDemoGame[] = [...HOME_CORE_GAMES, ...HOME_WALL_SUPPLEMENT];
 
-/** 仅 17 款主力样本（用于地球地区 Top5 派生，行为保持不变）。 */
+/** 仅 17 款主力样本别名（保留给旧引用；地球数据改用下方 12 城维度）。 */
 export const HOME_DEMO_GAMES: HomeDemoGame[] = HOME_CORE_GAMES;
 
 /** 演示玩家十年总时长（小时）：由 128 款池内所有有时长的游戏自动求和；37 款未打开的不计入。 */
@@ -209,56 +211,45 @@ export function homeDemoPercent(game: HomeDemoGame): number {
 }
 
 /**
- * 地球演示区域（示例数据，仅首页第二屏地球与热力面板引用，不得进入档案页）。
- * 地区占比合计 100；每个地区的 Top5 游戏由上面的 17 款样本按小时权重旋转
- * 派生（见 homeRegionTopGames），地区内占比合计 100；地区小时数 = 演示总时长 ×
- * 地区占比，与墙上示例数字自洽。坐标只取大陆锚点，不标具体城市。
+ * 地球演示城市维度（示例数据，仅首页第二屏地球与面板引用，不得进入档案页）。
+ * 12 座城市采用真实经纬度（见 cityDemoData.js 的 CITY_SEEDS）；城市占比合计
+ * 恒等于 100%，示例玩家数与城市 Top3 游戏全部由 128 款池派生：
+ * - 权重 = 城市从池内时长 Top8 取到的 3 款游戏的小时和，最大余数法归一化；
+ * - 示例玩家总数 = 池规模 128 × 12 = 1536，城市玩家数 = 总玩家数 × 占比；
+ * - Top3 游戏 = 池内时长 Top8 中的 3 款（按小时降序），与墙上时长排名不矛盾。
  */
-export interface HomeDemoRegion {
-  id: 'asia' | 'europe' | 'north-america' | 'south-america' | 'oceania';
+export interface HomeCityGame {
+  appId: number;
   nameZh: string;
   nameEn: string;
   share: number;
+}
+
+export interface HomeDemoCity {
+  id: string;
+  nameZh: string;
+  nameEn: string;
   lat: number;
   lon: number;
-  /** 样本偏移，让各地区 Top5 既有头部游戏又各有侧重（确定性，无随机）。 */
-  focus: number;
-}
-
-export const HOME_DEMO_REGIONS: HomeDemoRegion[] = [
-  { id: 'asia', nameZh: '亚洲', nameEn: 'Asia', share: 38, lat: 31, lon: 105, focus: 0 },
-  { id: 'europe', nameZh: '欧洲', nameEn: 'Europe', share: 25, lat: 50, lon: 10, focus: 2 },
-  { id: 'north-america', nameZh: '北美', nameEn: 'North America', share: 22, lat: 39, lon: -98, focus: 4 },
-  { id: 'oceania', nameZh: '大洋洲', nameEn: 'Oceania', share: 8, lat: -25, lon: 134, focus: 6 },
-  { id: 'south-america', nameZh: '南美', nameEn: 'South America', share: 7, lat: -15, lon: -60, focus: 8 },
-];
-
-export interface HomeRegionGame {
-  game: HomeDemoGame;
   share: number;
+  players: number;
+  qualified: boolean;
+  games: HomeCityGame[];
 }
 
-/**
- * 地区 Top5：从 17 款样本里按 (小时 × 地区关注度) 取前 5，再归一化为占比
- * （四舍五入到整数，最后一个补齐到 100，杜绝浮点尾巴）。
- */
-export function homeRegionTopGames(region: HomeDemoRegion): HomeRegionGame[] {
-  const scored = HOME_CORE_GAMES.map((game, index) => ({
-    game,
-    // 头部游戏在所有地区都强；focus 让不同地区的 2–5 名轮换。
-    score: game.hours * (1 + ((index + region.focus) % 5 === 0 ? 0.35 : 0)) +
-      ((index * 7 + region.focus * 3) % 17) * 1.5,
-  }))
-    .sort((a, b) => b.score - a.score || a.game.appId - b.game.appId)
-    .slice(0, 5);
-  const total = scored.reduce((sum, entry) => sum + entry.score, 0);
-  const shares = scored.map((entry) => Math.round((entry.score / total) * 100));
-  const diff = 100 - shares.reduce((sum, value) => sum + value, 0);
-  shares[0] += diff;
-  return scored.map((entry, index) => ({ game: entry.game, share: shares[index] }));
-}
+/** 城市级样本展示门槛（占位值，后续接真实统计可直接复用）：未达标的城市不上球、不显示 0。 */
+export const HOME_CITY_MIN_PLAYERS = 30;
 
-/** 地区示例小时数 = 演示总时长 × 地区占比（与演示总时长自洽）。 */
-export function homeRegionHours(region: HomeDemoRegion): number {
-  return Math.round((HOME_DEMO_TOTAL_HOURS * region.share) / 100);
-}
+/** 示例玩家总数：由 128 款池规模派生（128 × 12 = 1536）。 */
+export const HOME_CITY_TOTAL_PLAYERS = HOME_WALL_GAMES.length * 12;
+
+export const HOME_CITY_SEEDS = CITY_SEEDS;
+
+export const HOME_CITY_STATS: HomeDemoCity[] = deriveCityDemoStats(
+  HOME_WALL_GAMES,
+  HOME_CITY_TOTAL_PLAYERS,
+  HOME_CITY_MIN_PLAYERS,
+) as HomeDemoCity[];
+
+/** 城市门槛过滤（可复用）：只有达到 HOME_CITY_MIN_PLAYERS 的城市才会被渲染/展示。 */
+export { filterQualifiedCities } from './cityDemoData';
