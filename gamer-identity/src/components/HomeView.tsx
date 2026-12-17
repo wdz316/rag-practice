@@ -126,15 +126,15 @@ export async function HomeView({
         end: formatDemoMonth(timeStreak.end, locale),
       })
     : '';
-  const timePeakMonthValue = timePeakMonth?.top
+  const timePeakMonthValue = timePeakMonth
     ? fill(copy.m7TimeStoryMonthValue, {
         month: formatDemoMonth(timePeakMonth.key, locale),
         hours: formatNumber(Math.round(timePeakMonth.hours), tag),
-        top: homeDemoGameName(timePeakMonth.top, locale),
       })
     : '—';
-  const timePeakMonthNote = timePeakMonth
+  const timePeakMonthNote = timePeakMonth?.top
     ? fill(copy.m7TimeStoryMonthNote, {
+        top: homeDemoGameName(timePeakMonth.top, locale),
         games: formatNumber(timePeakMonth.gameCount, tag),
       })
     : '';
@@ -482,6 +482,8 @@ export async function HomeView({
                 {copy.m7RowOnC}
                 <b>{copy.m7RowOnD}</b>
                 {copy.m7RowOnE}
+                <b>{copy.m7RowOnF}</b>
+                {copy.m7RowOnG}
               </p>
             </div>
             <div className="gi-m7-rowitem is-doing">

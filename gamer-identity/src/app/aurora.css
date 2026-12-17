@@ -5326,6 +5326,7 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   letter-spacing: -0.01em;
   color: #d9f2de;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .gi-m7-time-story-note {

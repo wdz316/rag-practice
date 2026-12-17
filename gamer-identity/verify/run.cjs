@@ -1635,18 +1635,23 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
       for (const key of ['label', 'hours', 'games', 'top', 'topHours']) {
         assert.ok(copy.m7TimeTooltip.includes(`{${key}}`), `${locale} tooltip missing {${key}}`);
       }
-      for (const key of ['month', 'hours', 'top']) {
-        assert.ok(copy.m7TimeStoryMonthValue.includes(`{${key}}`), `${locale} peak-month story value missing {${key}}`);
+      for (const key of ['month', 'hours']) {
+        assert.ok(copy.m7TimeStoryMonthValue.includes(`{${key}}`), `${locale} peak-month story main line missing {${key}}`);
       }
-      assert.ok(copy.m7TimeStoryMonthNote.includes('{games}'), `${locale} peak-month story note missing {games}`);
+      assert.ok(!copy.m7TimeStoryMonthValue.includes('{top}'), `${locale} peak-month story main line must not include the game name`);
+      for (const key of ['top', 'games']) {
+        assert.ok(copy.m7TimeStoryMonthNote.includes(`{${key}}`), `${locale} peak-month story note missing {${key}}`);
+      }
       assert.ok(copy.m7TimeScrollHint.includes('{count}'), `${locale} scroll hint missing {count}`);
     }
     assert.equal(zhCopy.m7TimePeakYear, '最投入的一年');
     assert.equal(zhCopy.m7TimeStoryPeakLabel, '最投入的一年');
     assert.equal(zhCopy.m7TimeStoryMonthLabel, '最投入的一个月');
     assert.equal(enCopy.m7TimeStoryMonthLabel, 'Most-played month');
-    assert.equal(zhCopy.m7TimeStoryMonthValue, '{month} · {hours} 小时 · {top}');
-    assert.equal(enCopy.m7TimeStoryMonthValue, '{month} · {hours} h · {top}');
+    assert.equal(zhCopy.m7TimeStoryMonthValue, '{month} · {hours} 小时');
+    assert.equal(enCopy.m7TimeStoryMonthValue, '{month} · {hours} h');
+    assert.equal(zhCopy.m7TimeStoryMonthNote, '{top} · 当月 {games} 款游戏');
+    assert.equal(enCopy.m7TimeStoryMonthNote, '{top} · {games} titles that month');
     assert.equal(zhCopy.m7TimeTooltip, '{label} · {hours} 小时 · {games} 款游戏 · 最投入：{top} {topHours}h');
     assert.equal(enCopy.m7TimeTooltip, '{label} · {hours} h · {games} titles · Most played: {top} {topHours}h');
     assert.equal(zhCopy.m7TimeStreakValue, '连续 {months} 个月没断过');
@@ -1661,12 +1666,23 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
       topHours: formatNumber(88, 'zh'),
     });
     assert.equal(sampleTooltip, '2019 年 · 290 小时 · 13 款游戏 · 最投入：只狼 88h');
-    const samplePeakMonth = fill(zhCopy.m7TimeStoryMonthValue, {
+    const samplePeakMonthMain = fill(zhCopy.m7TimeStoryMonthValue, {
       month: formatDemoMonth(derived.stats.peakMonth.key, 'zh'),
       hours: formatNumber(Math.round(derived.stats.peakMonth.hours), 'zh'),
-      top: derived.stats.peakMonth.top?.nameZh ?? '',
     });
-    assert.equal(samplePeakMonth, '2022 年 7 月 · 125 小时 · 艾尔登法环', 'peak-month story must format the derived table winner');
+    assert.equal(samplePeakMonthMain, '2022 年 7 月 · 125 小时', 'peak-month main line must hold only the derived month and hours');
+    const samplePeakMonthSub = fill(zhCopy.m7TimeStoryMonthNote, {
+      top: derived.stats.peakMonth.top?.nameZh ?? '',
+      games: formatNumber(Math.round(derived.stats.peakMonth.gameCount), 'zh'),
+    });
+    assert.equal(samplePeakMonthSub, '艾尔登法环 · 当月 5 款游戏', 'peak-month secondary line must hold the derived game and title count');
+    assert.match(
+      aurora,
+      /\.gi-m7-time-story-value \{[^}]*white-space: nowrap;/s,
+      'story main lines must not wrap',
+    );
+    assert.ok(home.includes('formatDemoMonth(timePeakMonth.key, locale)') && home.includes('homeDemoGameName(timePeakMonth.top, locale)'));
+    assert.ok(home.includes('Math.round(timePeakMonth.gameCount)') || home.includes('timePeakMonth.gameCount'));
 
     // No hardcoded years / month or bar counts / story numbers in the time code.
     for (const banned of ['2016', '2026', '2019', '2025', '126', '42', '98', '138', '790', '3771', '612']) {
@@ -1735,6 +1751,60 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
         assert.ok(!/HOME_DEMO_TIME|timeDemoData|HomeTime/.test(read(file)), `${file} imports the time screen outside the portal`);
       }
     }
+  });
+
+  check('M7 capabilities list: timeline moved to shipped, in-progress excludes shipped features, month story line split', () => {
+    const home = read('src/components/HomeView.tsx');
+    const zhCopy = getTheme('cyber-neon', 'zh').copy;
+    const enCopy = getTheme('cyber-neon', 'en').copy;
+    const onKeys = ['m7RowOnA', 'm7RowOnB', 'm7RowOnC', 'm7RowOnD', 'm7RowOnE', 'm7RowOnF', 'm7RowOnG'];
+    const doingKeys = ['m7RowDoingA', 'm7RowDoingB', 'm7RowDoingC', 'm7RowDoingD', 'm7RowDoingE', 'm7RowDoingF'];
+    const joinCopy = (copy, keys) => keys.map((key) => copy[key]).join('');
+    for (const locale of LOCALES) {
+      const { copy } = getTheme('cyber-neon', locale);
+      for (const key of [...onKeys, ...doingKeys]) {
+        assert.ok(typeof copy[key] === 'string' && copy[key].length > 0, `${locale} missing ${key}`);
+      }
+    }
+    const zhOn = joinCopy(zhCopy, onKeys);
+    const enOn = joinCopy(enCopy, onKeys);
+    const zhDoing = joinCopy(zhCopy, doingKeys);
+    const enDoing = joinCopy(enCopy, doingKeys);
+
+    // Shipped row: timeline is now listed with its real shipped capability.
+    assert.equal(
+      zhOn,
+      '生成 档案页 · 分享一条链接给人看 · 导出长图发到社交平台 · 11 年时间轴（年 / 季 / 月可切，悬停看当月时长与最投入的游戏）',
+      'zh shipped row must include the shipped timeline capability',
+    );
+    assert.ok(
+      enOn.includes('11-year timeline (year / quarter / month switch; hover for period hours and the most-played game)'),
+      'en shipped row must include the shipped timeline capability',
+    );
+    assert.ok(enOn.startsWith('Create your archive page') && enOn.includes('export a long image for social platforms'), 'en shipped row lost the archive/share/export items');
+
+    // In-progress row: only unbuilt work; no shipped timeline, archive/share/export,
+    // game planet/globe, or bare global heat item remains.
+    assert.equal(zhDoing, '同一时期在玩几款的并行视图 · 个人游戏星图 · 全球热度接入真实数据');
+    assert.equal(enDoing, 'A parallel view of how many games overlapped · personal game star map · real data for the global heat globe');
+    for (const shipped of ['11 年时间轴', '时间轴', '游戏星球', '档案页', '分享一条链接', '导出长图', '长图', '发到社交平台', '生成 ']) {
+      assert.ok(!zhDoing.includes(shipped), `zh in-progress row still lists shipped item: ${shipped}`);
+    }
+    assert.ok(!/全球热度(?!接入真实数据)/.test(zhDoing), 'zh in-progress row must not list the shipped global heat screen as a whole');
+    assert.ok(zhDoing.includes('同一时期在玩几款') && zhDoing.includes('并行视图'), 'zh in-progress row must keep the unbuilt parallel view');
+    assert.ok(zhDoing.includes('接入真实数据'), 'zh in-progress row must qualify the remaining global-heat work as real-data hookup');
+    for (const shipped of ['11-year timeline', 'year / quarter / month', 'archive page', 'single link', 'long image', 'social platforms', 'game planet', 'game globe']) {
+      assert.ok(!enDoing.toLowerCase().includes(shipped.toLowerCase()), `en in-progress row still lists shipped item: ${shipped}`);
+    }
+    assert.ok(
+      !enDoing.replace('real data for the global heat globe', '').toLowerCase().includes('global heat'),
+      'en in-progress row must only mention global heat as the remaining real-data hookup',
+    );
+    assert.ok(enDoing.includes('parallel view') && enDoing.includes('overlapped'), 'en in-progress row must keep the unbuilt parallel view');
+    assert.ok(enDoing.includes('real data for the global heat globe'), 'en in-progress row must keep the remaining real-data hookup');
+    const rowsMarkup = home.slice(home.indexOf('<div className="gi-m7-rowitem is-on">'), home.indexOf('<div className="gi-m7-vision">'));
+    assert.ok(rowsMarkup.includes('copy.m7RowOnF') && rowsMarkup.includes('copy.m7RowOnG'), 'shipped row must render the new timeline copy slots');
+    assert.ok(rowsMarkup.includes('copy.m7RowDoingF'), 'in-progress row must still render its copy');
   });
 
   check('M7 direction D layout guards: 1800 grid/bleed, real-card stage, 390 stack and fullscreen modal', () => {
