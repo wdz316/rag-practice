@@ -79,11 +79,12 @@ async function main() {
   const { buildSignature } = await import('../src/domain/signature.js');
   const { deriveStats } = await import('../src/domain/stats.js');
   const { getTheme, LOCALES, resolveLocale } = await import('../src/themes/registry.js');
-  const { fill, formatDate, formatDateCompact, formatNumber } = await import('../src/domain/format.js');
+  const { fill, formatDate, formatDateCompact, formatDemoMonth, formatNumber } = await import('../src/domain/format.js');
   const { parseSteamInput } = await import('../scripts/lib/steam-input.mjs');
   const { buildShareStats } = await import('../src/domain/share.js');
   const { buildWallTileMap } = await import('../src/components/home/wallTileMap.js');
   const { CITY_SEEDS, deriveCityDemoStats, filterQualifiedCities } = await import('../src/components/home/cityDemoData.js');
+const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData.js');
 
   const flagship = buildSignature(MOCK_PLAYERS.flagship);
   const sparse = buildSignature(MOCK_PLAYERS.sparse);
@@ -595,7 +596,7 @@ async function main() {
     );
     assert.ok(!/log in|sign in|登录/i.test(home), 'the portal has a second login entry');
   });
-  check('the M7 portal has exactly one entry CTA, three sections, and GlobalHeat styles retained', () => {
+  check('the M7 portal has exactly one entry CTA, four sections, and GlobalHeat styles retained', () => {
     const home = read('src/components/HomeView.tsx');
     // M7 design decision: the first-screen CTA is the page's only conversion
     // entry. Screens two and three carry no button or link-style CTA. No nav
@@ -613,8 +614,15 @@ async function main() {
     );
     assert.ok(!home.includes('gi-home-card-arrow'), 'the player card arrow came back');
     assert.ok(!home.includes('gi-home-cta-btn'), 'the feature section grew its button back');
-    assert.ok(/"gi-m7-s2"/.test(home), 'the M7 data section (screen 2) is gone');
-    assert.ok(/"gi-m7-s3"/.test(home), 'the M7 capabilities/vision section (screen 3) is gone');
+    assert.ok(/"gi-m7-time"/.test(home), 'the M7 time section (screen 2) is gone');
+    assert.ok(/"gi-m7-s2"/.test(home), 'the M7 data/globe section (screen 3) is gone');
+    assert.ok(/"gi-m7-s3"/.test(home), 'the M7 capabilities/vision section (screen 4) is gone');
+    assert.ok(
+      home.indexOf('<section className="gi-m7-time"') > home.indexOf('<section className="gi-m7-s1') &&
+      home.indexOf('<section className="gi-m7-time"') < home.indexOf('<section className="gi-m7-s2"') &&
+      home.indexOf('<section className="gi-m7-s2"') < home.indexOf('<section className="gi-m7-s3"'),
+      'screen order must be hero -> time -> globe -> capabilities',
+    );
     assert.ok(home.includes('homeDemoData'), 'the portal lost its labelled demo-data module');
     assert.ok(home.includes('gi-m7-card-demo'), 'the example cards lost their demo tag');
     assert.ok(!home.includes('HeatHotspots') && !home.includes('HeatHud'),
@@ -870,8 +878,10 @@ async function main() {
       'src/components/HomeView.tsx',
       'src/components/home/CoverWall.tsx',
       'src/components/home/HomeGlobe.tsx',
+      'src/components/home/HomeTime.tsx',
       'src/components/home/homeDemoData.ts',
       'src/components/home/homeDemoShareCard.ts',
+      'src/components/home/timeDemoData.js',
     ]);
     for (const file of walk('src')) {
       const posix = file.split(path.sep).join('/');
@@ -903,7 +913,7 @@ async function main() {
     }
   });
 
-  console.log('\n[6b] M7 three-part home: demo data, profile first screen and aggregate gate');
+  console.log('\n[6b] M7 four-part home: demo data, profile first screen, time screen and aggregate gate');
   check('M7 demo data is labelled, self-consistent and portal-only', () => {
     const demo = read('src/components/home/homeDemoData.ts');
     assert.ok(demo.includes('示例数据，不得进入档案页'), 'homeDemoData lost its do-not-feed-the-archive warning');
@@ -1370,6 +1380,285 @@ async function main() {
       if (!posix.startsWith('src/components/home/') && !posix.endsWith('HomeView.tsx')) {
         const text = read(file);
         assert.ok(!text.includes('HOME_CITY_STATS') && !text.includes('cityDemoData'), `${file} pulls city demo data outside the portal`);
+      }
+    }
+  });
+
+  check('M7 time screen: monthly table derivation, granularities, unique section numbers, keyboard tooltip and no hardcoded numbers', () => {
+    const home = read('src/components/HomeView.tsx');
+    const timeComp = read('src/components/home/HomeTime.tsx');
+    const timeDataSrc = read('src/components/home/timeDemoData.js');
+    const demoText = read('src/components/home/homeDemoData.ts');
+    const aurora = read('src/app/aurora.css');
+    const zhCopy = getTheme('cyber-neon', 'zh').copy;
+    const enCopy = getTheme('cyber-neon', 'en').copy;
+
+    // Re-parse the 128-game pool locally so expectations are computed independently.
+    const segText = demoText.slice(demoText.indexOf('export const HOME_CORE_GAMES'), demoText.indexOf('export const HOME_WALL_GAMES'));
+    const pool = [...segText.matchAll(/^\s*\{ appId: (\d+), nameZh: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'), nameEn: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'), hours: (\d+), achievements: (\d+), achievementsTotal: (\d+), from: '([^']*)', to: '([^']*)', artType: '([^']*)' \},?$/gm)].map((m) => ({
+      appId: Number(m[1]), nameZh: m[2] ?? m[3], nameEn: m[4] ?? m[5], hours: Number(m[6]),
+      achievements: Number(m[7]), achievementsTotal: Number(m[8]), from: m[9], to: m[10], artType: m[11],
+    }));
+    assert.equal(pool.length, 128, 'pool parser did not see 128 games for the time screen');
+    const derived = deriveHomeTimeData(pool);
+    const dated = pool.filter((g) => g.from && g.to);
+    assert.equal(dated.length, 91, 'dated games for the monthly table drifted');
+    assert.equal(derived.datedGames, dated.length, 'datedGames is not derived from the pool');
+    assert.equal(derived.months.length, 126, 'monthly table must be the continuous 126-month range');
+    assert.equal(derived.range.start, '2016.01');
+    assert.equal(derived.range.end, '2026.06');
+    assert.equal(derived.range.months, derived.months.length);
+
+    // Independent monthly-table recomputation: hours are prorated evenly across
+    // every month in from..to (inclusive, at least one month); undated excluded.
+    const monthIdx = (s) => {
+      const [y, m] = s.split('.').map(Number);
+      return y * 12 + (m - 1);
+    };
+    const keyOfIdx = (idx) => `${Math.floor(idx / 12)}.${String((idx % 12) + 1).padStart(2, '0')}`;
+    const startIdx = Math.min(...dated.map((g) => monthIdx(g.from)));
+    const endIdx = Math.max(...dated.map((g) => monthIdx(g.to)));
+    const span = endIdx - startIdx + 1;
+    assert.equal(span, 126);
+    assert.equal(derived.range.start, keyOfIdx(startIdx));
+    assert.equal(derived.range.end, keyOfIdx(endIdx));
+    const indepMonths = Array.from({ length: span }, (_, k) => ({
+      key: keyOfIdx(startIdx + k),
+      hours: 0,
+      games: new Map(),
+    }));
+    for (const game of dated) {
+      const a = monthIdx(game.from);
+      const b = monthIdx(game.to);
+      const covered = Math.max(1, b - a + 1);
+      for (let i = a; i <= b; i += 1) {
+        const row = indepMonths[i - startIdx];
+        row.hours += game.hours / covered;
+        row.games.set(game.appId, (row.games.get(game.appId) ?? 0) + game.hours / covered);
+      }
+    }
+    const indepTotal = indepMonths.reduce((sum, row) => sum + row.hours, 0);
+    assert.ok(Math.abs(indepTotal - 3771) < 1e-6, 'monthly table must preserve all dated hours');
+    assert.ok(Math.abs(derived.totalHours - indepTotal) < 1e-6, 'derived totalHours does not add up from the monthly table');
+    for (let i = 0; i < derived.months.length; i += 1) {
+      const actual = derived.months[i];
+      const expected = indepMonths[i];
+      assert.equal(actual.key, expected.key, 'monthly table key drifted');
+      assert.ok(Math.abs(actual.hours - expected.hours) < 1e-6, `month ${expected.key} hours not prorated`);
+      assert.equal(actual.gameCount, expected.games.size, `month ${expected.key} game count drifted`);
+      const expectedTop = [...expected.games.entries()]
+        .map(([appId, hours]) => ({ appId, hours }))
+        .sort((x, y) => y.hours - x.hours || x.appId - y.appId)[0];
+      assert.equal(actual.top?.appId, expectedTop?.appId, `month ${expected.key} top game drifted`);
+      assert.ok(Math.abs((actual.top?.hours ?? 0) - (expectedTop?.hours ?? 0)) < 1e-6, `month ${expected.key} top hours drifted`);
+    }
+
+    // All four modes come from the same monthly table, never independently summed.
+    const groupIndependent = (keyFn) => {
+      const groups = new Map();
+      for (const row of indepMonths) {
+        const key = keyFn(row.key);
+        if (!groups.has(key)) groups.set(key, { hours: 0, games: new Map() });
+        const group = groups.get(key);
+        group.hours += row.hours;
+        for (const [appId, hours] of row.games) group.games.set(appId, (group.games.get(appId) ?? 0) + hours);
+      }
+      return groups;
+    };
+    const compareBuckets = (label, buckets, groups) => {
+      assert.equal(buckets.length, groups.size, `${label} bucket count drifted`);
+      for (const bucket of buckets) {
+        const expected = groups.get(bucket.key);
+        assert.ok(expected, `${label} bucket ${bucket.key} missing`);
+        assert.ok(Math.abs(bucket.hours - expected.hours) < 1e-6, `${label} ${bucket.key} hours not from the monthly table`);
+        assert.equal(bucket.gameCount, expected.games.size, `${label} ${bucket.key} game count drifted`);
+        const expectedTop = [...expected.games.entries()]
+          .map(([appId, hours]) => ({ appId, hours }))
+          .sort((x, y) => y.hours - x.hours || x.appId - y.appId)[0];
+        assert.equal(bucket.top?.appId, expectedTop?.appId, `${label} ${bucket.key} top game drifted`);
+        assert.ok(Math.abs((bucket.top?.hours ?? 0) - (expectedTop?.hours ?? 0)) < 1e-6, `${label} ${bucket.key} top hours drifted`);
+      }
+    };
+    assert.equal(derived.all.length, 1, 'all-time mode must have one aggregate bucket');
+    assert.equal(derived.year.length, 11, 'year mode must have 11 bars');
+    assert.equal(derived.quarter.length, 42, 'quarter mode must have 42 bars');
+    assert.equal(derived.month.length, 126, 'month mode must have 126 bars');
+    assert.equal(derived.month, derived.months, 'month mode must reuse the monthly table');
+    compareBuckets('year', derived.year, groupIndependent((key) => key.slice(0, 4)));
+    compareBuckets(
+      'quarter',
+      derived.quarter,
+      groupIndependent((key) => `${key.slice(0, 4)}.Q${Math.floor((Number(key.slice(5, 7)) - 1) / 3) + 1}`),
+    );
+    compareBuckets('all', derived.all, groupIndependent(() => 'all'));
+    for (const [label, buckets] of [['year', derived.year], ['quarter', derived.quarter], ['month', derived.month], ['all', derived.all]]) {
+      const sum = buckets.reduce((total, bucket) => total + bucket.hours, 0);
+      assert.ok(Math.abs(sum - indepTotal) < 1e-6, `${label} buckets do not add up to the monthly table total`);
+    }
+
+    // Synthetic proration check: 100h over 4 months = 25h/month; single-month
+    // game counts entirely in that month; undated 999h game is ignored.
+    const synthetic = deriveHomeTimeData([
+      { appId: 1, nameZh: '甲', nameEn: 'A', hours: 100, from: '2020.01', to: '2020.04' },
+      { appId: 2, nameZh: '乙', nameEn: 'B', hours: 60, from: '2020.01', to: '2020.01' },
+      { appId: 3, nameZh: '丙', nameEn: 'C', hours: 999, from: '', to: '' },
+    ]);
+    assert.equal(synthetic.datedGames, 2);
+    assert.equal(synthetic.range.months, 4);
+    assert.equal(synthetic.month.length, 4);
+    assert.equal(synthetic.quarter.length, 2);
+    assert.equal(synthetic.year.length, 1);
+    assert.equal(synthetic.all.length, 1);
+    assert.ok(Math.abs(synthetic.months[0].hours - 85) < 1e-9);
+    assert.ok(Math.abs(synthetic.months[1].hours - 25) < 1e-9);
+    assert.equal(synthetic.months[0].gameCount, 2);
+    assert.equal(synthetic.months[0].top?.appId, 2);
+    assert.equal(synthetic.months[1].top?.appId, 1);
+    assert.equal(synthetic.year[0].top?.appId, 1);
+    assert.ok(Math.abs(synthetic.all[0].hours - 160) < 1e-9);
+
+    // Story numbers: peak year, longest active-month streak and YoY are all derived.
+    const peakYear = [...derived.year].sort((a, b) => b.hours - a.hours || a.year - b.year)[0];
+    assert.equal(derived.stats.peakYear.year, peakYear.year);
+    assert.equal(derived.stats.peakYear.year, 2022);
+    assert.ok(Math.abs(derived.stats.peakYear.hours - 789.8833333333334) < 1e-6);
+    assert.equal(derived.stats.peakYear.top?.nameZh, '艾尔登法环');
+    assert.equal(Math.round(derived.stats.peakYear.top?.hours ?? 0), 561);
+    let curStreak = 0;
+    let curStart = '';
+    let bestStreak = { months: 0, start: '', end: '' };
+    for (const row of indepMonths) {
+      if (row.hours > 0) {
+        if (curStreak === 0) curStart = row.key;
+        curStreak += 1;
+        if (curStreak > bestStreak.months) bestStreak = { months: curStreak, start: curStart, end: row.key };
+      } else {
+        curStreak = 0;
+        curStart = '';
+      }
+    }
+    assert.deepEqual(derived.stats.longestStreak, bestStreak, 'longest streak must come from scanning every month');
+    assert.equal(derived.stats.longestStreak.months, 98);
+    assert.equal(derived.stats.longestStreak.start, '2016.03');
+    assert.equal(derived.stats.longestStreak.end, '2024.04');
+    const latestYear = derived.year[derived.year.length - 1];
+    const prevYear = derived.year[derived.year.length - 2];
+    const yoy = derived.stats.yoy;
+    assert.equal(yoy.year, latestYear.year);
+    assert.equal(yoy.year, 2026);
+    assert.equal(yoy.prevYear, prevYear.year);
+    assert.equal(yoy.prevYear, 2025);
+    assert.ok(Math.abs(yoy.diff - (latestYear.hours - prevYear.hours)) < 1e-9, 'YoY must subtract annual sums');
+    assert.equal(yoy.direction, 'less');
+    assert.equal(yoy.diffHours, 138);
+    assert.equal(yoy.asOf, '2026.06');
+    assert.equal(yoy.monthsInLatestYear, 6);
+
+    // Data wiring, shared formatting and permanent demo note.
+    assert.ok(timeDataSrc.includes('export function deriveHomeTimeData(games)'));
+    assert.ok(demoText.includes("import { deriveHomeTimeData } from './timeDemoData'"));
+    assert.ok(demoText.includes('export const HOME_DEMO_TIME = deriveHomeTimeData(HOME_WALL_GAMES)'));
+    assert.ok(home.includes('HOME_DEMO_TIME') && home.includes('<HomeTime'));
+    assert.ok(home.includes('fill(copy.m7TimeSub, {') && home.includes('dated: formatNumber(time.datedGames, tag)'));
+    assert.ok(home.includes('months: formatNumber(time.range.months, tag)') && home.includes('time.stats.peakYear'));
+    assert.ok(home.includes('time.stats.longestStreak') && home.includes('time.stats.yoy'));
+    assert.ok(timeComp.includes("from '@/domain/format'") && timeComp.includes('formatDemoMonth') && timeComp.includes('formatNumber') && timeComp.includes('fill('));
+    assert.equal(formatDemoMonth('2016.01', 'zh'), '2016 年 1 月');
+    assert.equal(formatDemoMonth('2016.01', 'en'), 'January 2016');
+    const timeSection = home.slice(home.indexOf('<section className="gi-m7-time"'), home.indexOf('<section className="gi-m7-s2"'));
+    assert.ok(timeSection.includes('copy.m7ProfileDemoNote'), 'time screen must reuse the permanent demo-data note wording');
+    assert.ok(timeSection.includes('copy.m7TimeEyebrow') && timeSection.includes('copy.m7TimeTitle'));
+    assert.ok(timeSection.includes('copy.m7TimeStoryPeakLabel') && timeSection.includes('copy.m7TimeStoryStreakLabel') && timeSection.includes('copy.m7TimeStoryYoyLabel'));
+
+    // Section numbers are unique and sequential for both locales (no duplicate 03).
+    for (const [locale, copy] of [['zh', zhCopy], ['en', enCopy]]) {
+      const numbered = Object.entries(copy)
+        .filter(([, value]) => typeof value === 'string' && /^\d{2}\s*\//.test(value))
+        .map(([, value]) => value);
+      assert.equal(numbered.length, 3, `${locale} must have exactly three numbered section labels`);
+      const prefixes = numbered.map((value) => value.slice(0, 2)).sort();
+      assert.deepEqual(prefixes, ['02', '03', '04'], `${locale} section numbers must be 02/03/04 with no duplicate`);
+      assert.equal(new Set(prefixes).size, 3, `${locale} has duplicate section numbers`);
+    }
+    assert.equal(zhCopy.m7TimeEyebrow, '02 / 时间');
+    assert.equal(enCopy.m7TimeEyebrow, '02 / TIME');
+    assert.equal(zhCopy.m7S2Eyebrow, '03 / 数据');
+    assert.equal(enCopy.m7S2Eyebrow, '03 / DATA');
+    assert.equal(zhCopy.m7S3Eyebrow, '04 / 能做什么');
+    assert.equal(enCopy.m7S3Eyebrow, '04 / WHAT IT DOES');
+
+    // Bilingual copy: exact title, derived subtitle placeholders, tooltip/story templates.
+    assert.equal(zhCopy.m7TimeTitle, '11 年，一条线');
+    assert.equal(enCopy.m7TimeTitle, 'Eleven years, one line');
+    for (const locale of LOCALES) {
+      const { copy } = getTheme('cyber-neon', locale);
+      for (const key of [
+        'm7TimeEyebrow', 'm7TimeTitle', 'm7TimeSub', 'm7TimeAll', 'm7TimeYear', 'm7TimeQuarter', 'm7TimeMonth',
+        'm7TimeGranularityAria', 'm7TimePeakAll', 'm7TimePeakYear', 'm7TimePeakQuarter', 'm7TimePeakMonth',
+        'm7TimeTooltip', 'm7TimeTooltipEmpty', 'm7TimeYearLabel', 'm7TimeQuarterLabel', 'm7TimeAllRange',
+        'm7TimeHoverHint', 'm7TimeScrollHint', 'm7TimeStoryPeakLabel', 'm7TimeStoryPeakValue',
+        'm7TimeStoryPeakNote', 'm7TimeStoryStreakLabel', 'm7TimeStreakValue', 'm7TimeStoryYoyLabel',
+        'm7TimeYoyMore', 'm7TimeYoyLess', 'm7TimeYoySame', 'm7TimeYoyNote',
+      ]) {
+        assert.ok(typeof copy[key] === 'string' && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
+      }
+      for (const key of ['dated', 'hours', 'months', 'start', 'end']) {
+        assert.ok(copy.m7TimeSub.includes(`{${key}}`), `${locale} time subtitle missing {${key}}`);
+      }
+      for (const key of ['label', 'hours', 'games', 'top', 'topHours']) {
+        assert.ok(copy.m7TimeTooltip.includes(`{${key}}`), `${locale} tooltip missing {${key}}`);
+      }
+      for (const key of ['year', 'prev', 'diff']) assert.ok(copy.m7TimeYoyLess.includes(`{${key}}`), `${locale} yoy missing {${key}}`);
+      for (const key of ['asOf', 'year', 'months']) assert.ok(copy.m7TimeYoyNote.includes(`{${key}}`), `${locale} yoy note missing {${key}}`);
+      assert.ok(copy.m7TimeScrollHint.includes('{count}'), `${locale} scroll hint missing {count}`);
+    }
+    assert.equal(zhCopy.m7TimePeakYear, '最投入的一年');
+    assert.equal(zhCopy.m7TimeStoryPeakLabel, '最投入的一年');
+    assert.equal(zhCopy.m7TimeTooltip, '{label} · {hours} 小时 · {games} 款游戏 · 最投入：{top} {topHours}h');
+    assert.equal(enCopy.m7TimeTooltip, '{label} · {hours} h · {games} titles · Most played: {top} {topHours}h');
+    assert.equal(zhCopy.m7TimeStreakValue, '连续 {months} 个月没断过');
+    assert.equal(zhCopy.m7TimeYoyLess, '{year} 比 {prev} 少 {diff} 小时');
+    assert.ok(zhCopy.m7TimeYoyNote.includes('截至 {asOf}'), 'zh YoY copy must state the as-of month');
+    assert.ok(zhCopy.m7TimeSub.includes('按覆盖月份') && enCopy.m7TimeSub.includes('dated games'));
+    const sampleTooltip = fill(zhCopy.m7TimeTooltip, {
+      label: '2019 年',
+      hours: formatNumber(290, 'zh'),
+      games: formatNumber(13, 'zh'),
+      top: '只狼',
+      topHours: formatNumber(88, 'zh'),
+    });
+    assert.equal(sampleTooltip, '2019 年 · 290 小时 · 13 款游戏 · 最投入：只狼 88h');
+
+    // No hardcoded years / month or bar counts / story numbers in the time code.
+    for (const banned of ['2016', '2026', '2019', '2025', '126', '42', '98', '138', '790', '3771', '612']) {
+      assert.ok(!timeDataSrc.includes(banned), `timeDemoData.js hardcodes derived value ${banned}`);
+      assert.ok(!timeComp.includes(banned), `HomeTime.tsx hardcodes derived value ${banned}`);
+    }
+    for (const banned of ['2016', '2026', '2019', '2025', '126', '42', '98', '138', '790', '3771', '612']) {
+      assert.ok(!home.includes(banned), `HomeView hardcodes time value ${banned}`);
+    }
+    assert.ok(!/\b(2016|2026|2019|2025)\b/.test(timeDataSrc + timeComp), 'time components hardcode a year');
+
+    // Keyboard/hover tooltip and internal-scroll guards.
+    assert.ok(timeComp.includes('onMouseEnter={() => setActive(index)}'));
+    assert.ok(timeComp.includes('onMouseLeave=') && timeComp.includes('onFocus={() => setActive(index)}') && timeComp.includes('onBlur='));
+    assert.ok(timeComp.includes("event.key === 'Escape'") && timeComp.includes('setActive(null)'));
+    assert.ok(timeComp.includes('role="tooltip"') && timeComp.includes('aria-label={tooltipFor(bucket)}'));
+    assert.ok((timeComp.match(/<button/g) ?? []).length >= 2 && timeComp.includes('aria-pressed={mode === item}'));
+    assert.ok(aurora.includes('.gi-m7-time-bar:focus-visible') && aurora.includes('.gi-m7-time-tip'));
+    assert.match(aurora, /\.gi-m7-time-scroll \{[^}]*overflow-x: auto;[^}]*overflow-y: hidden/s);
+    assert.ok(timeComp.includes('scrollWidth > element.clientWidth + 1') && timeComp.includes('ResizeObserver'));
+    assert.ok(timeComp.includes('gi-m7-time-scrollhint') && timeComp.includes('minWidth:'));
+    assert.match(aurora, /\.gi-m7-time-canvas \{\s*width: 100%;\s*\}/s);
+
+    // Time demo data stays portal-only and never enters /player or the data layer.
+    for (const file of ['src/components/ProfileView.tsx', 'src/components/PosterHero.tsx', 'src/app/(en)/player/page.tsx', 'src/app/(zh)/zh/player/page.tsx', 'src/lib/page-data.ts']) {
+      assert.ok(!/HOME_DEMO_TIME|HomeTime|timeDemoData|deriveHomeTimeData/.test(read(file)), `${file} pulls the time-screen demo data`);
+    }
+    for (const file of walk('src')) {
+      const posix = file.split(path.sep).join('/');
+      if (!posix.startsWith('src/components/home/') && !posix.endsWith('HomeView.tsx')) {
+        assert.ok(!/HOME_DEMO_TIME|timeDemoData|HomeTime/.test(read(file)), `${file} imports the time screen outside the portal`);
       }
     }
   });

@@ -1,9 +1,10 @@
 import { CITY_SEEDS, deriveCityDemoStats } from './cityDemoData';
+import { deriveHomeTimeData } from './timeDemoData';
 
 /**
  * 首页 M7 演示数据 —— 示例数据，不得进入档案页。
  *
- * 只服务于首页第一屏「别人的档案」实拍、第二屏示例卡与地球演示面板。
+ * 只服务于首页第一屏「别人的档案」实拍、时间屏、地球演示面板与示例卡。
  * 不是任何玩家的真实记录：不得接入 /player 或 /zh/player 的数据源，不得与
  * mock/live 玩家数据混用，也不得出现在分享卡里。页面上凡引用这里数字的
  * 位置都必须带「示例」/「演示数据」标注（首屏顶栏常驻标注、第二屏卡片标签）。
@@ -213,6 +214,13 @@ export const HOME_DEMO_DATE_RANGE = {
   datedGames: HOME_DEMO_DATED_GAMES.length,
   totalGames: HOME_WALL_GAMES.length,
 } as const;
+
+/**
+ * 时间屏演示数据：月表、全部 / 年 / 季 / 月四档柱状桶与三个故事数字全部由
+ * 128 款池中有日期的游戏确定性派生（规则见 timeDemoData.js），不手写年份、
+ * 月数或小时数；仅首页引用，不得进入档案页。
+ */
+export const HOME_DEMO_TIME = deriveHomeTimeData(HOME_WALL_GAMES);
 
 /**
  * 全站聚合下限（红线集中处）：真实玩家样本未达到该下限时，第二屏只渲染

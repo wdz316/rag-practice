@@ -34,6 +34,19 @@ export function formatNumber(value, locale = 'en') {
   return value.toLocaleString(INTL_TAGS[normalizeLocale(locale)]);
 }
 
+const EN_MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** 'YYYY.MM' -> 中文年月 / 英文月年；只做格式转换，不参与日期来源。 */
+export function formatDemoMonth(yearMonth, locale = 'en') {
+  const [year, month] = String(yearMonth ?? '').split('.');
+  if (!year || !month) return String(yearMonth ?? '');
+  if (normalizeLocale(locale) === 'zh') return `${Number(year)} 年 ${Number(month)} 月`;
+  return `${EN_MONTHS[Number(month) - 1] ?? month} ${year}`;
+}
+
 /** "312 h" / "48 min" — hours is the unit players actually use. */
 export function formatPlaytime(minutes, locale = 'en') {
   const m = Number(minutes);

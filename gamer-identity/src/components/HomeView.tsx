@@ -1,7 +1,8 @@
 import { buildPageData, homePath, profilePath } from '@/lib/page-data';
-import { fill, formatNumber } from '@/domain/format';
+import { fill, formatDemoMonth, formatNumber } from '@/domain/format';
 import type { Locale } from '@/types/player';
 import { HomeGlobe } from './home/HomeGlobe';
+import { HomeTime } from './home/HomeTime';
 import { ProfileShare } from './home/ProfileShare';
 import { getHomeDemoProfileProof, getHomeDemoShareCard } from './home/homeDemoShareCard';
 import {
@@ -13,6 +14,7 @@ import {
   HOME_DEMO_DATE_RANGE,
   HOME_DEMO_LIBRARY_GAMES,
   HOME_DEMO_NEVER_PLAYED,
+  HOME_DEMO_TIME,
   HOME_DEMO_TOP_GAMES,
   HOME_DEMO_TOTAL_HOURS,
   HOME_WALL_GAMES,
@@ -24,23 +26,11 @@ import {
 
 type SearchParams = Promise<{ player?: string }>;
 
-const EN_MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-/** 'YYYY.MM' -> 中文年月 / 英文月年；只做格式转换，不参与日期来源。 */
-function formatDemoMonth(yearMonth: string, locale: Locale): string {
-  const [year, month] = yearMonth.split('.');
-  if (!year || !month) return yearMonth;
-  if (locale === 'zh') return `${Number(year)} 年 ${Number(month)} 月`;
-  return `${EN_MONTHS[Number(month) - 1] ?? month} ${year}`;
-}
-
 /**
- * 首页 M7 三段式（方向 D：分享卡当主角）：第一屏左侧直接展示档案页同一组件
+ * 首页 M7 四段式（方向 D：分享卡当主角）：第一屏左侧直接展示档案页同一组件
  * renderCard() 生成的 1200×630 真分享卡，右侧是标题 + 三行可派生证明 + 唯一
- * CTA，底部是跨度行与分享条；第二屏 12 城地球、第三屏能做什么 + 愿景不变。
+ * CTA，底部是跨度行与分享条；第二屏多年可切粒度时间轴（月表派生），
+ * 第三屏 12 城地球、第四屏能做什么 + 愿景不变。
  *
  * 红线：全页只有一个转化入口（首屏「开启我的档案」），第二、三屏不放第二个
  * 按钮或链接式入口（地球热点与分享渠道不是注册/账户入口）；页内所有示例
@@ -96,6 +86,63 @@ export async function HomeView({
     achievements: formatNumber(HOME_DEMO_ACHIEVEMENTS, tag),
     perfect: formatNumber(profileProof.perfectCount, tag),
   });
+
+  // Time screen: every number below is derived from the single monthly table
+  // (see timeDemoData.js); no year/month/hour values are written by hand here.
+  const time = HOME_DEMO_TIME;
+  const timePeak = time.stats.peakYear;
+  const timeStreak = time.stats.longestStreak;
+  const timeYoy = time.stats.yoy;
+  const timeSubText = fill(copy.m7TimeSub, {
+    dated: formatNumber(time.datedGames, tag),
+    hours: formatNumber(Math.round(time.totalHours), tag),
+    months: formatNumber(time.range.months, tag),
+    start: formatDemoMonth(time.range.start, locale),
+    end: formatDemoMonth(time.range.end, locale),
+  });
+  const timePeakValue = timePeak
+    ? fill(copy.m7TimeStoryPeakValue, {
+        year: String(timePeak.year),
+        hours: formatNumber(Math.round(timePeak.hours), tag),
+      })
+    : '—';
+  const timePeakNote = timePeak?.top
+    ? fill(copy.m7TimeStoryPeakNote, {
+        games: formatNumber(timePeak.gameCount, tag),
+        top: homeDemoGameName(timePeak.top, locale),
+        topHours: formatNumber(Math.round(timePeak.top.hours), tag),
+      })
+    : '';
+  const timeStreakValue = fill(copy.m7TimeStreakValue, {
+    months: formatNumber(timeStreak.months, tag),
+  });
+  const timeStreakRange = timeStreak.months > 0
+    ? fill(copy.m7TimeAllRange, {
+        start: formatDemoMonth(timeStreak.start, locale),
+        end: formatDemoMonth(timeStreak.end, locale),
+      })
+    : '';
+  const timeYoyTemplate = !timeYoy
+    ? ''
+    : timeYoy.direction === 'more'
+      ? copy.m7TimeYoyMore
+      : timeYoy.direction === 'less'
+        ? copy.m7TimeYoyLess
+        : copy.m7TimeYoySame;
+  const timeYoyValue = timeYoy
+    ? fill(timeYoyTemplate, {
+        year: String(timeYoy.year),
+        prev: String(timeYoy.prevYear),
+        diff: formatNumber(timeYoy.diffHours, tag),
+      })
+    : '—';
+  const timeYoyNote = timeYoy
+    ? fill(copy.m7TimeYoyNote, {
+        asOf: formatDemoMonth(timeYoy.asOf, locale),
+        year: String(timeYoy.year),
+        months: formatNumber(timeYoy.monthsInLatestYear, tag),
+      })
+    : '';
 
   // Globe demo data: 12 cities derived from the 128-title pool; cities under
   // HOME_CITY_MIN_PLAYERS are filtered out before rendering (never shown as 0).
@@ -243,6 +290,77 @@ export async function HomeView({
               }}
             />
           </div>
+        </div>
+      </section>
+
+      <section className="gi-m7-time" aria-labelledby="gi-m7-time-title">
+        <div className="gi-m7-time-head">
+          <div className="gi-m7-time-l">
+            <p className="gi-m7-eyebrow">
+              <s aria-hidden="true" />
+              {copy.m7TimeEyebrow}
+            </p>
+            <h2 className="gi-m7-h2" id="gi-m7-time-title">
+              {copy.m7TimeTitle}
+            </h2>
+            <p className="gi-m7-lede gi-m7-time-sub">{timeSubText}</p>
+          </div>
+          <p className="gi-m7-time-demo">
+            <i aria-hidden="true" />
+            {copy.m7ProfileDemoNote}
+          </p>
+        </div>
+
+        <div className="gi-m7-time-panel">
+          <HomeTime
+            locale={locale}
+            data={{
+              all: time.all,
+              year: time.year,
+              quarter: time.quarter,
+              month: time.month,
+            }}
+            labels={{
+              granularityAria: copy.m7TimeGranularityAria,
+              modes: {
+                all: copy.m7TimeAll,
+                year: copy.m7TimeYear,
+                quarter: copy.m7TimeQuarter,
+                month: copy.m7TimeMonth,
+              },
+              peak: {
+                all: copy.m7TimePeakAll,
+                year: copy.m7TimePeakYear,
+                quarter: copy.m7TimePeakQuarter,
+                month: copy.m7TimePeakMonth,
+              },
+              tooltip: copy.m7TimeTooltip,
+              tooltipEmpty: copy.m7TimeTooltipEmpty,
+              yearLabel: copy.m7TimeYearLabel,
+              quarterLabel: copy.m7TimeQuarterLabel,
+              allRange: copy.m7TimeAllRange,
+              hoverHint: copy.m7TimeHoverHint,
+              scrollHint: copy.m7TimeScrollHint,
+            }}
+          />
+        </div>
+
+        <div className="gi-m7-time-stories">
+          <article className="gi-m7-time-story">
+            <p className="gi-m7-time-story-label">{copy.m7TimeStoryPeakLabel}</p>
+            <p className="gi-m7-time-story-value">{timePeakValue}</p>
+            <p className="gi-m7-time-story-note">{timePeakNote}</p>
+          </article>
+          <article className="gi-m7-time-story">
+            <p className="gi-m7-time-story-label">{copy.m7TimeStoryStreakLabel}</p>
+            <p className="gi-m7-time-story-value">{timeStreakValue}</p>
+            <p className="gi-m7-time-story-note">{timeStreakRange}</p>
+          </article>
+          <article className="gi-m7-time-story">
+            <p className="gi-m7-time-story-label">{copy.m7TimeStoryYoyLabel}</p>
+            <p className="gi-m7-time-story-value">{timeYoyValue}</p>
+            <p className="gi-m7-time-story-note">{timeYoyNote}</p>
+          </article>
         </div>
       </section>
 
