@@ -110,8 +110,8 @@ export function deriveHomeTimeData(games) {
       quarter: [],
       stats: {
         peakYear: null,
+        peakMonth: null,
         longestStreak: { months: 0, start: '', end: '' },
-        yoy: null,
       },
     };
   }
@@ -164,6 +164,7 @@ export function deriveHomeTimeData(games) {
   const all = [summarize(rows, { key: 'all', year: null })];
 
   const peakYear = [...year].sort((a, b) => b.hours - a.hours || a.year - b.year)[0] ?? null;
+  const peakMonth = [...months].sort((a, b) => b.hours - a.hours || a.key.localeCompare(b.key))[0] ?? null;
 
   let longest = { months: 0, start: '', end: '' };
   let current = { months: 0, start: '', end: '' };
@@ -178,24 +179,6 @@ export function deriveHomeTimeData(games) {
     } else {
       current = { months: 0, start: '', end: '' };
     }
-  }
-
-  const latestYear = year[year.length - 1] ?? null;
-  const previousYear = year.length > 1 ? year[year.length - 2] : null;
-  let yoy = null;
-  if (latestYear && previousYear) {
-    const diff = latestYear.hours - previousYear.hours;
-    yoy = {
-      year: latestYear.year,
-      prevYear: previousYear.year,
-      latestHours: latestYear.hours,
-      prevHours: previousYear.hours,
-      diff,
-      diffHours: Math.round(Math.abs(diff)),
-      direction: diff > 0 ? 'more' : diff < 0 ? 'less' : 'same',
-      asOf: rows[rows.length - 1].key,
-      monthsInLatestYear: latestYear.monthCount,
-    };
   }
 
   return {
@@ -215,8 +198,8 @@ export function deriveHomeTimeData(games) {
     quarter,
     stats: {
       peakYear,
+      peakMonth,
       longestStreak: longest,
-      yoy,
     },
   };
 }

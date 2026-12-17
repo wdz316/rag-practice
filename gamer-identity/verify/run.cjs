@@ -1516,14 +1516,29 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
     assert.equal(synthetic.months[1].top?.appId, 1);
     assert.equal(synthetic.year[0].top?.appId, 1);
     assert.ok(Math.abs(synthetic.all[0].hours - 160) < 1e-9);
+    assert.equal(synthetic.stats.peakMonth.key, '2020.01');
+    assert.ok(Math.abs(synthetic.stats.peakMonth.hours - 85) < 1e-9);
+    assert.equal(synthetic.stats.peakMonth.top?.appId, 2);
 
-    // Story numbers: peak year, longest active-month streak and YoY are all derived.
+    // Story numbers: peak year, peak month and longest active-month streak are all derived.
     const peakYear = [...derived.year].sort((a, b) => b.hours - a.hours || a.year - b.year)[0];
     assert.equal(derived.stats.peakYear.year, peakYear.year);
     assert.equal(derived.stats.peakYear.year, 2022);
     assert.ok(Math.abs(derived.stats.peakYear.hours - 789.8833333333334) < 1e-6);
     assert.equal(derived.stats.peakYear.top?.nameZh, '艾尔登法环');
     assert.equal(Math.round(derived.stats.peakYear.top?.hours ?? 0), 561);
+    const peakMonthIndep = [...indepMonths].sort((a, b) => b.hours - a.hours || a.key.localeCompare(b.key))[0];
+    assert.equal(derived.stats.peakMonth.key, peakMonthIndep.key, 'peak month must be the max-hour row in the monthly table');
+    assert.equal(derived.stats.peakMonth.key, '2022.07');
+    assert.ok(Math.abs(derived.stats.peakMonth.hours - peakMonthIndep.hours) < 1e-6, 'peak month hours must come from the monthly table');
+    assert.equal(Math.round(derived.stats.peakMonth.hours), 125);
+    assert.equal(derived.stats.peakMonth.top?.nameZh, '艾尔登法环');
+    assert.equal(derived.stats.peakMonth.gameCount, peakMonthIndep.games.size);
+    const peakMonthTopIndep = [...peakMonthIndep.games.entries()]
+      .map(([appId, hours]) => ({ appId, hours }))
+      .sort((a, b) => b.hours - a.hours || a.appId - b.appId)[0];
+    assert.equal(derived.stats.peakMonth.top?.appId, peakMonthTopIndep.appId, 'peak month top game must come from that month');
+    assert.ok(Math.abs(derived.stats.peakMonth.top.hours - peakMonthTopIndep.hours) < 1e-6);
     let curStreak = 0;
     let curStart = '';
     let bestStreak = { months: 0, start: '', end: '' };
@@ -1541,34 +1556,32 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
     assert.equal(derived.stats.longestStreak.months, 98);
     assert.equal(derived.stats.longestStreak.start, '2016.03');
     assert.equal(derived.stats.longestStreak.end, '2024.04');
-    const latestYear = derived.year[derived.year.length - 1];
-    const prevYear = derived.year[derived.year.length - 2];
-    const yoy = derived.stats.yoy;
-    assert.equal(yoy.year, latestYear.year);
-    assert.equal(yoy.year, 2026);
-    assert.equal(yoy.prevYear, prevYear.year);
-    assert.equal(yoy.prevYear, 2025);
-    assert.ok(Math.abs(yoy.diff - (latestYear.hours - prevYear.hours)) < 1e-9, 'YoY must subtract annual sums');
-    assert.equal(yoy.direction, 'less');
-    assert.equal(yoy.diffHours, 138);
-    assert.equal(yoy.asOf, '2026.06');
-    assert.equal(yoy.monthsInLatestYear, 6);
+    assert.equal(Object.hasOwn(derived.stats, 'yoy'), false, 'negative YoY must not be derived for the home story row');
+    assert.ok(!/yoy|YearYoy|TimeYoy/i.test(timeDataSrc + timeComp + home), 'YoY derivation/copy must be fully removed');
 
     // Data wiring, shared formatting and permanent demo note.
     assert.ok(timeDataSrc.includes('export function deriveHomeTimeData(games)'));
     assert.ok(demoText.includes("import { deriveHomeTimeData } from './timeDemoData'"));
     assert.ok(demoText.includes('export const HOME_DEMO_TIME = deriveHomeTimeData(HOME_WALL_GAMES)'));
     assert.ok(home.includes('HOME_DEMO_TIME') && home.includes('<HomeTime'));
-    assert.ok(home.includes('fill(copy.m7TimeSub, {') && home.includes('dated: formatNumber(time.datedGames, tag)'));
-    assert.ok(home.includes('months: formatNumber(time.range.months, tag)') && home.includes('time.stats.peakYear'));
-    assert.ok(home.includes('time.stats.longestStreak') && home.includes('time.stats.yoy'));
+    assert.ok(home.includes('fill(copy.m7TimeSub, {') && home.includes('startYear: time.range.start') && home.includes('endYear: time.range.end'));
+    assert.ok(home.includes('fill(copy.m7TimeFoot, {') && home.includes('dated: formatNumber(time.datedGames, tag)'));
+    assert.ok(home.includes('months: formatNumber(time.range.months, tag)'));
+    assert.ok(home.includes('time.stats.peakYear') && home.includes('time.stats.peakMonth') && home.includes('time.stats.longestStreak'));
+    assert.ok(home.includes('formatDemoMonth(timePeakMonth.key, locale)') && home.includes('homeDemoGameName(timePeakMonth.top, locale)'));
+    assert.ok(home.includes('Math.round(timePeakMonth.hours)') && home.includes('timePeakMonth.gameCount'));
     assert.ok(timeComp.includes("from '@/domain/format'") && timeComp.includes('formatDemoMonth') && timeComp.includes('formatNumber') && timeComp.includes('fill('));
     assert.equal(formatDemoMonth('2016.01', 'zh'), '2016 年 1 月');
     assert.equal(formatDemoMonth('2016.01', 'en'), 'January 2016');
     const timeSection = home.slice(home.indexOf('<section className="gi-m7-time"'), home.indexOf('<section className="gi-m7-s2"'));
     assert.ok(timeSection.includes('copy.m7ProfileDemoNote'), 'time screen must reuse the permanent demo-data note wording');
     assert.ok(timeSection.includes('copy.m7TimeEyebrow') && timeSection.includes('copy.m7TimeTitle'));
-    assert.ok(timeSection.includes('copy.m7TimeStoryPeakLabel') && timeSection.includes('copy.m7TimeStoryStreakLabel') && timeSection.includes('copy.m7TimeStoryYoyLabel'));
+    assert.ok(timeSection.includes('copy.m7TimeStoryPeakLabel') && timeSection.includes('copy.m7TimeStoryStreakLabel') && timeSection.includes('copy.m7TimeStoryMonthLabel'));
+    assert.ok(timeSection.includes('timeSubText'));
+    assert.ok(timeSection.includes('<p className="gi-m7-time-foot">{timeFootText}</p>'), 'spread method must be a small footnote inside the chart card');
+    const timePanelStart = timeSection.indexOf('<div className="gi-m7-time-panel">');
+    const timePanelEnd = timeSection.indexOf('<div className="gi-m7-time-stories">');
+    assert.ok(timePanelStart >= 0 && timePanelStart < timeSection.indexOf('<HomeTime') && timeSection.indexOf('<HomeTime') < timeSection.indexOf('gi-m7-time-foot') && timeSection.indexOf('gi-m7-time-foot') < timePanelEnd, 'footnote must sit inside the chart panel below the chart');
 
     // Section numbers are unique and sequential for both locales (no duplicate 03).
     for (const [locale, copy] of [['zh', zhCopy], ['en', enCopy]]) {
@@ -1593,33 +1606,53 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
     for (const locale of LOCALES) {
       const { copy } = getTheme('cyber-neon', locale);
       for (const key of [
-        'm7TimeEyebrow', 'm7TimeTitle', 'm7TimeSub', 'm7TimeAll', 'm7TimeYear', 'm7TimeQuarter', 'm7TimeMonth',
+        'm7TimeEyebrow', 'm7TimeTitle', 'm7TimeSub', 'm7TimeFoot', 'm7TimeAll', 'm7TimeYear', 'm7TimeQuarter', 'm7TimeMonth',
         'm7TimeGranularityAria', 'm7TimePeakAll', 'm7TimePeakYear', 'm7TimePeakQuarter', 'm7TimePeakMonth',
         'm7TimeTooltip', 'm7TimeTooltipEmpty', 'm7TimeYearLabel', 'm7TimeQuarterLabel', 'm7TimeAllRange',
         'm7TimeHoverHint', 'm7TimeScrollHint', 'm7TimeStoryPeakLabel', 'm7TimeStoryPeakValue',
-        'm7TimeStoryPeakNote', 'm7TimeStoryStreakLabel', 'm7TimeStreakValue', 'm7TimeStoryYoyLabel',
-        'm7TimeYoyMore', 'm7TimeYoyLess', 'm7TimeYoySame', 'm7TimeYoyNote',
+        'm7TimeStoryPeakNote', 'm7TimeStoryStreakLabel', 'm7TimeStreakValue',
+        'm7TimeStoryMonthLabel', 'm7TimeStoryMonthValue', 'm7TimeStoryMonthNote',
       ]) {
         assert.ok(typeof copy[key] === 'string' && copy[key].trim().length > 0, `${locale} missing ${key} copy`);
       }
-      for (const key of ['dated', 'hours', 'months', 'start', 'end']) {
+      for (const key of ['m7TimeYoyMore', 'm7TimeYoyLess', 'm7TimeYoySame', 'm7TimeYoyNote', 'm7TimeStoryYoyLabel']) {
+        assert.equal(Object.hasOwn(copy, key), false, `${locale} still carries YoY key ${key}`);
+      }
+      const timeCopyText = Object.entries(copy)
+        .filter(([key]) => key.startsWith('m7Time'))
+        .map(([, value]) => String(value))
+        .join('\n');
+      assert.ok(
+        !/同比|比\s*\{prev\}|少\s*\{diff\}|多\s*\{diff\}|Year over year|fewer hours|more hours than|\{diff\}/i.test(timeCopyText),
+        `${locale} time copy still contains negative YoY wording`,
+      );
+      for (const key of ['startYear', 'endYear']) {
         assert.ok(copy.m7TimeSub.includes(`{${key}}`), `${locale} time subtitle missing {${key}}`);
+      }
+      for (const key of ['dated', 'hours', 'months', 'start', 'end']) {
+        assert.ok(copy.m7TimeFoot.includes(`{${key}}`), `${locale} time footnote missing {${key}}`);
       }
       for (const key of ['label', 'hours', 'games', 'top', 'topHours']) {
         assert.ok(copy.m7TimeTooltip.includes(`{${key}}`), `${locale} tooltip missing {${key}}`);
       }
-      for (const key of ['year', 'prev', 'diff']) assert.ok(copy.m7TimeYoyLess.includes(`{${key}}`), `${locale} yoy missing {${key}}`);
-      for (const key of ['asOf', 'year', 'months']) assert.ok(copy.m7TimeYoyNote.includes(`{${key}}`), `${locale} yoy note missing {${key}}`);
+      for (const key of ['month', 'hours', 'top']) {
+        assert.ok(copy.m7TimeStoryMonthValue.includes(`{${key}}`), `${locale} peak-month story value missing {${key}}`);
+      }
+      assert.ok(copy.m7TimeStoryMonthNote.includes('{games}'), `${locale} peak-month story note missing {games}`);
       assert.ok(copy.m7TimeScrollHint.includes('{count}'), `${locale} scroll hint missing {count}`);
     }
     assert.equal(zhCopy.m7TimePeakYear, '最投入的一年');
     assert.equal(zhCopy.m7TimeStoryPeakLabel, '最投入的一年');
+    assert.equal(zhCopy.m7TimeStoryMonthLabel, '最投入的一个月');
+    assert.equal(enCopy.m7TimeStoryMonthLabel, 'Most-played month');
+    assert.equal(zhCopy.m7TimeStoryMonthValue, '{month} · {hours} 小时 · {top}');
+    assert.equal(enCopy.m7TimeStoryMonthValue, '{month} · {hours} h · {top}');
     assert.equal(zhCopy.m7TimeTooltip, '{label} · {hours} 小时 · {games} 款游戏 · 最投入：{top} {topHours}h');
     assert.equal(enCopy.m7TimeTooltip, '{label} · {hours} h · {games} titles · Most played: {top} {topHours}h');
     assert.equal(zhCopy.m7TimeStreakValue, '连续 {months} 个月没断过');
-    assert.equal(zhCopy.m7TimeYoyLess, '{year} 比 {prev} 少 {diff} 小时');
-    assert.ok(zhCopy.m7TimeYoyNote.includes('截至 {asOf}'), 'zh YoY copy must state the as-of month');
-    assert.ok(zhCopy.m7TimeSub.includes('按覆盖月份') && enCopy.m7TimeSub.includes('dated games'));
+    assert.ok(zhCopy.m7TimeSub.includes('从 {startYear} 到 {endYear}') && enCopy.m7TimeSub.includes('From {startYear} to {endYear}'));
+    assert.ok(!zhCopy.m7TimeSub.includes('摊进') && !zhCopy.m7TimeSub.includes('每根柱') && !/dated games|bar is the total/i.test(enCopy.m7TimeSub), 'main subtitle must be human copy, not the spread implementation');
+    assert.ok(zhCopy.m7TimeFoot.includes('均摊进') && zhCopy.m7TimeFoot.includes('无日期的不入图') && enCopy.m7TimeFoot.includes('spread evenly') && enCopy.m7TimeFoot.includes('undated games are left out'));
     const sampleTooltip = fill(zhCopy.m7TimeTooltip, {
       label: '2019 年',
       hours: formatNumber(290, 'zh'),
@@ -1628,6 +1661,12 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
       topHours: formatNumber(88, 'zh'),
     });
     assert.equal(sampleTooltip, '2019 年 · 290 小时 · 13 款游戏 · 最投入：只狼 88h');
+    const samplePeakMonth = fill(zhCopy.m7TimeStoryMonthValue, {
+      month: formatDemoMonth(derived.stats.peakMonth.key, 'zh'),
+      hours: formatNumber(Math.round(derived.stats.peakMonth.hours), 'zh'),
+      top: derived.stats.peakMonth.top?.nameZh ?? '',
+    });
+    assert.equal(samplePeakMonth, '2022 年 7 月 · 125 小时 · 艾尔登法环', 'peak-month story must format the derived table winner');
 
     // No hardcoded years / month or bar counts / story numbers in the time code.
     for (const banned of ['2016', '2026', '2019', '2025', '126', '42', '98', '138', '790', '3771', '612']) {
@@ -1650,6 +1689,41 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
     assert.ok(timeComp.includes('scrollWidth > element.clientWidth + 1') && timeComp.includes('ResizeObserver'));
     assert.ok(timeComp.includes('gi-m7-time-scrollhint') && timeComp.includes('minWidth:'));
     assert.match(aurora, /\.gi-m7-time-canvas \{\s*width: 100%;\s*\}/s);
+
+    // 390 year labels alternate (2016/2018/…/2026) instead of colliding; other modes unchanged.
+    assert.ok(timeComp.includes("mode === 'year' && index % 2 === 1 ? 'is-axis-muted'"), 'year axis must mark alternate labels for mobile');
+    assert.match(
+      aurora,
+      /@media \(max-width: 760px\) \{[\s\S]*?\.gi-m7-time-axis--year span\.is-axis-muted \{\s*visibility: hidden;\s*\}/s,
+      '390 year axis must hide alternate labels without removing their column spacing',
+    );
+
+    // ≥1800: time + globe share the 1800 content grid, chart grows with the viewport, stories fill it.
+    assert.match(
+      aurora,
+      /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-time \{\s*padding-left: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);\s*padding-right: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);\s*\}/s,
+      '2K time screen must use the same 1800 centered content grid as the globe screen',
+    );
+    assert.match(
+      aurora,
+      /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-s2-top \{\s*padding-left: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);\s*\}/s,
+      '2K globe top row must align to the same left content edge as the time screen',
+    );
+    assert.match(
+      aurora,
+      /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-cards,\s*\.gi-m7-gate \{\s*margin-left: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);\s*margin-right: max\(100px, calc\(\(100% - 1800px\) \/ 2\)\);\s*\}/s,
+      '2K globe cards/gate must align to the same 1800 content box as the time screen',
+    );
+    assert.match(
+      aurora,
+      /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-time-plot \{\s*height: clamp\(380px, 30vh, 460px\);\s*padding-top: 54px;\s*\}/s,
+      '2K time chart height must grow with the viewport so bars carry visual weight',
+    );
+    assert.match(
+      aurora,
+      /@media \(min-width: 1800px\) \{[\s\S]*?\.gi-m7-time-stories \{\s*gap: 18px;\s*margin-top: 20px;\s*\}/s,
+      '2K story cards must keep the full 1800 content width',
+    );
 
     // Time demo data stays portal-only and never enters /player or the data layer.
     for (const file of ['src/components/ProfileView.tsx', 'src/components/PosterHero.tsx', 'src/app/(en)/player/page.tsx', 'src/app/(zh)/zh/player/page.tsx', 'src/lib/page-data.ts']) {

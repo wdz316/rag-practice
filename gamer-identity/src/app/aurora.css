@@ -5280,6 +5280,17 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
   text-align: right;
 }
 
+.gi-m7-time-foot {
+  margin: 12px 2px 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(143, 199, 155, 0.1);
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 9.5px;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  color: #6e8a74;
+}
+
 .gi-m7-time-stories {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -5373,6 +5384,17 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
   .gi-m7-time-axis {
     gap: 3px;
+  }
+
+  .gi-m7-time-axis--year span.is-axis-muted {
+    visibility: hidden;
+  }
+
+  .gi-m7-time-foot {
+    margin-top: 10px;
+    padding-top: 8px;
+    font-size: 9px;
+    line-height: 1.65;
   }
 
   .gi-m7-time-peak {
@@ -6419,6 +6441,70 @@ html[lang='zh-CN'] .gi-share-actions .gi-btn {
 
   .gi-m7-vision {
     max-width: min(1010px, 100%);
+  }
+
+  /* 时间屏 / 地球屏共用 1800 版心（2560 下 x380–2180），1440 仍为 x56–1384。 */
+  .gi-m7-time {
+    padding-left: max(100px, calc((100% - 1800px) / 2));
+    padding-right: max(100px, calc((100% - 1800px) / 2));
+  }
+
+  .gi-m7-s2-top {
+    padding-left: max(100px, calc((100% - 1800px) / 2));
+  }
+
+  .gi-m7-cards,
+  .gi-m7-gate {
+    margin-left: max(100px, calc((100% - 1800px) / 2));
+    margin-right: max(100px, calc((100% - 1800px) / 2));
+  }
+
+  .gi-m7-time-panel {
+    margin-top: 32px;
+    padding: 24px 26px 18px;
+  }
+
+  .gi-m7-time-plot {
+    height: clamp(380px, 30vh, 460px);
+    padding-top: 54px;
+  }
+
+  .gi-m7-time-axis span {
+    font-size: 11px;
+  }
+
+  .gi-m7-time-peak {
+    padding: 3px 10px;
+    font-size: 11px;
+  }
+
+  .gi-m7-time-foot {
+    margin-top: 14px;
+    padding-top: 12px;
+    font-size: 10.5px;
+  }
+
+  .gi-m7-time-stories {
+    gap: 18px;
+    margin-top: 20px;
+  }
+
+  .gi-m7-time-story {
+    padding: 20px 22px 18px;
+  }
+
+  .gi-m7-time-story-label {
+    font-size: 10px;
+  }
+
+  .gi-m7-time-story-value {
+    margin-top: 12px !important;
+    font-size: 28px;
+  }
+
+  .gi-m7-time-story-note {
+    margin-top: 9px !important;
+    font-size: 12px;
   }
 }
 

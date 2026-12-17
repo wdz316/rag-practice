@@ -206,8 +206,13 @@ export function HomeTime({
               })}
             </div>
             <div className={`gi-m7-time-axis gi-m7-time-axis--${mode}`} aria-hidden="true">
-              {buckets.map((bucket) => (
-                <span key={bucket.key}>{axisLabel(bucket)}</span>
+              {buckets.map((bucket, index) => (
+                <span
+                  key={bucket.key}
+                  className={mode === 'year' && index % 2 === 1 ? 'is-axis-muted' : undefined}
+                >
+                  {axisLabel(bucket)}
+                </span>
               ))}
             </div>
           </div>

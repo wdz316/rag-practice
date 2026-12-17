@@ -91,9 +91,13 @@ export async function HomeView({
   // (see timeDemoData.js); no year/month/hour values are written by hand here.
   const time = HOME_DEMO_TIME;
   const timePeak = time.stats.peakYear;
+  const timePeakMonth = time.stats.peakMonth;
   const timeStreak = time.stats.longestStreak;
-  const timeYoy = time.stats.yoy;
   const timeSubText = fill(copy.m7TimeSub, {
+    startYear: time.range.start ? String(time.range.start).slice(0, 4) : '—',
+    endYear: time.range.end ? String(time.range.end).slice(0, 4) : '—',
+  });
+  const timeFootText = fill(copy.m7TimeFoot, {
     dated: formatNumber(time.datedGames, tag),
     hours: formatNumber(Math.round(time.totalHours), tag),
     months: formatNumber(time.range.months, tag),
@@ -122,25 +126,16 @@ export async function HomeView({
         end: formatDemoMonth(timeStreak.end, locale),
       })
     : '';
-  const timeYoyTemplate = !timeYoy
-    ? ''
-    : timeYoy.direction === 'more'
-      ? copy.m7TimeYoyMore
-      : timeYoy.direction === 'less'
-        ? copy.m7TimeYoyLess
-        : copy.m7TimeYoySame;
-  const timeYoyValue = timeYoy
-    ? fill(timeYoyTemplate, {
-        year: String(timeYoy.year),
-        prev: String(timeYoy.prevYear),
-        diff: formatNumber(timeYoy.diffHours, tag),
+  const timePeakMonthValue = timePeakMonth?.top
+    ? fill(copy.m7TimeStoryMonthValue, {
+        month: formatDemoMonth(timePeakMonth.key, locale),
+        hours: formatNumber(Math.round(timePeakMonth.hours), tag),
+        top: homeDemoGameName(timePeakMonth.top, locale),
       })
     : '—';
-  const timeYoyNote = timeYoy
-    ? fill(copy.m7TimeYoyNote, {
-        asOf: formatDemoMonth(timeYoy.asOf, locale),
-        year: String(timeYoy.year),
-        months: formatNumber(timeYoy.monthsInLatestYear, tag),
+  const timePeakMonthNote = timePeakMonth
+    ? fill(copy.m7TimeStoryMonthNote, {
+        games: formatNumber(timePeakMonth.gameCount, tag),
       })
     : '';
 
@@ -343,6 +338,7 @@ export async function HomeView({
               scrollHint: copy.m7TimeScrollHint,
             }}
           />
+          <p className="gi-m7-time-foot">{timeFootText}</p>
         </div>
 
         <div className="gi-m7-time-stories">
@@ -357,9 +353,9 @@ export async function HomeView({
             <p className="gi-m7-time-story-note">{timeStreakRange}</p>
           </article>
           <article className="gi-m7-time-story">
-            <p className="gi-m7-time-story-label">{copy.m7TimeStoryYoyLabel}</p>
-            <p className="gi-m7-time-story-value">{timeYoyValue}</p>
-            <p className="gi-m7-time-story-note">{timeYoyNote}</p>
+            <p className="gi-m7-time-story-label">{copy.m7TimeStoryMonthLabel}</p>
+            <p className="gi-m7-time-story-value">{timePeakMonthValue}</p>
+            <p className="gi-m7-time-story-note">{timePeakMonthNote}</p>
           </article>
         </div>
       </section>
