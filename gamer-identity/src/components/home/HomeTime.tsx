@@ -46,7 +46,8 @@ const DEFAULT_MODE: HomeTimeMode = 'year';
 
 /**
  * 时间屏可切粒度时间轴：默认「年」，可切全部 / 年 / 季 / 月。
- * 每根柱是真实 <button>，支持 hover / focus / Esc；月与季在窄屏内部横向滚动，
+ * 每根柱是真实 <button>，支持鼠标 hover / 键盘 focus / 触摸点按 / Esc；
+ * 触摸下再点同一根或点空白处关闭浮层；月与季在窄屏内部横向滚动，
  * 由 ResizeObserver 检测溢出后显示可见滚动提示，页面本身不横向溢出。
  */
 export function HomeTime({
@@ -62,6 +63,7 @@ export function HomeTime({
   const [active, setActive] = useState<number | null>(null);
   const [canScroll, setCanScroll] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastPointerTypeRef = useRef('');
   const buckets = data[mode] ?? [];
   const maxHours = Math.max(0, ...buckets.map((bucket) => bucket.hours));
   const peakIndex = buckets.reduce(
@@ -87,6 +89,17 @@ export function HomeTime({
       window.removeEventListener('resize', update);
     };
   }, [mode]);
+
+  useEffect(() => {
+    if (active === null) return undefined;
+    const closeOnOutside = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('.gi-m7-time-bar, .gi-m7-time-tip')) return;
+      setActive(null);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    return () => document.removeEventListener('pointerdown', closeOnOutside);
+  }, [active]);
 
   const bucketLabel = (bucket: HomeTimeBucket) => {
     if (mode === 'all') {
@@ -194,9 +207,26 @@ export function HomeTime({
                     data-bucket={bucket.key}
                     data-mode={mode}
                     aria-label={tooltipFor(bucket)}
-                    onMouseEnter={() => setActive(index)}
-                    onMouseLeave={() => setActive((current) => (current === index ? null : current))}
-                    onFocus={() => setActive(index)}
+                    onPointerDown={(event) => {
+                      lastPointerTypeRef.current = event.pointerType;
+                    }}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === 'mouse') setActive(index);
+                    }}
+                    onPointerLeave={(event) => {
+                      if (event.pointerType === 'mouse') {
+                        setActive((current) => (current === index ? null : current));
+                      }
+                    }}
+                    onClick={(event) => {
+                      if (event.detail === 0) return;
+                      if (lastPointerTypeRef.current === 'touch' || lastPointerTypeRef.current === 'pen') {
+                        setActive((current) => (current === index ? null : index));
+                      }
+                    }}
+                    onFocus={(event) => {
+                      if (event.currentTarget.matches(':focus-visible')) setActive(index);
+                    }}
                     onBlur={() => setActive((current) => (current === index ? null : current))}
                   >
                     {isPeak ? <span className="gi-m7-time-peak">{labels.peak[mode]}</span> : null}

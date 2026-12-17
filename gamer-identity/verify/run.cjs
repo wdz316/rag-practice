@@ -1694,9 +1694,9 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
     }
     assert.ok(!/\b(2016|2026|2019|2025)\b/.test(timeDataSrc + timeComp), 'time components hardcode a year');
 
-    // Keyboard/hover tooltip and internal-scroll guards.
-    assert.ok(timeComp.includes('onMouseEnter={() => setActive(index)}'));
-    assert.ok(timeComp.includes('onMouseLeave=') && timeComp.includes('onFocus={() => setActive(index)}') && timeComp.includes('onBlur='));
+    // Keyboard/hover/touch tooltip and internal-scroll guards.
+    assert.ok(timeComp.includes("if (event.pointerType === 'mouse') setActive(index)"));
+    assert.ok(timeComp.includes('onPointerLeave=') && timeComp.includes('onFocus=') && timeComp.includes('onBlur='));
     assert.ok(timeComp.includes("event.key === 'Escape'") && timeComp.includes('setActive(null)'));
     assert.ok(timeComp.includes('role="tooltip"') && timeComp.includes('aria-label={tooltipFor(bucket)}'));
     assert.ok((timeComp.match(/<button/g) ?? []).length >= 2 && timeComp.includes('aria-pressed={mode === item}'));
@@ -1774,8 +1774,8 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
     // Shipped row: timeline is now listed with its real shipped capability.
     assert.equal(
       zhOn,
-      '生成 档案页 · 分享一条链接给人看 · 导出长图发到社交平台 · 11 年时间轴（年 / 季 / 月可切，悬停看当月时长与最投入的游戏）',
-      'zh shipped row must include the shipped timeline capability',
+      '生成档案页 · 分享一条链接给人看 · 导出长图发到社交平台 · 11 年时间轴（年 / 季 / 月可切，悬停看当月时长与最投入的游戏）',
+      'zh shipped row must include the shipped timeline capability without a stray space after 生成',
     );
     assert.ok(
       enOn.includes('11-year timeline (year / quarter / month switch; hover for period hours and the most-played game)'),
@@ -1805,6 +1805,106 @@ const { deriveHomeTimeData } = await import('../src/components/home/timeDemoData
     const rowsMarkup = home.slice(home.indexOf('<div className="gi-m7-rowitem is-on">'), home.indexOf('<div className="gi-m7-vision">'));
     assert.ok(rowsMarkup.includes('copy.m7RowOnF') && rowsMarkup.includes('copy.m7RowOnG'), 'shipped row must render the new timeline copy slots');
     assert.ok(rowsMarkup.includes('copy.m7RowDoingF'), 'in-progress row must still render its copy');
+  });
+
+  check('M7 homepage copy cleanup and touch bar tooltip', () => {
+    const home = read('src/components/HomeView.tsx');
+    const timeComp = read('src/components/home/HomeTime.tsx');
+    const aurora = read('src/app/aurora.css');
+    const zhCopy = getTheme('cyber-neon', 'zh').copy;
+    const enCopy = getTheme('cyber-neon', 'en').copy;
+
+    // 04 shipped row: no stray space between 生成 and 档案页.
+    assert.equal(zhCopy.m7RowOnA, '生成', 'zh shipped row still has a trailing space after 生成');
+    const onKeys = ['m7RowOnA', 'm7RowOnB', 'm7RowOnC', 'm7RowOnD', 'm7RowOnE', 'm7RowOnF', 'm7RowOnG'];
+    const doingKeys = ['m7RowDoingA', 'm7RowDoingB', 'm7RowDoingC', 'm7RowDoingD', 'm7RowDoingE', 'm7RowDoingF'];
+    const joinCopy = (copy, keys) => keys.map((key) => copy[key]).join('');
+    const zhOn = joinCopy(zhCopy, onKeys);
+    const enOn = joinCopy(enCopy, onKeys);
+    const enDoing = joinCopy(enCopy, doingKeys);
+    assert.ok(zhOn.startsWith('生成档案页 · '), 'zh shipped row lost its clean 生成档案页 opening');
+    assert.ok(!/生成\s+档案页/.test(zhOn), 'zh shipped row still has a gap between 生成 and 档案页');
+    assert.ok(!/ {2,}/.test(enOn) && enOn.startsWith('Create your archive page · '), 'en shipped row fragments produce bad spacing');
+    assert.ok(!/ {2,}/.test(enDoing) && enDoing.startsWith('A parallel view of how many games overlapped · '), 'en in-progress fragments produce bad spacing');
+
+    // Time range / footnote: no stray CJK-CJK spaces around 至 / 的.
+    assert.equal(zhCopy.m7TimeAllRange, '{start}至 {end}');
+    assert.equal(
+      fill(zhCopy.m7TimeAllRange, { start: formatDemoMonth('2016.01', 'zh'), end: formatDemoMonth('2026.06', 'zh') }),
+      '2016 年 1 月至 2026 年 6 月',
+      'zh time range still spaces the dates around 至',
+    );
+    const footSample = fill(zhCopy.m7TimeFoot, {
+      dated: '91',
+      hours: formatNumber(3771, 'zh'),
+      months: '126',
+      start: formatDemoMonth('2016.01', 'zh'),
+      end: formatDemoMonth('2026.06', 'zh'),
+    });
+    assert.ok(!/[\u3400-\u9fff][ \t]+[\u3400-\u9fff]/.test(footSample), 'zh time footnote still has extra CJK spacing');
+    assert.ok(footSample.includes('均摊进 2016 年 1 月至 2026 年 6 月的 126 个月'), 'zh time footnote range or month-count spacing drifted');
+
+    // 04 lede: remove the redundant 顿号 before 和.
+    assert.equal(zhCopy.m7S3Lede1, '这里只写已经能用和真的在做的事。');
+    assert.ok(!/[、，]\s*和/.test(zhCopy.m7S3Lede1), 'zh 04 lede still duplicates punctuation and 和');
+
+    // First-screen span: consistent separator spacing after the parenthetical.
+    assert.ok(zhCopy.m7DSpan.includes('（数据截至 {end}） · '), 'zh span separator spacing drifted');
+    assert.ok(!zhCopy.m7DSpan.includes('）·'), 'zh span middle dot is still glued to the closing parenthesis');
+
+    // Generic sweep over all M7 homepage copy keys (first screen, time, globe, 04, share modal).
+    for (const locale of LOCALES) {
+      const { copy } = getTheme('cyber-neon', locale);
+      for (const [key, value] of Object.entries(copy)) {
+        if (!key.startsWith('m7') || typeof value !== 'string') continue;
+        assert.ok(!/ {2,}/.test(value), `${locale} ${key} has double spaces`);
+        assert.ok(!/\s+[，。；：！？、）]/.test(value), `${locale} ${key} has a space before CJK punctuation`);
+        assert.ok(!/[（]\s+/.test(value), `${locale} ${key} has a space after an opening parenthesis`);
+        assert.ok(!/[，。；：！？、]{2,}/.test(value), `${locale} ${key} has repeated punctuation`);
+        assert.ok(!/·\s*·/.test(value), `${locale} ${key} has repeated middle dots`);
+        assert.ok(!/）·/.test(value), `${locale} ${key} has a middle dot glued to a closing parenthesis`);
+        if (locale === 'zh') {
+          assert.ok(!/[\u3400-\u9fff][ \t]+[\u3400-\u9fff]/.test(value), `zh ${key} has extra space between Chinese characters`);
+          assert.ok(!/[、，；：]\s*和/.test(value), `zh ${key} repeats a conjunction after punctuation`);
+        }
+      }
+    }
+
+    // Touch: tapping a bar toggles the same tooltip; tapping blank space closes it;
+    // desktop hover and keyboard focus keep working; the tooltip never blocks bars.
+    assert.ok(timeComp.includes('lastPointerTypeRef.current = event.pointerType;'), 'bar pointerdown must record the pointer type');
+    assert.ok(
+      timeComp.includes("lastPointerTypeRef.current === 'touch' || lastPointerTypeRef.current === 'pen'"),
+      'touch/pen tap must be distinguished from mouse hover',
+    );
+    assert.ok(
+      timeComp.includes('setActive((current) => (current === index ? null : index))'),
+      'tapping the same bar again must close the tooltip',
+    );
+    assert.ok(
+      timeComp.includes("if (event.pointerType === 'mouse') setActive(index)") &&
+      timeComp.includes('onPointerEnter=') &&
+      timeComp.includes('onPointerLeave='),
+      'desktop mouse hover must stay on pointer enter/leave only',
+    );
+    assert.ok(timeComp.includes("event.currentTarget.matches(':focus-visible')"), 'keyboard focus must still open the tooltip');
+    assert.ok(
+      timeComp.includes("document.addEventListener('pointerdown', closeOnOutside)") &&
+      timeComp.includes("document.removeEventListener('pointerdown', closeOnOutside)"),
+      'tapping blank space must close the touch tooltip',
+    );
+    assert.ok(
+      timeComp.includes("closest('.gi-m7-time-bar, .gi-m7-time-tip')"),
+      'outside-close handler must ignore taps on bars and the tooltip itself',
+    );
+    assert.ok(
+      timeComp.includes('id="gi-m7-time-tip"') &&
+      timeComp.includes('role="tooltip"') &&
+      timeComp.includes('{tooltipFor(buckets[active])}'),
+      'touch must reuse the exact same tooltip as desktop hover',
+    );
+    assert.ok(!timeComp.includes('onMouseEnter'), 'synthetic mouseenter could close the tooltip on touch tap');
+    assert.match(aurora, /\.gi-m7-time-tip \{[^}]*pointer-events: none;/s, 'time tooltip must let taps pass through to bars');
   });
 
   check('M7 direction D layout guards: 1800 grid/bleed, real-card stage, 390 stack and fullscreen modal', () => {
